@@ -82,7 +82,7 @@
   --t-stat: 1.5rem;
   --t-stat-lg: var(--t-hero);
   --font: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --mono: "Iosevka", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* spacing: 4px grid */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px;
