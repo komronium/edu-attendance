@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -66,8 +67,36 @@ type asset struct {
 	body  []byte
 	ctype string
 	cache string
+	hash  string
 	etag  string
 	gz    []byte // the compressed body, for text files
+}
+
+const immutableCache = "public, max-age=31536000, immutable"
+
+var htmlAssetRef = regexp.MustCompile(`((?:href|src)=")(/[^"?#]+\.(?:js|css|svg))(")`)
+
+func gzipBytes(body []byte) []byte {
+	var buf bytes.Buffer
+	w, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
+	w.Write(body)
+	if w.Close() != nil {
+		return nil
+	}
+	return buf.Bytes()
+}
+
+// versionHTML appends ?v=<hash> to local JS/CSS/SVG references in HTML so the browser can cache
+// them immutably while index.html itself stays revalidated (no-cache). Fonts (.woff2) are skipped
+// because they are already immutable by extension and preloads must match the CSS @font-face URL.
+func versionHTML(html string, assets map[string]asset) string {
+	return htmlAssetRef.ReplaceAllStringFunc(html, func(m string) string {
+		parts := htmlAssetRef.FindStringSubmatch(m)
+		if a, ok := assets[strings.TrimPrefix(parts[2], "/")]; ok && a.hash != "" {
+			return parts[1] + parts[2] + "?v=" + a.hash + parts[3]
+		}
+		return m
+	})
 }
 
 // Server is an http.Handler.
@@ -96,23 +125,29 @@ func New(cfg Config) (*Server, error) {
 			return err
 		}
 		sum := sha256.Sum256(body)
-		a := asset{body: body, ctype: contentType(p), cache: "no-cache", etag: `"` + hex.EncodeToString(sum[:8]) + `"`}
+		hash := hex.EncodeToString(sum[:8])
+		a := asset{body: body, ctype: contentType(p), cache: "no-cache", hash: hash, etag: `"` + hash + `"`}
 		if strings.HasSuffix(p, ".woff2") {
-			a.cache = "public, max-age=86400"
+			a.cache = immutableCache
 		}
 		if strings.HasPrefix(a.ctype, "text/") {
-			var buf bytes.Buffer
-			w, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
-			w.Write(body)
-			if w.Close() == nil {
-				a.gz = buf.Bytes()
-			}
+			a.gz = gzipBytes(body)
 		}
 		s.assets[p] = a
 		return nil
 	})
 	if err != nil {
 		return nil, err
+	}
+	if idx, ok := s.assets["index.html"]; ok {
+		body := []byte(versionHTML(string(idx.body), s.assets))
+		sum := sha256.Sum256(body)
+		hash := hex.EncodeToString(sum[:8])
+		idx.body = body
+		idx.hash = hash
+		idx.etag = `"` + hash + `"`
+		idx.gz = gzipBytes(body)
+		s.assets["index.html"] = idx
 	}
 	s.routes()
 	return s, nil
@@ -356,7 +391,11 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request, p string) {
 	}
 	h := w.Header()
 	h.Set("Content-Type", a.ctype)
-	h.Set("Cache-Control", a.cache)
+	cache := a.cache
+	if a.hash != "" && r.URL.Query().Get("v") == a.hash {
+		cache = immutableCache
+	}
+	h.Set("Cache-Control", cache)
 	h.Set("ETag", a.etag)
 	if r.Header.Get("If-None-Match") == a.etag {
 		w.WriteHeader(http.StatusNotModified)

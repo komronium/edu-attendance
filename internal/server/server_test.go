@@ -182,8 +182,27 @@ func TestStaticFiles(t *testing.T) {
 		t.Errorf("conditional request: %d", res.StatusCode)
 	}
 	res, _ = e.do("GET", "/fonts/f.woff2", "")
-	if res.Header.Get("Content-Type") != "font/woff2" || !strings.Contains(res.Header.Get("Cache-Control"), "max-age=86400") {
+	if res.Header.Get("Content-Type") != "font/woff2" || res.Header.Get("Cache-Control") != immutableCache {
 		t.Errorf("font headers: %v", res.Header)
+	}
+	// versioned static assets get immutable caching only when ?v= matches the current hash
+	res, _ = e.do("GET", "/app.js", "", "Cookie", e.cookie)
+	hash := strings.Trim(res.Header.Get("ETag"), `"`)
+	if res, _ = e.do("GET", "/app.js?v="+hash, "", "Cookie", e.cookie); res.StatusCode != 200 || res.Header.Get("Cache-Control") != immutableCache {
+		t.Errorf("versioned app.js cache: %d %s", res.StatusCode, res.Header.Get("Cache-Control"))
+	}
+	if res, _ = e.do("GET", "/app.js?v=stale", "", "Cookie", e.cookie); res.StatusCode != 200 || res.Header.Get("Cache-Control") != "no-cache" {
+		t.Errorf("mismatched version cache: %d %s", res.StatusCode, res.Header.Get("Cache-Control"))
+	}
+	// index.html rewrites local js/css/svg refs with ?v=<hash>, leaving .woff2 preloads untouched
+	gotHTML := versionHTML(`<link rel="preload" href="/fonts/f.woff2"><link rel="stylesheet" href="/app.css"><script src="/app.js"></script>`, map[string]asset{
+		"app.css":       {hash: "aaaa"},
+		"app.js":        {hash: "bbbb"},
+		"fonts/f.woff2": {hash: "cccc"},
+	})
+	wantHTML := `<link rel="preload" href="/fonts/f.woff2"><link rel="stylesheet" href="/app.css?v=aaaa"><script src="/app.js?v=bbbb"></script>`
+	if gotHTML != wantHTML {
+		t.Errorf("versionHTML:\n got %s\nwant %s", gotHTML, wantHTML)
 	}
 	for _, p := range []string{"/nothing", "/../etc/passwd", "/fonts/", "/fonts"} {
 		if res, _ := e.do("GET", p, "", "Cookie", e.cookie); res.StatusCode != 404 {

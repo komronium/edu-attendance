@@ -176,15 +176,37 @@ function reloginPrompt() {
 }
 document.getElementById("relogin").addEventListener("cancel", (e) => e.preventDefault());   // only the password closes it
 
-async function api(method, url, body, retried) {
+// /api/oxu is tens of KB and only changes when a sync runs or the owner ID changes.
+// Keeping the last response in memory makes switching tabs instant; mutations and a newer
+// last_sync from /api/oxu/status invalidate it automatically.
+let oxuCache = null;
+
+async function api(method, url, body) {
+  if (method === "GET" && url === "/api/oxu") {
+    if (oxuCache && oxuCache.value) return oxuCache.value;
+    if (oxuCache && oxuCache.pending) return oxuCache.pending;
+    const entry = {};
+    entry.pending = rawApi(method, url, body, false).then(
+      (data) => { if (oxuCache === entry) oxuCache = { value: data }; return data; },
+      (err) => { if (oxuCache === entry) oxuCache = null; throw err; }
+    );
+    oxuCache = entry;
+    return entry.pending;
+  }
+  return rawApi(method, url, body, false);
+}
+
+async function rawApi(method, url, body, retried) {
   const opts = { method, headers: { Accept: "application/json" }, cache: "no-store" };
   if (method !== "GET") { opts.headers["X-Requested-With"] = "attendance"; opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body || {}); }
   let r;
   try { r = await fetch(url, opts); } catch (err) { throw new Error("Server bilan aloqa yo'q, internetni tekshiring"); }
-  if (r.status === 401 && !retried) { await reloginPrompt(); return api(method, url, body, true); }
+  if (r.status === 401 && !retried) { await reloginPrompt(); return rawApi(method, url, body, true); }
   if (r.status === 401) throw new Error("Kirish kerak");
   const data = await r.json().catch(() => ({}));
   if (!r.ok) { const err = new Error(data.error || "Xato: " + r.status); err.code = data.code || ""; err.field = data.field || ""; throw err; }
+  if (method !== "GET" && (url === "/api/oxu/sync" || url === "/api/oxu/owner")) oxuCache = null;
+  if (method === "GET" && url === "/api/oxu/status" && oxuCache && oxuCache.value && data.last_sync !== oxuCache.value.synced_at) oxuCache = null;
   return data;
 }
 let toastTimer;
