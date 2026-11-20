@@ -2227,8 +2227,14 @@ async function homeView() {
 function paintTheme() {
   const now = themeChoice();
   document.querySelectorAll("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeSet === now)));
+  const lbl = document.getElementById("theme-toggle-label");
+  if (lbl) lbl.textContent = document.documentElement.dataset.theme === "dark" ? "Kunduzgi rejim" : "Tungi rejim";
 }
 document.querySelectorAll("[data-theme-set]").forEach((b) => b.addEventListener("click", () => { setTheme(b.dataset.themeSet); paintTheme(); }));
+document.getElementById("theme-toggle")?.addEventListener("click", () => {
+  setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  paintTheme();
+});
 paintTheme();
 
 /* ------------------------------------------------------------ search and keyboard */
