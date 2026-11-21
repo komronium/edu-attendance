@@ -109,10 +109,10 @@ function ageLine(data, section, note) {
 const withAge = (data, section, note, head) => [head, ageLine(data, section, note)];
 
 function chip(text, kind, iconName) { return h("span", { class: "chip" + (kind ? " " + kind : "") }, iconName ? icon(iconName) : null, text); }
-function meter(value) {          // value 0..100; a thin single-hue mark, the number is always printed next to it
+function meter(value, tone) {          // value 0..100; optional tone: "ok" | "mid" | "low"
   const fill = h("i");
-  if (value !== null && value !== undefined) fill.style.setProperty("--v", value);
-  return h("span", { class: "meter", "aria-hidden": "true" }, fill);
+  if (value !== null && value !== undefined) fill.style.setProperty("--v", Math.max(0, Math.min(100, value)));
+  return h("span", { class: "meter" + (tone ? " " + tone : ""), "aria-hidden": "true" }, fill);
 }
 function tile(label, value, note) { return h("div", { class: "tile" }, h("span", { class: "label", text: label }), h("b", { text: String(value) }), note ? h("span", { class: "note", text: note }) : null); }
 function pageHead(title, sub, ...actions) {
@@ -256,19 +256,35 @@ function openSheet(title, body) {
   sheetBox.querySelector("#sheet-body").replaceChildren(body);
   sheetBox.showModal();
 }
+document.getElementById("sheet-close")?.addEventListener("click", () => sheetBox.close());
+for (const dlg of [sheetBox, confirmBox, document.getElementById("palette")]) {
+  dlg?.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+}
 async function refreshBadge() {
   const badge = document.getElementById("owed-badge");
   if (!semesterNow.loaded) await loadSemester();   // the badge counts this semester's debts only
   try { const { owed } = thisSemester(await api("GET", "/api/retakes")); badge.textContent = String(owed); badge.hidden = !owed; } catch (err) { badge.hidden = true; }
   refreshNotes();
   try {
-    const { state, last_sync: last } = await api("GET", "/api/oxu/status");
-    const alertBox = document.getElementById("sync-alert"), time = document.getElementById("sync-time");
+    const { state, last_sync: last, has_cookie: hasCookie, owner } = await api("GET", "/api/oxu/status");
+    const alertBox = document.getElementById("sync-alert"), bar = document.getElementById("sync-bar"), time = document.getElementById("sync-time"), qbtn = document.getElementById("quick-sync");
     const text = { expired: "Sinxronlash to'xtadi. Yangi cookie kiriting.", wrong_account: "Saytda boshqa hisob ochiq. Sinxronlash to'xtatildi.", none: "Avtomatik sinxronlash o'chiq.", error: "Sinxronlash xato berdi. Kabinetni tekshiring." }[state];
     alertBox.textContent = text || ""; alertBox.hidden = !text; alertBox.classList.toggle("calm", state === "none");
-    time.textContent = last ? "Sinxronlangan: " + (new Date(last * 1000).toLocaleDateString("en-CA", { timeZone: TZ }) === today() ? "bugun " + timeText(last) : stamp(last)) : ""; time.hidden = !last;
+    const canQuick = !!(owner && hasCookie && state !== "expired");
+    time.textContent = last ? "Sinxron: " + (new Date(last * 1000).toLocaleDateString("en-CA", { timeZone: TZ }) === today() ? "bugun " + timeText(last) : stamp(last)) : "";
+    if (qbtn) qbtn.hidden = !canQuick;
+    if (bar) bar.hidden = !last && !canQuick;
   } catch (err) { /* keep the last state */ }
 }
+document.getElementById("quick-sync")?.addEventListener("click", async (e) => {
+  const btn = e.currentTarget;
+  if (btn.disabled) return;
+  btn.disabled = true; btn.classList.add("spinning");
+  say("Sinxronlanmoqda…", true, true);
+  const res = await act(() => api("POST", "/api/oxu/sync", {}));
+  btn.disabled = false; btn.classList.remove("spinning");
+  if (res) { say(res.warnings.length ? "Qisman yangilandi. " + res.warnings.join("; ") : "Ma'lumotlar yangilandi", !res.warnings.length); route(); refreshBadge(); }
+});
 
 /* ------------------------------------------------------------ sidebar */
 const PAGE_TITLES = { home: "Bugun", schedule: "Jadval", load: "Yuklama", kpi: "Ilmiy KPI", months: "Ustama", group: COURSE.group, settings: "Sozlamalar" };
@@ -454,14 +470,30 @@ async function lessonView(id) {
   const bar = h("span", { class: "meter tall", "aria-hidden": "true" }, h("i"));
   const absentList = h("div", { class: "absent-list" });
   const status = h("div", { role: "status", "aria-live": "polite" }, big, bar, absentList);
+  const togglers = new Map();
+  let rosterMode = "all";
+  const fAll = h("button", { type: "button", class: "seg", "aria-pressed": "true", onclick: () => { rosterMode = "all"; paintFilter(); narrow(); } });
+  const fAbs = h("button", { type: "button", class: "seg", "aria-pressed": "false", onclick: () => { rosterMode = "absent"; paintFilter(); narrow(); } });
+  const fPre = h("button", { type: "button", class: "seg", "aria-pressed": "false", onclick: () => { rosterMode = "present"; paintFilter(); narrow(); } });
+  const paintFilter = () => {
+    fAll.setAttribute("aria-pressed", String(rosterMode === "all"));
+    fAbs.setAttribute("aria-pressed", String(rosterMode === "absent"));
+    fPre.setAttribute("aria-pressed", String(rosterMode === "present"));
+  };
   const updateCount = () => {
     const total = s.students.length, came = s.students.filter((x) => x.present).length;
     const away = s.students.filter((x) => !x.present);
+    const pctNow = total ? 100 * came / total : 0;
     big.replaceChildren(String(came), h("span", { class: "muted", text: " / " + total + " keldi" }));
-    bar.firstChild.style.setProperty("--v", total ? 100 * came / total : 0);
+    bar.firstChild.style.setProperty("--v", pctNow);
+    bar.className = "meter tall" + (pctNow < 75 ? " low" : pctNow < 85 ? " mid" : " ok");
+    fAll.replaceChildren("Hammasi", h("span", { class: "seg-n", text: String(total) }));
+    fAbs.replaceChildren("Kelmadi", h("span", { class: "seg-n", text: String(away.length) }));
+    fPre.replaceChildren("Keldi", h("span", { class: "seg-n", text: String(came) }));
     absentList.replaceChildren(...(away.length
-      ? [h("p", { class: "label", text: "Kelmadi: " + away.length }), h("ul", { class: "plain" }, away.map((x) => h("li", { text: x.name })))]
-      : [h("p", { class: "muted", text: "Hamma keldi" })]));
+      ? [h("p", { class: "label", text: "Kelmadi: " + away.length + " (qaytarish uchun bosing)" }),
+        h("div", { class: "absent-pills" }, away.map((x) => h("button", { type: "button", class: "absent-pill", title: x.name + ": keldi deb qaytarish", onclick: () => togglers.get(x.id)?.() }, h("span", { text: x.name }), icon("x"))))]
+      : [h("p", { class: "all-clear small" }, icon("check"), "Hamma talaba keldi")]));
   };
 
   const paints = [];
@@ -485,11 +517,12 @@ async function lessonView(id) {
       try {
         const was = { present: st.present, retake_at: st.retake_at }, next = !st.present;
         if (next && st.retake_at && !(await ask(st.name + " qarzni topshirgan. «Keldi» qilinsa, topshirish yozuvi o'chadi.", "Keldi qilish", true))) return;
-        st.present = next ? 1 : 0; if (next) st.retake_at = null; paint(); updateCount();
+        st.present = next ? 1 : 0; if (next) st.retake_at = null; paint(); updateCount(); narrow();
         const ok = await act(() => api("PUT", "/api/sessions/" + id + "/students/" + st.id, { present: next }));
-        if (!ok) { Object.assign(st, was); paint(); updateCount(); } else refreshBadge();
+        if (!ok) { Object.assign(st, was); paint(); updateCount(); narrow(); } else refreshBadge();
       } finally { busy = false; }
     };
+    togglers.set(st.id, toggle);
     btn.addEventListener("click", toggle);
     const tr = h("tr", { class: "tap", onclick: (e) => { if (!e.target.closest("button, input")) toggle(); } },
       h("td", { class: "n muted", text: String(i + 1) }),
@@ -505,25 +538,25 @@ async function lessonView(id) {
     };
     paints.push(paint);
     paint();
-    finder.push({ name: plainName(st.name), tr, toggle });
+    finder.push({ name: plainName(st.name), st, tr, toggle });
     return tr;
   });
-  updateCount();
 
   // typing narrows the roster, Enter marks the first match and leaves the box ready for the next name
   const noMatch = h("tr", { hidden: true }, h("td", { colspan: "4", class: "muted roster-none" }));
   const found = h("p", { class: "sr-only", role: "status" });
-  const find = h("input", { id: "roster-find", type: "search", autocomplete: "off", spellcheck: "false", placeholder: "Ismni yozing, Enter bilan belgilang" });
+  const find = h("input", { id: "roster-find", type: "search", autocomplete: "off", spellcheck: "false", placeholder: "Ismni yozing, Enter bilan belgilang", "aria-label": "Talabani topish" });
   const narrow = () => {
     const q = plainName(find.value);
-    const hits = finder.filter((x) => !q || x.name.includes(q));
+    const hits = finder.filter((x) => (!q || x.name.includes(q)) && (rosterMode === "all" || (rosterMode === "absent" ? !x.st.present : !!x.st.present)));
     finder.forEach((x) => { x.tr.hidden = !hits.includes(x); x.tr.classList.remove("hit"); });
     if (q && hits.length) hits[0].tr.classList.add("hit");
-    noMatch.hidden = !q || hits.length > 0;
-    noMatch.firstChild.textContent = "«" + find.value.trim() + "» topilmadi. Familiyaning boshini yozib ko'ring.";
+    noMatch.hidden = (!q && rosterMode === "all") || hits.length > 0;
+    noMatch.firstChild.textContent = q ? "«" + find.value.trim() + "» topilmadi. Familiyaning boshini yozib ko'ring." : rosterMode === "absent" ? "Kelmagan talaba yo'q." : "Kelgan talaba yo'q.";
     found.textContent = q ? hits.length + " ta talaba topildi" : "";
     return hits;
   };
+  updateCount();
   find.addEventListener("input", narrow);
   find.addEventListener("keydown", async (e) => {
     if (e.key === "Escape" && find.value) { e.preventDefault(); e.stopPropagation(); find.value = ""; narrow(); return; }
@@ -561,7 +594,8 @@ async function lessonView(id) {
 
   const rail = h("aside", { class: "rail sticky" },
     h("section", { class: "card stack", "aria-label": "Davomat holati" }, status, field("Mavzu", topic), finishBtn,
-      s.students.length ? h("div", { class: "rail-links" }, h("button", { type: "button", class: "quiet", text: "Hammasi keldi", onclick: allPresent }), gradeBtn) : null),
+      s.students.length ? h("div", { class: "rail-links" }, h("button", { type: "button", class: "quiet", text: "Hammasi keldi", onclick: allPresent }), gradeBtn) : null,
+      s.students.length ? h("p", { class: "shortcut-hint", text: "Ctrl+Enter — saqlash · ↑ ↓ — ro'yxat" }) : null),
     h("section", { class: "card stack plan-card", "aria-labelledby": "plan-h" },
       h("div", { class: "plan-card-head" }, h("h2", { id: "plan-h", text: "Dars rejasi" }), plan && plan.outcome ? chip(OUTCOMES[plan.outcome], plan.outcome === "done" ? "ok" : "warn") : planChip(plan)),
       plan && plan.items.length ? h("ul", { class: "plain plan-list" }, plan.items.map((x) => h("li", { class: x.done ? "done" : null }, icon(x.done ? "check" : "dot"), h("span", { text: x.text })))) : null,
@@ -607,7 +641,11 @@ async function lessonView(id) {
           (all[i + (e.key === "ArrowDown" ? 1 : -1)] || e.target).focus();
         }
       } },
-      h("div", {}, s.students.length ? h("div", { class: "roster-find" }, field("Talabani topish", find), found) : null,
+      h("div", {}, s.students.length ? h("div", { class: "roster-find" },
+          h("div", { class: "roster-bar" },
+            h("div", { class: "searchbox roster-search" }, icon("search"), find),
+            h("div", { class: "seg-row", role: "group", "aria-label": "Ro'yxat filtri" }, fAll, fAbs, fPre)),
+          found) : null,
         s.students.length ? h("div", { class: "card flush roster-cols" + (half < rows.length ? " two" : "") + (grading ? " grading" : "") },
           rosterTable(rows.slice(0, half), noMatch, 0), half < rows.length ? rosterTable(rows.slice(half), null, 1) : null)
         : h("p", { class: "card empty" }, "Ro'yxatda talaba yo'q. ", h("a", { href: "#/talabalar", text: "Talabalarni qo'shing" })),
@@ -637,22 +675,33 @@ function addLate(id, missing) {
 }
 
 /* ------------------------------------------------------------ students */
-const sf = { key: "owed", dir: -1, q: "" };
+const sf = { key: "owed", dir: -1, q: "", filter: "all" };
 const STUDENT_COLS = [["name", "Ism"], ["lessons", "Darslar"], ["came", "Keldi"], ["missed", "Qoldirdi"], ["retaken", "Topshirdi"], ["owed", "Qarz"], ["rate", "Davomat"], ["points", "Ball"], ["average", "O'rtacha"]];
 
 async function studentsView() {
   const show = painter(studentsView, null);   // paints only while this is still the page
   const { students } = await api("GET", "/api/students");
   const active = students.filter((s) => s.active).length;
+  const owedCount = students.filter((s) => s.active && s.owed > 0).length;
+  const riskCount = students.filter((s) => s.active && s.lessons >= 4 && s.rate < 75).length;
+  const archCount = students.length - active;
+  if (sf.filter === "archived" && !archCount) sf.filter = "all";
   const tbody = h("tbody");
   const head = h("tr");
-  const nothing = h("p", { class: "card empty", hidden: true, text: "Bu ism bo'yicha hech kim topilmadi." });
+  const nothing = h("p", { class: "card empty", hidden: true, text: "Bu tanlovda talaba topilmadi." });
   const table = h("div", { class: "card flush" }, h("table", { class: "students" }, h("thead", {}, head), tbody));
 
   // the grade columns appear once anyone has a grade: two columns of dashes say nothing
   const graded = students.some((s) => s.graded || s.average !== null);
   const cols = STUDENT_COLS.filter(([key]) => graded || (key !== "points" && key !== "average"));
   if (!graded && (sf.key === "points" || sf.key === "average")) sf.key = "owed";
+  const filterBar = h("div", { class: "seg-row", role: "group", "aria-label": "Talabalar filtri" });
+  const paintFilters = () => {
+    const opts = [["all", "Hammasi", students.length], ["owed", "Qarzli", owedCount], ["risk", "Xavfli (<75%)", riskCount],
+      archCount ? ["archived", "Arxiv", archCount] : null].filter(Boolean);
+    filterBar.replaceChildren(...opts.map(([key, text, n]) => h("button", { type: "button", class: "seg", "aria-pressed": String(sf.filter === key),
+      onclick: () => { sf.filter = key; paintFilters(); render(); } }, text, h("span", { class: "seg-n", text: String(n) }))));
+  };
   const render = () => {
     const q = sf.q.trim().toLowerCase();
     const cmp = (a, b) => {
@@ -663,7 +712,10 @@ async function studentsView() {
       if (y === null) return -1;
       return sf.dir * (x - y);
     };
-    const list = students.filter((s) => !q || s.name.toLowerCase().includes(q)).sort((a, b) => b.active - a.active || cmp(a, b));
+    const matchFilter = (s) => sf.filter === "owed" ? s.active && s.owed > 0
+      : sf.filter === "risk" ? s.active && s.lessons >= 4 && s.rate < 75
+      : sf.filter === "archived" ? !s.active : true;
+    const list = students.filter((s) => matchFilter(s) && (!q || s.name.toLowerCase().includes(q))).sort((a, b) => b.active - a.active || cmp(a, b));
     head.replaceChildren(...cols.map(([key, text], i) => h("th", { scope: "col", class: (i ? "num" : "") + (key === "rate" ? " w-rate" : ""), "aria-sort": sf.key === key ? (sf.dir > 0 ? "ascending" : "descending") : null },
       h("button", { type: "button", class: "sort", onclick: () => { if (sf.key === key) sf.dir = -sf.dir; else { sf.key = key; sf.dir = key === "name" ? 1 : -1; } render(); } },
         text, sf.key === key ? icon(sf.dir > 0 ? "up" : "down") : null))));
@@ -674,7 +726,7 @@ async function studentsView() {
       h("td", { class: "num" + (s.missed ? "" : " muted"), text: String(s.missed) }),
       h("td", { class: "num" + (s.retaken ? "" : " muted"), text: String(s.retaken) }),
       h("td", { class: "num" }, s.owed ? h("span", { class: "badge", text: String(s.owed) }) : h("span", { class: "muted", text: "0" })),
-      h("td", { class: "num w-rate" }, h("span", { class: "rate" }, meter(s.rate), h("b", { text: pct(s.rate) }))),
+      h("td", { class: "num w-rate" }, h("span", { class: "rate" }, meter(s.rate, s.lessons ? (s.rate < 75 ? "low" : s.rate < 85 ? "mid" : "ok") : null), h("b", { text: pct(s.rate) }))),
       graded ? h("td", { class: "num" + (s.graded ? "" : " muted"), text: s.graded ? fmtNum(s.points) : "–" }) : null,
       graded ? h("td", { class: "num" + (s.average === null ? " muted" : ""), text: s.average === null ? "–" : fmtNum(s.average) }) : null].filter(Boolean), s.active ? null : "off")));
     table.hidden = !list.length;
@@ -696,19 +748,38 @@ async function studentsView() {
 
   const search = h("input", { type: "search", value: sf.q, placeholder: "Ism bo'yicha qidirish", autocomplete: "off", "aria-label": "Ism bo'yicha qidirish" });
   search.addEventListener("input", () => { sf.q = search.value; render(); });
+  paintFilters();
   render();
   show(pageHead("Talabalar", COURSE.group + " · " + active + " ta faol" + (students.length > active ? ", " + (students.length - active) + " ta arxivda" : ""),
-      h("div", { class: "searchbox" }, icon("search"), search),
       h("button", { type: "button", class: "primary", onclick: addStudents }, icon("plus"), "Talaba qo'shish")),
+    students.length ? h("div", { class: "toolbar" }, h("div", { class: "searchbox" }, icon("search"), search), filterBar) : null,
     students.length ? [table, nothing] : h("p", { class: "card empty", text: "Ro'yxat bo'sh. «Talaba qo'shish» tugmasi bilan boshlang." }));
+}
+
+function openRetakeSheet(x, rooms, onDone) {
+  const roomIn = h("input", { name: "room", list: "rooms", value: rooms[0] || "", maxlength: "60", required: true, autocomplete: "off" });
+  const quickRooms = rooms.length > 1 ? h("div", { class: "quick-chips" }, rooms.slice(0, 5).map((rm) => h("button", { type: "button", class: "quick-chip", text: rm, onclick: () => { roomIn.value = rm; roomIn.focus(); } }))) : null;
+  const f = h("form", { class: "stack", onsubmit: async (e) => {
+      e.preventDefault();
+      const fd = new FormData(f);
+      const ok = await act(() => api("PUT", "/api/retakes/" + x.session_id + "/" + x.student_id, { done: true, date: fd.get("date"), time: fd.get("time"), room: fd.get("room") }));
+      if (ok) { sheetBox.close(); say(x.name + ": qabul qilindi", true); onDone(); refreshBadge(); }
+    } },
+    h("p", { class: "muted", text: dayText(x.date) + ", " + paraText(x.para) + (x.topic ? ": " + x.topic : "") }),
+    h("div", { class: "pair" }, field("Topshirgan kuni", dateField("date", today())),
+      field("Vaqti", h("input", { name: "time", type: "text", inputmode: "numeric", value: nowTime(), placeholder: "14:30", maxlength: "5", pattern: "([01]\\d|2[0-3]):[0-5]\\d", title: "Vaqtni 24 soatlik ko'rinishda yozing, masalan 14:30", autocomplete: "off", required: true }))),
+    field("Joyi", roomIn), quickRooms,
+    h("datalist", { id: "rooms" }, rooms.map((v) => h("option", { value: v }))),
+    h("div", { class: "dialog-actions" }, h("button", { type: "button", text: "Yopish", onclick: () => sheetBox.close() }), h("button", { type: "submit", class: "primary", text: "Qabul qilish" })));
+  openSheet(x.name, f);
 }
 
 async function studentView(id) {
   const show = painter(studentView, id);   // paints only while this is still the page
-  const s = await api("GET", "/api/students/" + id);
+  const [s, { rooms }] = await Promise.all([api("GET", "/api/students/" + id), api("GET", "/api/rooms")]);
   const nameInput = h("input", { name: "name", value: s.name, maxlength: "120", required: true });
   // a column of dashes says nothing: grades and retake dates appear once there is one
-  const graded = s.history.some((r) => r.grade !== null), retook = s.history.some((r) => !r.present && r.retake_at);
+  const graded = s.history.some((r) => r.grade !== null), hasRetakeCol = s.history.some((r) => !r.present);
   const stateOf = (r) => r.present ? h("span", { class: "muted", text: "Keldi" }) : r.retake_at ? chip("Topshirdi", "ok", "check") : chip("Qarz", "bad", "x");
 
   show(back("#/talabalar", "Talabalar"),
@@ -718,14 +789,16 @@ async function studentView(id) {
     h("div", { class: "split" },
       h("div", {}, s.history.length ? h("div", { class: "card flush" }, h("table", {},
         h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Sana" }), h("th", { scope: "col", text: "Para" }), h("th", { scope: "col", text: "Mavzu" }), h("th", { scope: "col", text: "Holat" }),
-          graded ? h("th", { scope: "col", class: "num", text: "Baho" }) : null, retook ? h("th", { scope: "col", text: "Qayta topshirish" }) : null)),
+          graded ? h("th", { scope: "col", class: "num", text: "Baho" }) : null, hasRetakeCol ? h("th", { scope: "col", class: "right", text: "Qayta topshirish" }) : null)),
         h("tbody", {}, s.history.map((r) => linkRow("#/dars/" + r.session_id, [
           h("td", { class: "nowrap" }, h("a", { class: "strong", href: "#/dars/" + r.session_id, text: dayText(r.date) })),
           h("td", { class: "nowrap muted", text: paraText(r.para) }),
           h("td", { class: "clip" + (r.topic ? "" : " muted"), text: r.topic || "Mavzu yozilmagan" }),
           h("td", {}, stateOf(r)),
           graded ? h("td", { class: "num" + (r.grade === null ? " muted" : ""), text: r.grade === null ? "–" : fmtNum(r.grade) }) : null,
-          retook ? h("td", { class: "nowrap muted", text: !r.present && r.retake_at ? retakeText(r) : "–" }) : null].filter(Boolean))))))
+          hasRetakeCol ? h("td", { class: "right nowrap" }, r.present ? h("span", { class: "muted", text: "–" })
+            : r.retake_at ? h("span", { class: "muted", text: retakeText(r) })
+            : h("button", { type: "button", class: "small", text: "Qabul qilish", onclick: () => openRetakeSheet({ session_id: r.session_id, student_id: id, name: s.name, date: r.date, para: r.para, topic: r.topic }, rooms, () => studentView(id)) })) : null].filter(Boolean))))))
         : h("p", { class: "card empty", text: "Hali darsda qatnashmagan." })),
       h("aside", { class: "rail sticky" },
         h("section", { class: "card", "aria-labelledby": "edit-h" }, h("h2", { id: "edit-h", text: "Tahrirlash" }),
@@ -754,21 +827,7 @@ async function retakesView() {
   if (rf.status === "owed") items.sort((a, b) => a.date.localeCompare(b.date) || a.para - b.para || a.name.localeCompare(b.name));
   const ageOf = (d) => Math.round((Date.parse(today()) - Date.parse(d)) / 864e5);
 
-  const accept = (x) => {
-    const f = h("form", { class: "stack", onsubmit: async (e) => {
-        e.preventDefault();
-        const fd = new FormData(f);
-        const ok = await act(() => api("PUT", "/api/retakes/" + x.session_id + "/" + x.student_id, { done: true, date: fd.get("date"), time: fd.get("time"), room: fd.get("room") }));
-        if (ok) { sheetBox.close(); say(x.name + ": qabul qilindi", true); retakesView(); refreshBadge(); }
-      } },
-      h("p", { class: "muted", text: dayText(x.date) + ", " + paraText(x.para) + (x.topic ? ": " + x.topic : "") }),
-      h("div", { class: "pair" }, field("Topshirgan kuni", dateField("date", today())),
-        field("Vaqti", h("input", { name: "time", type: "text", inputmode: "numeric", value: nowTime(), placeholder: "14:30", maxlength: "5", pattern: "([01]\\d|2[0-3]):[0-5]\\d", title: "Vaqtni 24 soatlik ko'rinishda yozing, masalan 14:30", autocomplete: "off", required: true }))),
-      field("Joyi", h("input", { name: "room", list: "rooms", value: rooms[0] || "", maxlength: "60", required: true, autocomplete: "off" })),
-      h("datalist", { id: "rooms" }, rooms.map((v) => h("option", { value: v }))),
-      h("div", { class: "dialog-actions" }, h("button", { type: "button", text: "Yopish", onclick: () => sheetBox.close() }), h("button", { type: "submit", class: "primary", text: "Qabul qilish" })));
-    openSheet(x.name, f);
-  };
+  const accept = (x) => openRetakeSheet(x, rooms, retakesView);
 
   const seg = (key, text, n) => h("button", { type: "button", class: "seg", "aria-pressed": String(rf.status === key), onclick: () => { rf.status = key; retakesView(); } }, text, h("span", { class: "seg-n", text: String(n) }));
   const daySel = h("select", { "aria-label": "Qoldirilgan sana", onchange: (e) => { rf.day = e.target.value; retakesView(); } },
@@ -789,22 +848,22 @@ async function retakesView() {
 
   const rowEls = items.map((x, i) => [plainName(x.name), rows[i]]);
   const shareBtn = h("button", { type: "button", text: "Talabalar uchun havola", onclick: () => shareSheet() });
-  const headSub = h("p", { class: "week-sum" }, h("span", { text: COURSE.group }),
+  const headSub = h("span", { class: "week-sum" }, h("span", { text: COURSE.group }),
     h("span", { class: r.owed ? "neg" : "pos" }, h("b", { text: String(r.owed) }), " ta qolgan"),
-    h("span", {}, h("b", { text: String(r.retaken) }), " ta topshirilgan"), h("span", {}, h("b", { text: String(r.missed) }), " ta qoldirilgan jami"));
+    h("span", {}, h("b", { text: String(r.retaken) }), " ta topshirilgan"), h("span", {}, h("b", { text: String(r.missed) }), " ta jami"));
   // search by name narrows the rows in place, without drawing the page again
-  const find = h("input", { type: "search", class: "toolbar-find", placeholder: "Talabani topish", "aria-label": "Talabani topish", autocomplete: "off", spellcheck: "false" });
+  const find = h("input", { type: "search", placeholder: "Talabani topish", "aria-label": "Talabani topish", autocomplete: "off", spellcheck: "false" });
   const narrow = () => { const q = plainName(find.value); rowEls.forEach(([name, tr]) => { tr.hidden = !!q && !name.includes(q); }); };
   find.addEventListener("input", narrow);
-  show(pageHead("Qarzlar", null, shareBtn),
+  show(pageHead("Qarzlar", headSub, shareBtn),
     h("div", { class: "stack" },
-      h("div", { class: "stack" },
-        h("div", { class: "toolbar" }, find, h("div", { class: "seg-row", role: "group", "aria-label": "Holat" }, seg("owed", "Qolgan", r.owed), seg("done", "Topshirilgan", r.retaken), seg("all", "Hammasi", r.missed)),
-          current.older ? h("button", { type: "button", class: "seg older-toggle", "aria-pressed": String(rf.older), title: "Oldingi semestrlarning qarzlari ham", text: "Oldingi semestrlar (" + current.older + ")", onclick: () => { rf.older = !rf.older; retakesView(); } }) : null, daySel),
-        rows.length ? h("div", { class: "card flush" }, h("table", {},
-          h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Talaba" }), h("th", { scope: "col", text: "Dars" }), h("th", { scope: "col", text: "Mavzu" }), h("th", { scope: "col", class: "right", text: "Qayta topshirish" }))),
-          h("tbody", {}, rows)))
-          : h("p", { class: "card empty", text: rf.status === "owed" ? "Bu tanlovda qarz yo'q." : "Bu tanlovda hech narsa yo'q." }))));
+      h("div", { class: "toolbar" }, h("div", { class: "searchbox toolbar-find" }, icon("search"), find),
+        h("div", { class: "seg-row", role: "group", "aria-label": "Holat" }, seg("owed", "Qolgan", r.owed), seg("done", "Topshirilgan", r.retaken), seg("all", "Hammasi", r.missed)),
+        current.older ? h("button", { type: "button", class: "seg older-toggle", "aria-pressed": String(rf.older), title: "Oldingi semestrlarning qarzlari ham", text: "Oldingi semestrlar (" + current.older + ")", onclick: () => { rf.older = !rf.older; retakesView(); } }) : null, daySel),
+      rows.length ? h("div", { class: "card flush" }, h("table", {},
+        h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Talaba" }), h("th", { scope: "col", text: "Dars" }), h("th", { scope: "col", text: "Mavzu" }), h("th", { scope: "col", class: "right", text: "Qayta topshirish" }))),
+        h("tbody", {}, rows)))
+        : h("p", { class: "card empty", text: rf.status === "owed" ? "Bu tanlovda qarz yo'q." : "Bu tanlovda hech narsa yo'q." })));
 }
 
 // the students' read-only copy of this page, behind a secret link the owner hands out
@@ -997,6 +1056,7 @@ function nextHero(e, t, now, action, note) {
     h("div", { class: "hero-time" }, h("b", { text: onDay ? (times ? times[0] : e.para + "-para") : date }),
       h("span", { text: onDay ? e.para + "-para" : [capital(weekday), times && times[0], e.para + "-para"].filter(Boolean).join(" · ") })),
     h("div", { class: "hero-body" },
+      h("p", { class: "hero-eyebrow" }, h("span", { text: label })),
       h("h2", { text: site ? e.lesson.subject : COURSE.subject }),
       h("p", { class: "hero-meta", text: (site ? [fmtType(e.lesson.type), e.lesson.group, fmtRoom(e.lesson.room)] : [COURSE.type, COURSE.group, COURSE.room]).filter(Boolean).join(" · ") }),
       h("p", { class: "hero-line" }, h("span", { class: "hero-when", text: when }),
@@ -1288,9 +1348,12 @@ async function plansView(mode) {
   const strip = lessonDays.length > 1 ? h("div", { class: "day-strip", role: "group", "aria-label": "Kunlar" }, lessonDays.map((d) => {
     const list = coming.filter((e) => e.date === d), r = readyOf(list), clash = Timetable.clashes(list).length;
     const pick = () => { rp.day = d === lead ? null : d; plansView(); };
+    const dbar = h("span", { class: "day-bar", "aria-hidden": "true" }, h("i"));
+    dbar.firstChild.style.setProperty("--v", list.length ? Math.round(100 * r / list.length) : 0);
     return h("button", { type: "button", class: "day-pick" + (clash ? " clash" : r === list.length ? " done" : ""), title: clash ? clash + " ta ustma-ust dars" : null, "aria-pressed": String(d === shown), onclick: pick },
       h("b", { text: (relDay(d) ? capital(relDay(d)) : capital(weekday(d))) }),
       h("small", { text: shortDate(d) }),
+      dbar,
       h("span", { class: "day-pick-n" }, clash ? icon("alert") : r === list.length ? icon("check") : null, r + " / " + list.length + " tayyor"));
   })) : null;
   const weekReady = readyOf(coming);
@@ -1401,9 +1464,10 @@ async function scheduleView() {
       h("button", { type: "button", class: "quiet", text: "Qaytarish", onclick: async () => { if (await act(() => api("PUT", "/api/cancelled", { date: c.date, para: c.para, subject: c.subject, cancelled: false }))) scheduleView(); } }))))) : null;
 
   show(withAge(data, "unsaved", "Shundan keyin o'tgan darslar holati noma'lum.", pageHead("Jadval", [range + (weekNo > 0 && monday <= Pace.semester(semester.start, semester.weeks, monday).end ? " · " + weekNo + "-hafta" : ""), summary],
-      h("button", { type: "button", "aria-label": "Oldingi hafta", onclick: move(-1, "Oldingi hafta") }, icon("back")),
-      h("button", { type: "button", text: "Bu hafta", disabled: jw.offset === 0, onclick: move(0, "Keyingi hafta") }),
-      h("button", { type: "button", "aria-label": "Keyingi hafta", onclick: move(1, "Keyingi hafta") }, icon("forward")))),
+      h("div", { class: "week-nav", role: "group", "aria-label": "Hafta navigatsiyasi" },
+        h("button", { type: "button", "aria-label": "Oldingi hafta", title: "Oldingi hafta (←)", onclick: move(-1, "Oldingi hafta") }, icon("back")),
+        h("button", { type: "button", text: "Bu hafta", disabled: jw.offset === 0, onclick: move(0, "Keyingi hafta") }),
+        h("button", { type: "button", "aria-label": "Keyingi hafta", title: "Keyingi hafta (→)", onclick: move(1, "Keyingi hafta") }, icon("forward"))))),
     jw.offset === 0 ? next : null,
     clashNotice(entries, clashCount ? "Bu haftada " + clashCount + " ta ustma-ust dars" : ""),
     open ? missing : null,
@@ -1435,6 +1499,7 @@ function paceBar(pct, need, cls, soon) {
   return bar;
 }
 
+const lf = { filter: "all" };
 async function loadView() {
   const show = painter(loadView, null);   // paints only while this is still the page
   const [{ data }, { sessions }, { hours: coursePlan }, { items: cancelledList }, semester] = await Promise.all([api("GET", "/api/oxu"), api("GET", "/api/sessions"), api("GET", "/api/course-plan"), api("GET", "/api/cancelled"), api("GET", "/api/semester")]);
@@ -1491,12 +1556,22 @@ async function loadView() {
       !l.closed && !l.course && l.left === 0 ? [" ", chip("Tugagan", null, "check")] : null),
     h("td", { class: "nowrap muted", text: l.type }),
     numbers(l, Pace.summary([l], frac), l.course ? planCell() : l.closed && l.sitePlan !== l.plan ? h("span", { title: "Saytda " + hrs(l.sitePlan) + " soat", text: hrs(l.plan) }) : null));
-  const groups = [...new Set(lines.map((l) => l.subject))].map((name) => {
-    const mine = lines.filter((l) => l.subject === name);
+  const behindCount = lines.filter((l) => !settled(l) && l.plan && Pace.summary([l], frac).diff <= -PARA_SLACK).length;
+  const noAttCount = lines.filter((l) => l.noAtt > 0).length;
+  if ((lf.filter === "behind" && !behindCount) || (lf.filter === "noatt" && !noAttCount)) lf.filter = "all";
+  const matchLoad = (l) => lf.filter === "behind" ? (!settled(l) && l.plan && Pace.summary([l], frac).diff <= -PARA_SLACK)
+    : lf.filter === "noatt" ? l.noAtt > 0 : true;
+  const shownLines = lines.filter(matchLoad);
+  const groups = [...new Set(shownLines.map((l) => l.subject))].map((name) => {
+    const mine = shownLines.filter((l) => l.subject === name);
     return h("tbody", { class: colorOf(name) },
       h("tr", { class: "subject-row" }, h("th", { scope: "rowgroup", colspan: "2" }, h("span", { class: "dot" }), name), numbers(total(mine), Pace.summary(mine, frac))),
       mine.map(line));
   });
+  const loadFilter = behindCount || noAttCount ? h("div", { class: "toolbar" },
+    h("div", { class: "seg-row", role: "group", "aria-label": "Yuklama filtri" },
+      [["all", "Barcha guruhlar", lines.length], behindCount ? ["behind", "Orqada qolgan", behindCount] : null, noAttCount ? ["noatt", "Davomatsiz", noAttCount] : null].filter(Boolean)
+        .map(([k, text, n]) => h("button", { type: "button", class: "seg", "aria-pressed": String(lf.filter === k), onclick: () => { lf.filter = k; loadView(); } }, text, h("span", { class: "seg-n", text: String(n) }))))) : null;
 
   // ---- the lead: how much is done, and how that compares with today
   const kv = (label, value, cls) => h("div", { class: "kv" }, h("span", { text: label }), h("b", { class: cls || null }, value));
@@ -1554,8 +1629,8 @@ async function loadView() {
     h("p", { class: "sem-line" }, h("b", { text: P.day + "-ish kuni" }), " / " + P.days + " · " + (P.week ? P.week + "-hafta / " + P.weeks + " · " : "") + shortDate(semester.start) + " – " + shortDate(P.end) + " · ", h("a", { href: "#/kabinet", text: "o'zgartirish" })),
     !load.start ? h("p", { class: "sub" }, "To'liq hisob uchun ", h("a", { href: "#/kabinet", text: "Kabinetda qayta sinxronlang" }), ": o'tilgan soatlar butun semestr jadvalidan olinadi.") : null,
     hero,
-    totalsRow,
-    typeRow,
+    h("div", { class: "bento-stats" }, totalsRow, typeRow),
+    loadFilter,
     h("div", { class: "card flush" }, h("table", { class: "load" },
       h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Fan va guruh" }), h("th", { scope: "col", text: "Turi" }),
         [["Reja"], ["O'tilgan"], ["Davomatsiz"], sums.unknown ? ["Noma'lum", "Dars o'tgan, lekin sinxronlangandan keyin: davomati olinganmi, noma'lum"] : null, ["Qolgan"], ["Jadvalda", "Jadvalda bor, hali o'tilmagan darslar, soatda"]].filter(Boolean).map(([x, tip]) => h("th", { scope: "col", class: "num", title: tip || null, text: x })),
@@ -1824,7 +1899,9 @@ async function kpiView() {
           others.length ? h("ul", { class: "plain papers" }, others.map((p) => h("li", {},
             h("b", { text: p.title }), h("small", { text: p.band + " · " + p.date }), chip(p.status, /tasdiq/i.test(p.status) ? "ok" : /rad/i.test(p.status) ? "bad" : null, /tasdiq/i.test(p.status) ? "check" : null))))
             : h("p", { class: "muted small", text: "Saytdagi barcha ishlar yuqorida bog'langan." })))),
-    works.length ? null : h("p", { class: "muted" }, "Hali ish qo'shilmagan. «Yangi ish» bilan boshlang: saytga yuklangunicha bo'lgan jarayonni shu yerda kuzatasiz."));
+    works.length ? null : h("section", { class: "card note-cta" },
+      h("div", {}, h("h2", { text: "Ishlarim ro'yxati bo'sh" }), h("p", { class: "sub", text: "Maqola, tezis yoki o'quv qo'llanmani qo'shing: saytga yuklangunicha bo'lgan barcha bosqichlarni shu yerda kuzatasiz." })),
+      h("button", { type: "button", class: "primary", onclick: addWork }, icon("plus"), "Yangi ish")));
 }
 
 /* ------------------------------------------------------------ monthly KPI */
@@ -2190,6 +2267,7 @@ async function homeView() {
     gap ? nextHero(gap, t, now, gapAction, gap.session ? "Dars tugadi, davomat tugatilmagan" : "Dars tugadi, davomat olinmagan")
       : upcoming ? nextHero(upcoming, t, now, nextAction || siteLink)
       : h("section", { class: "today-top empty" }, h("div", { class: "hero-body" }, h("h2", { text: "Yaqin kunlarda dars yo'q" }), h("p", { class: "hero-meta", text: "Jadval yangilansa, keyingi dars shu yerda chiqadi." }))),
+    entries.length ? h("div", { class: "day-list-head" }, h("span", { text: "Bugungi darslar" }), h("span", { class: "chip", text: entries.length + " ta · " + entries.length * HOURS_PER_PARA + " soat" })) : null,
     entries.length ? h("ul", { class: "plain day-list", "aria-label": "Bugungi jadval" }, entries.map(lessonRow)) : null,
     dayFoot);
 
@@ -2204,12 +2282,17 @@ async function homeView() {
   const rateOf = (list) => (list.length ? 100 * list.reduce((n, x) => n + x.came / x.total, 0) / list.length : null);
 
   // ---- the quiet line: four facts, each a link to its page. The full figures live there, not here.
-  const fact = (href, label, value, note) => h("a", { class: "fact", href }, h("span", { class: "fact-label", text: label }), h("b", { text: value }), note ? h("span", { class: "fact-note", text: note }) : null);
+  const fact = (href, label, value, note, barPct, barTone) => {
+    const bar = barPct !== null && barPct !== undefined ? meter(barPct, barTone) : null;
+    if (bar) bar.classList.add("fact-bar");
+    return h("a", { class: "fact", href }, h("span", { class: "fact-label", text: label }), h("b", { text: value }), bar, note ? h("span", { class: "fact-note", text: note }) : null);
+  };
+  const attRate = fin.length ? rateOf(fin) : null;
   const facts = h("nav", { class: "facts-strip", "aria-label": "Qisqacha" },
-    fact("#/yuklama", "Semestr", P ? pct1(P.all.pct) : "–", P && P.all.expected !== null ? "kerak ~" + pct1(needPct(P.all)) : null),
-    fact("#/jadval", "Bu hafta", weekAll ? weekHeld + " / " + weekAll + " soat" : "–", weekAll ? "o'tildi" : "dars yo'q"),
-    fact("#/guruh", "Davomat · " + COURSE.group, fin.length ? pct1(rateOf(fin)) : "–", fin.length ? fin.length + " ta dars" : null),
-    fact("#/ustama", "Ustama", bonusNow.known ? hrs(bonusNow.value) + "%" : "–", bonus.count ? bonus.count + " ta band ochiq" : null));
+    fact("#/yuklama", "Semestr", P ? pct1(P.all.pct) : "–", P && P.all.expected !== null ? "kerak ~" + pct1(needPct(P.all)) : null, P ? P.all.pct : null, P && P.all.diff !== null && P.all.diff <= -PARA_SLACK ? "low" : "ok"),
+    fact("#/jadval", "Bu hafta", weekAll ? weekHeld + " / " + weekAll + " soat" : "–", weekAll ? "o'tildi" : "dars yo'q", weekAll ? 100 * weekHeld / weekAll : null, "ink"),
+    fact("#/guruh", "Davomat · " + COURSE.group, attRate !== null ? pct1(attRate) : "–", fin.length ? fin.length + " ta dars" : null, attRate, attRate !== null ? (attRate < 75 ? "low" : attRate < 85 ? "mid" : "ok") : null),
+    fact("#/ustama", "Ustama", bonusNow.known ? hrs(bonusNow.value) + "%" : "–", bonus.count ? bonus.count + " ta band ochiq" : null, bonusNow.known ? bonusNow.value : null, "ok"));
   const S = Pace.semester(semester.start, semester.weeks, t);
   const semMark = h("div", { class: "sem-mark" }, h("p", {}, h("b", { text: S.week ? S.week + "-hafta" : "Semestr boshlanmagan" }),
       S.week ? " / " + S.weeks + " · " + S.day + "-ish kuni / " + S.total + " · " + S.left + " kun qoldi" : ""),
