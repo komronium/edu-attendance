@@ -1,4 +1,4 @@
-/* Design tokens — unified single-font modern system (Ruberoid, weights 400–700).
+/* Design tokens — unified single-font modern system (Manrope, weights 400–800).
    Light is default; dark lives under data-theme="dark" (set before first paint by theme.js).
    Every text pair passes WCAG AA (>= 4.5:1) and control borders >= 3:1 in both themes. */
 :root {
@@ -69,7 +69,7 @@
   --c8: #dc2626;
 
   /* single uniform font family across the entire app — differentiated by weight & scale */
-  --font: "Ruberoid", "Ruberoid Fallback", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --t-hero: 2.5rem;
   --t-title: 1.75rem;
   --t-head: 1.0625rem;

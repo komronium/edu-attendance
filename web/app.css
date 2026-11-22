@@ -1,38 +1,5 @@
-@font-face {
-  font-family: "Ruberoid";
-  src: url("/fonts/Ruberoid-Regular.woff2") format("woff2");
-  font-weight: 400; font-style: normal; font-display: swap;
-}
-@font-face {
-  font-family: "Ruberoid";
-  src: url("/fonts/Ruberoid-Oblique.woff2") format("woff2");
-  font-weight: 400; font-style: italic; font-display: swap;
-}
-@font-face {
-  font-family: "Ruberoid";
-  src: url("/fonts/Ruberoid-Medium.woff2") format("woff2");
-  font-weight: 500; font-style: normal; font-display: swap;
-}
-@font-face {
-  font-family: "Ruberoid";
-  src: url("/fonts/Ruberoid-MediumOblique.woff2") format("woff2");
-  font-weight: 500; font-style: italic; font-display: swap;
-}
-@font-face {
-  font-family: "Ruberoid";
-  src: url("/fonts/Ruberoid-SemiBold.woff2") format("woff2");
-  font-weight: 600; font-style: normal; font-display: swap;
-}
-@font-face {
-  font-family: "Ruberoid";
-  src: url("/fonts/Ruberoid-Bold.woff2") format("woff2");
-  font-weight: 700; font-style: normal; font-display: swap;
-}
-@font-face {
-  font-family: "Ruberoid Fallback";
-  src: local("Arial");
-  ascent-override: 92.93%; descent-override: 32.70%; line-gap-override: 0%; size-adjust: 116.21%;
-}
+@font-face { font-family: "Manrope"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("/fonts/manrope-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Manrope"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("/fonts/manrope-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 400 var(--t-md)/1.52 var(--font); font-optical-sizing: auto; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
@@ -587,6 +554,7 @@ ul.history { display: grid; gap: var(--s2); margin-top: var(--s3); }
 .side-search { width: 100%; justify-content: flex-start; gap: 8px; min-height: 36px; padding: 5px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--muted); font-size: var(--t-sm); font-weight: 500; }
 .side-search:hover { background: var(--bg-sunk); border-color: var(--line-strong); color: var(--text); }
 .side-search svg { width: 15px; height: 15px; flex: none; }
+.side-search span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .side-search kbd, .kbd-sm { font-family: var(--font); font-size: 12px; font-weight: 600; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 6px; padding: 0 6px; line-height: 19px; color: var(--ink-2); background: var(--surface); }
 .side-search kbd { margin-left: auto; }
 #palette { width: min(540px, calc(100vw - 32px)); margin-top: 14vh; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--r-dialog); background: var(--surface); box-shadow: var(--shadow-float); overflow: hidden; }
@@ -868,11 +836,14 @@ a.fact:hover::after { color: var(--text); transform: translate(2px, -2px); }
   .slot { padding: 6px var(--s2); }
 }
 @media (max-width: 1100px) {
-  .timetable .para-col { width: 96px; }
-  .timetable tbody th { padding-inline: var(--s2); }
-  .timetable td { padding: 4px; }
-  .timetable .slot { padding: 6px 6px 6px 9px; }
+  :root { --sidebar: 200px; }
+  main { padding-inline: var(--s4); }
+  .timetable .para-col { width: 82px; }
+  .timetable tbody th { padding-inline: 6px; }
+  .timetable td { padding: 3px; }
+  .timetable .slot { padding: 5px 5px 5px 8px; }
   .timetable .slot b { font-size: var(--t-sm); overflow-wrap: normal; }
+  .timetable .state-line { letter-spacing: -.02em; }
   .lead, .split { grid-template-columns: 1fr; }
   .facts-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
