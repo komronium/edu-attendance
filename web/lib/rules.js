@@ -17,8 +17,11 @@
 
   function fmtType(t) { return /amaliy/i.test(t) ? "Amaliy" : /ma.ruza/i.test(t) ? "Ma'ruza" : t || ""; }
 
-  // part-time (sirtqi) groups, named S1-KT-22 and so on, study in a session of a few weeks, not the whole semester
-  const isSirtqi = (group) => group.split(/,\s*/).every((g) => /^S\d/i.test(g.trim()));
+  // part-time (sirtqi) groups, named S1-KT-22, SM7-KT-22 and so on, study in a session of a few weeks, not the whole semester
+  const isSirtqi = (group) => {
+    const parts = (group || "").split(/,\s*/).map((g) => g.trim()).filter(Boolean);
+    return parts.length > 0 && parts.every((g) => /^S[A-Z]?\d/i.test(g));
+  };
 
   const normTitle = (t) => (t || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 

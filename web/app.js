@@ -3,7 +3,7 @@
 const { TZ, WEEKDAYS, MONTHS, PARA_TIMES, shiftDay, dowOf, weekday, longDay, shortDate, monthTitle, capital, inputDay, periodKey, periodTitle } = Dates;
 const { COURSE, HOURS_PER_PARA, canonSubject, fmtRoom, fmtType, isSirtqi, normTitle, sameWork, plainName, workSteps, defaultSteps, GRADED_BY_OTHERS, SKIPPED } = Rules;
 const { cancelKey, entriesFor, paraOver, courseGaps, nextEntry, entryInfo, sameClass, nextOfClass } = Timetable;
-const { PARA_SLACK, needPct, total, sessionWindows } = Load;
+const { PARA_SLACK, needPct, total, sessionWindows, groupByPeriod } = Load;
 const { ustamaFigure } = Ustama;
 const { planStage } = Plans;
 const { fmtNum, pct, hrs, h1, pct1, signed, noteLessons } = Format;
@@ -1499,7 +1499,7 @@ function paceBar(pct, need, cls, soon) {
   return bar;
 }
 
-const lf = { filter: "all" };
+const lf = { filter: "all", group: "period" };   // group: "period" | "subject"
 async function loadView() {
   const show = painter(loadView, null);   // paints only while this is still the page
   const [{ data }, { sessions }, { hours: coursePlan }, { items: cancelledList }, semester] = await Promise.all([api("GET", "/api/oxu"), api("GET", "/api/sessions"), api("GET", "/api/course-plan"), api("GET", "/api/cancelled"), api("GET", "/api/semester")]);
@@ -1550,28 +1550,65 @@ async function loadView() {
     };
     return shown;
   };
-  const line = (l) => h("tr", { class: "line" + (l.closed ? " off" : "") + (l.course ? " tap" : ""), onclick: l.course ? (e) => { if (!e.target.closest("input, button")) editPlan(); } : null },
-    h("td", { class: "who" }, l.group, l.closed ? [" ", chip("Yopilgan")] : null, l.course ? [" ", chip("Taxminiy")] : null,
-      l.sirtqi && !l.closed && !l.finished ? [" ", h("span", { class: "chip", title: l.window ? "O'qish davri: " + shortDate(l.window.first) + " – " + shortDate(l.window.last) + ". Farq shu davr ish kunlari bo'yicha." : "Hali dars bo'lmagan: farq 0 dan hisoblanadi.", text: "Sirtqi" + (l.window ? " · " + shortDate(l.window.first) + " – " + shortDate(l.window.last) : "") })] : null,
-      !l.closed && !l.course && l.left === 0 ? [" ", chip("Tugagan", null, "check")] : null),
-    h("td", { class: "nowrap muted", text: l.type }),
-    numbers(l, Pace.summary([l], frac), l.course ? planCell() : l.closed && l.sitePlan !== l.plan ? h("span", { title: "Saytda " + hrs(l.sitePlan) + " soat", text: hrs(l.plan) }) : null));
+  const line = (l, byPeriod) => {
+    const sirtqiTip = l.sirtqi ? (l.window ? "O'qish davri: " + shortDate(l.window.first) + " – " + shortDate(l.window.last) + ". Farq shu davr ish kunlari bo'yicha." : "Hali dars bo'lmagan: farq 0 dan hisoblanadi.") : null;
+    const sep = byPeriod ? null : " ";
+    const chips = [
+      l.closed ? [sep, chip("Yopilgan")] : null,
+      l.course ? [sep, chip("Taxminiy")] : null,
+      !byPeriod && l.sirtqi && !l.closed && !l.finished ? [sep, h("span", { class: "chip", title: sirtqiTip, text: "Sirtqi" + (l.window ? " · " + shortDate(l.window.first) + " – " + shortDate(l.window.last) : "") })] : null,
+      !l.closed && !l.course && l.left === 0 ? [sep, chip("Tugagan", null, "check")] : null,
+    ];
+    return h("tr", { class: "line" + (byPeriod ? " " + colorOf(l.subject) : "") + (l.closed ? " off" : "") + (l.course ? " tap" : ""), onclick: l.course ? (e) => { if (!e.target.closest("input, button")) editPlan(); } : null },
+      h("td", { class: "who", title: byPeriod ? sirtqiTip : null },
+        byPeriod ? [
+          h("div", { class: "who-main" }, l.group, chips),
+          h("small", { class: "who-sub" }, h("span", { class: "dot" }), l.subject),
+        ] : [l.group, chips]),
+      h("td", { class: "nowrap muted", text: l.type }),
+      numbers(l, Pace.summary([l], frac), l.course ? planCell() : l.closed && l.sitePlan !== l.plan ? h("span", { title: "Saytda " + hrs(l.sitePlan) + " soat", text: hrs(l.plan) }) : null));
+  };
   const behindCount = lines.filter((l) => !settled(l) && l.plan && Pace.summary([l], frac).diff <= -PARA_SLACK).length;
   const noAttCount = lines.filter((l) => l.noAtt > 0).length;
   if ((lf.filter === "behind" && !behindCount) || (lf.filter === "noatt" && !noAttCount)) lf.filter = "all";
   const matchLoad = (l) => lf.filter === "behind" ? (!settled(l) && l.plan && Pace.summary([l], frac).diff <= -PARA_SLACK)
     : lf.filter === "noatt" ? l.noAtt > 0 : true;
   const shownLines = lines.filter(matchLoad);
-  const groups = [...new Set(shownLines.map((l) => l.subject))].map((name) => {
-    const mine = shownLines.filter((l) => l.subject === name);
-    return h("tbody", { class: colorOf(name) },
-      h("tr", { class: "subject-row" }, h("th", { scope: "rowgroup", colspan: "2" }, h("span", { class: "dot" }), name), numbers(total(mine), Pace.summary(mine, frac))),
-      mine.map(line));
-  });
-  const loadFilter = behindCount || noAttCount ? h("div", { class: "toolbar" },
-    h("div", { class: "seg-row", role: "group", "aria-label": "Yuklama filtri" },
+  const periodChip = (p) => {
+    if (p.kind !== "session") return null;
+    if (p.state === "active") return chip("Hozir", "live");
+    if (p.state === "upcoming") return chip("Kutilmoqda");
+    if (p.state === "done") return chip("Tugagan", "ok", "check");
+    return null;
+  };
+  const groups = lf.group === "period"
+    ? groupByPeriod(shownLines, semester, today()).map((p) => {
+      const sumLine = { ...total(p.lines), finished: p.lines.every(settled) };
+      const meta = p.first && p.last ? shortDate(p.first) + " – " + shortDate(p.last) : p.kind === "unscheduled" ? "Jadvalda hali yo'q" : "";
+      const cls = "subject-row period-row" + (p.kind === "session" && p.state === "active" ? " is-active" : p.state === "done" ? " is-done" : "");
+      return h("tbody", { class: "period-group" },
+        h("tr", { class: cls },
+          h("th", { scope: "rowgroup", colspan: "2" },
+            h("span", { class: "period-head" },
+              h("span", { text: p.title }),
+              meta ? h("span", { class: "period-meta", text: meta }) : null,
+              periodChip(p))),
+          numbers(sumLine, Pace.summary(p.lines, frac))),
+        p.lines.map((l) => line(l, true)));
+    })
+    : [...new Set(shownLines.map((l) => l.subject))].map((name) => {
+      const mine = shownLines.filter((l) => l.subject === name);
+      return h("tbody", { class: colorOf(name) },
+        h("tr", { class: "subject-row" }, h("th", { scope: "rowgroup", colspan: "2" }, h("span", { class: "dot" }), name), numbers(total(mine), Pace.summary(mine, frac))),
+        mine.map((l) => line(l, false)));
+    });
+  const loadToolbar = h("div", { class: "toolbar" },
+    h("div", { class: "seg-row", role: "group", "aria-label": "Yuklama ko'rinishi" },
+      [["period", "Davrlar"], ["subject", "Fanlar"]].map(([k, text]) =>
+        h("button", { type: "button", class: "seg", "aria-pressed": String(lf.group === k), onclick: () => { lf.group = k; loadView(); } }, text))),
+    behindCount || noAttCount ? h("div", { class: "seg-row", role: "group", "aria-label": "Yuklama filtri" },
       [["all", "Barcha guruhlar", lines.length], behindCount ? ["behind", "Orqada qolgan", behindCount] : null, noAttCount ? ["noatt", "Davomatsiz", noAttCount] : null].filter(Boolean)
-        .map(([k, text, n]) => h("button", { type: "button", class: "seg", "aria-pressed": String(lf.filter === k), onclick: () => { lf.filter = k; loadView(); } }, text, h("span", { class: "seg-n", text: String(n) }))))) : null;
+        .map(([k, text, n]) => h("button", { type: "button", class: "seg", "aria-pressed": String(lf.filter === k), onclick: () => { lf.filter = k; loadView(); } }, text, h("span", { class: "seg-n", text: String(n) })))) : null);
 
   // ---- the lead: how much is done, and how that compares with today
   const kv = (label, value, cls) => h("div", { class: "kv" }, h("span", { text: label }), h("b", { class: cls || null }, value));
@@ -1630,9 +1667,9 @@ async function loadView() {
     !load.start ? h("p", { class: "sub" }, "To'liq hisob uchun ", h("a", { href: "#/kabinet", text: "Kabinetda qayta sinxronlang" }), ": o'tilgan soatlar butun semestr jadvalidan olinadi.") : null,
     hero,
     h("div", { class: "bento-stats" }, totalsRow, typeRow),
-    loadFilter,
+    loadToolbar,
     h("div", { class: "card flush" }, h("table", { class: "load" },
-      h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Fan va guruh" }), h("th", { scope: "col", text: "Turi" }),
+      h("thead", {}, h("tr", {}, h("th", { scope: "col", text: lf.group === "period" ? "Davr va guruh" : "Fan va guruh" }), h("th", { scope: "col", text: "Turi" }),
         [["Reja"], ["O'tilgan"], ["Davomatsiz"], sums.unknown ? ["Noma'lum", "Dars o'tgan, lekin sinxronlangandan keyin: davomati olinganmi, noma'lum"] : null, ["Qolgan"], ["Jadvalda", "Jadvalda bor, hali o'tilmagan darslar, soatda"]].filter(Boolean).map(([x, tip]) => h("th", { scope: "col", class: "num", title: tip || null, text: x })),
         h("th", { scope: "col", class: "w-rate", text: "Bajarilishi" }),
         h("th", { scope: "col", class: "num", title: "O'tilgan soat minus shu kungacha o'tilishi kerak bo'lgan soat. Tugagan va yopilgan guruhlarda ko'rsatilmaydi.", text: "Farq" }))),
@@ -1648,7 +1685,7 @@ async function loadView() {
           ["Davomatsiz", "Dars vaqti o'tgan, lekin saytda davomat saqlanmagan."],
           ["Noma'lum", "Dars oxirgi sinxronlashdan keyin o'tgan: davomati saytda olinganmi, hozircha noma'lum. O'tilgan soatga kiradi."],
           ["Jadvalda", "Jadvalda bor (och rangli kartalar), lekin hali o'tilmagan darslar, soatda."],
-          ["Sirtqi guruhlar", "S1-KT-22 kabi guruhlar o'z o'qish davri bo'yicha o'lchanadi: birinchi darsidan jadvaldagi oxirgi darsigacha, kamida 3 hafta."],
+          ["Sirtqi guruhlar", "S1-KT-22, SM7-KT-22 kabi guruhlar o'z o'qish davri bo'yicha o'lchanadi: birinchi darsidan jadvaldagi oxirgi darsigacha, kamida 3 hafta."],
           ["Yopilgan guruhlar", "Rejasi o'tilgan soatga teng olingan, taqqoslashga kirmaydi. Tugagan guruhlar kiradi, lekin qatorida farq ko'rsatilmaydi."],
           [COURSE.group, "Saytdagi yuklamada yo'q: rejasi taxminiy (~), o'tilgani shu ilovadagi tugatilgan darslardan."],
           ["Bajarilishi chizig'i", "To'q qism o'tilgani, yo'l-yo'l qism jadvaldagi hali o'tilmagan darslar, tik chiziqcha bugungi kerakli nuqta."],

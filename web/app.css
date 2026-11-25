@@ -1,5 +1,5 @@
-@font-face { font-family: "Manrope"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("/fonts/manrope-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: "Manrope"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("/fonts/manrope-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("/fonts/geist-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Geist"; font-style: normal; font-weight: 400 800; font-display: swap; src: url("/fonts/geist-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 400 var(--t-md)/1.52 var(--font); font-optical-sizing: auto; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
@@ -394,6 +394,15 @@ tr.tap:hover .plan-edit { text-decoration: underline; text-underline-offset: 3px
 .subject-row .dot { display: inline-block; width: 9px; height: 9px; margin-right: var(--s2); border-radius: 3px; background: var(--c); }
 .subject-row .rate b { font-weight: 700; }
 .line .who { padding-left: 34px; font-weight: 500; }
+.period-row th:first-child { box-shadow: inset 3px 0 0 var(--control); }
+.period-row.is-active th:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.period-row.is-done th:first-child { box-shadow: inset 3px 0 0 var(--ok-bar); }
+.period-head { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.period-meta { color: var(--muted); font-size: var(--t-xs); font-weight: 500; }
+.period-group .line .who { padding-left: 20px; }
+.who-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.who-sub { display: block; margin-top: 2px; color: var(--muted); font-size: var(--t-xs); font-weight: 500; line-height: 1.35; }
+.who-sub .dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 2px; background: var(--c); vertical-align: 1px; }
 .line.off td { color: var(--muted); }
 .line:hover td { background: color-mix(in srgb, var(--bg-sunk) 55%, transparent); }
 .line td.num:not(.muted) { font-weight: 500; }

@@ -6,11 +6,15 @@
   const Dates = root.Dates || require("./dates.js");
   const Rules = root.Rules || require("./rules.js");
   const Timetable = root.Timetable || require("./timetable.js");
-  const { PARA_TIMES, shiftDay } = Dates;
+  const { MONTHS, PARA_TIMES, shiftDay, capital } = Dates;
   const { COURSE, HOURS_PER_PARA, canonSubject, fmtType, isSirtqi } = Rules;
   const { lessonContext, entriesFor, paraOver, cancelKey, lessonEnd } = Timetable;
 
   const SESSION_MIN_DAYS = 21;   // a session is at least three weeks, even while the timetable shows less of it
+  const splitGroups = (group) => (group || "").split(/,\s*/).map((g) => g.trim()).filter(Boolean);
+  const lectureFirst = (l) => (/ma.ruza/i.test(l.type) ? 0 : 1);
+  const utcDay = (iso) => { const [y, m, d] = iso.split("-").map(Number); return Date.UTC(y, m - 1, d); };
+  const dayGap = (a, b) => Math.round((utcDay(b) - utcDay(a)) / 864e5);
 
   // a part-time group's session: the first to the last lesson in the timetable of any line it is in
   // (its lectures are shared with other groups of the same session), at least three weeks long
@@ -18,13 +22,13 @@
     const span = new Map();
     for (const l of lines) {
       if (!l.sirtqi || !l.last) continue;
-      for (const g of l.group.split(/,\s*/)) {
+      for (const g of splitGroups(l.group)) {
         const w = span.get(g) || { first: l.first, last: l.last };
         span.set(g, { first: l.first < w.first ? l.first : w.first, last: l.last > w.last ? l.last : w.last });
       }
     }
     return (l) => {
-      const ws = l.group.split(/,\s*/).map((g) => span.get(g)).filter(Boolean);
+      const ws = splitGroups(l.group).map((g) => span.get(g)).filter(Boolean);
       if (!ws.length) return null;
       const first = ws.reduce((m, w) => (w.first < m ? w.first : m), ws[0].first), last = ws.reduce((m, w) => (w.last > m ? w.last : m), ws[0].last);
       const minEnd = shiftDay(first, SESSION_MIN_DAYS - 1);
@@ -76,7 +80,6 @@
       entriesFor(ahead, ctx).filter((e) => e.kind === "course" && !paraOver(e, t, now) && !(e.session && e.session.finished_at)).length);
     lines.unshift(course);
     // within a subject: by the month its group started, lectures before practicals, then by the first lesson
-    const lectureFirst = (l) => (/ma.ruza/i.test(l.type) ? 0 : 1);
     const order = [...new Set(lines.map((l) => l.subject))];
     lines.sort((a, b) => order.indexOf(a.subject) - order.indexOf(b.subject) || a.first.slice(0, 7).localeCompare(b.first.slice(0, 7))
       || lectureFirst(a) - lectureFirst(b) || a.first.localeCompare(b.first) || a.group.localeCompare(b.group));
@@ -110,6 +113,77 @@
       weekly: Pace.weekly(all.held, all.left, day, S.total), est: base.course.plan ? "~" : "" };
   }
 
-  const Load = { SESSION_MIN_DAYS, sessionWindows, computeLoad, total, PARA_SLACK, needPct, loadPace };
+  function periodMonthLabel(first, last) {
+    if (!first || !last || first > last) return "";
+    const counts = new Map();
+    for (let d = first; d <= last; d = shiftDay(d, 1)) {
+      const ym = d.slice(0, 7);
+      counts.set(ym, (counts.get(ym) || 0) + 1);
+    }
+    const all = [...counts.keys()].sort();
+    const major = all.filter((ym) => counts.get(ym) >= 4);
+    const chosen = major.length ? major : all;
+    const name = (ym) => capital(MONTHS[Number(ym.slice(5, 7)) - 1]);
+    return chosen.length === 1 ? name(chosen[0]) : name(chosen[0]) + " – " + name(chosen[chosen.length - 1]);
+  }
+
+  // Group load lines into study periods: full-semester groups first, then chronological sirtqi
+  // session waves, then unscheduled sirtqi groups. Does not alter loadPace() output.
+  function groupByPeriod(lines, semester, t) {
+    const subjOrder = [...new Set(lines.map((l) => l.subject))];
+    const bySessionOrder = (a, b) => (a.closed ? 1 : 0) - (b.closed ? 1 : 0)
+      || subjOrder.indexOf(a.subject) - subjOrder.indexOf(b.subject)
+      || lectureFirst(a) - lectureFirst(b)
+      || (a.first || "").localeCompare(b.first || "")
+      || a.group.localeCompare(b.group, undefined, { numeric: true });
+    const full = [], scheduled = [], unscheduled = [];
+    for (const l of lines) {
+      if (!l.sirtqi) full.push(l);
+      else if (l.window) scheduled.push(l);
+      else unscheduled.push(l);
+    }
+    const out = [];
+    if (full.length) {
+      const semEnd = semester && semester.start && semester.weeks ? Pace.semester(semester.start, semester.weeks, semester.start).end : "";
+      const done = full.every((l) => l.finished || l.closed);
+      const state = done ? "done" : (semester && semester.start && t < semester.start ? "upcoming" : "active");
+      out.push({
+        key: "semester", kind: "semester", title: "Butun semestr",
+        first: (semester && semester.start) || "", last: semEnd, state,
+        lines: [...full].sort((a, b) => (a.closed ? 1 : 0) - (b.closed ? 1 : 0)),
+      });
+    }
+    const clusters = [];
+    const sortedScheduled = [...scheduled].sort((a, b) => a.window.first.localeCompare(b.window.first) || a.window.last.localeCompare(b.window.last));
+    for (const l of sortedScheduled) {
+      const cur = clusters[clusters.length - 1];
+      if (cur && dayGap(cur.first, l.window.first) <= 10) {
+        if (l.window.first < cur.first) cur.first = l.window.first;
+        if (l.window.last > cur.last) cur.last = l.window.last;
+        cur.lines.push(l);
+      } else {
+        clusters.push({ first: l.window.first, last: l.window.last, lines: [l] });
+      }
+    }
+    for (const c of clusters) {
+      c.lines.sort(bySessionOrder);
+      const done = c.lines.every((l) => l.finished || l.closed);
+      const state = done ? "done" : t < c.first ? "upcoming" : t <= c.last ? "active" : "past";
+      out.push({
+        key: "session:" + c.first, kind: "session", title: periodMonthLabel(c.first, c.last),
+        first: c.first, last: c.last, state, lines: c.lines,
+      });
+    }
+    if (unscheduled.length) {
+      out.push({
+        key: "unscheduled", kind: "unscheduled", title: "Boshlanmagan",
+        first: "", last: "", state: "unscheduled",
+        lines: [...unscheduled].sort(bySessionOrder),
+      });
+    }
+    return out;
+  }
+
+  const Load = { SESSION_MIN_DAYS, sessionWindows, computeLoad, total, PARA_SLACK, needPct, loadPace, groupByPeriod };
   if (typeof module !== "undefined" && module.exports) module.exports = Load; else root.Load = Load;
 })(typeof self !== "undefined" ? self : this);

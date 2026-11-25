@@ -182,3 +182,90 @@ test("two lessons on one para are a clash; one joint lesson for several groups i
   assert.deepEqual(found.map((c) => c.date + "|" + c.para + "|" + c.entries.length), ["2026-11-16|4|2"]);
   assert.equal(T.clashKey(found[0].entries[0]), "2026-11-16|4");
 });
+
+test("sirtqi detection matches SM7-KT-22, SM2-KT-22 and rejects non-sirtqi or empty", () => {
+  for (const g of ["SM7-KT-22", "SM2-KT-22", "SM2-KT-22, SM7-KT-22", "S1-KT-22, SM2-KT-22"]) {
+    assert.ok(Rules.isSirtqi(g), "expected sirtqi: " + g);
+  }
+  for (const g of ["", "K4-ATT-25", "14-OHI-26", "2-ATT-25", "SM7-KT-22, K4-ATT-25", "Sport1"]) {
+    assert.ok(!Rules.isSirtqi(g), "expected non-sirtqi: " + g);
+  }
+});
+
+test("loadPace measures SM7-KT-22 and SM2-KT-22 by their own 3-week session", () => {
+  const Pace = require("../web/pace.js");
+  const loadData = (lessons) => ({
+    lessons,
+    unsaved: [],
+    fetched: { unsaved: 4e9 },
+    load: {
+      start: "2026-08-15",
+      items: [
+        { group: "SM2-KT-22, SM7-KT-22", subject: "Bulutli texnologiyalar", type: "Ma`ruza", hours: "16" },
+        { group: "SM7-KT-22", subject: "Bulutli texnologiyalar", type: "Amaliyot", hours: "16" },
+        { group: "SM2-KT-22", subject: "Bulutli texnologiyalar", type: "Amaliyot", hours: "16" },
+      ],
+    },
+  });
+  const lessons = [
+    { date: "2026-11-30", para: "6", subject: "Bulutli texnologiyalar", type: "Ma`ruza", group: "SM2-KT-22, SM7-KT-22" },
+    { date: "2026-12-01", para: "6", subject: "Bulutli texnologiyalar", type: "Amaliyot", group: "SM7-KT-22" },
+    { date: "2026-12-02", para: "6", subject: "Bulutli texnologiyalar", type: "Amaliyot", group: "SM2-KT-22" },
+  ];
+  const before = Load.loadPace(loadData(lessons), [], null, new Set(), sem, "2026-11-25", "12:00");
+  const sm7Before = before.lines.find((l) => l.group === "SM7-KT-22");
+  const sm2Before = before.lines.find((l) => l.group === "SM2-KT-22");
+  assert.equal(sm7Before.sirtqi, true);
+  assert.equal(sm2Before.sirtqi, true);
+  assert.deepEqual(sm7Before.window, { first: "2026-11-30", last: "2026-12-20" });
+  assert.equal(sm7Before.frac, 0);
+  assert.equal(Pace.summary([sm7Before], before.frac).expected, 0);
+  assert.equal(Pace.summary([sm2Before], before.frac).expected, 0);
+
+  // Without timetable lessons yet: still sirtqi with window === null and frac === 0
+  const unscheduled = Load.loadPace(loadData([]), [], null, new Set(), sem, "2026-11-25", "12:00");
+  const sm7None = unscheduled.lines.find((l) => l.group === "SM7-KT-22");
+  assert.equal(sm7None.sirtqi, true);
+  assert.equal(sm7None.window, null);
+  assert.equal(sm7None.frac, 0);
+
+  // Mid-session (Saturday of week 1 of the 3-week session): 6 / 18 working days
+  const mid = Load.loadPace(loadData(lessons), [], null, new Set(), sem, "2026-12-05", "12:00");
+  const sm7Mid = mid.lines.find((l) => l.group === "SM7-KT-22");
+  assert.equal(sm7Mid.frac, 6 / 18);
+});
+
+test("groupByPeriod organizes full semester, chronological sirtqi waves, and unscheduled groups", () => {
+  const lines = [
+    { subject: "Algoritmlash", type: "Amaliy", group: "2-ATT-25", sirtqi: false, finished: false, closed: false, first: "2026-09-14" },
+    { subject: "Tibbiyotda IT", type: "Amaliy", group: "23-OHI-26", sirtqi: false, finished: false, closed: true, first: "2026-09-19" },
+    { subject: "Ma'lumotlar tuzilmasi", type: "Ma'ruza", group: "K4-ATT-25", sirtqi: false, finished: false, closed: false, first: "2026-09-16" },
+    { subject: "Bulutli texnologiyalar", type: "Amaliy", group: "S1-KT-22", sirtqi: true, finished: true, closed: false, first: "2026-09-15", window: { first: "2026-09-14", last: "2026-10-06" } },
+    { subject: "Bulutli texnologiyalar", type: "Amaliy", group: "S5-KT-22", sirtqi: true, finished: false, closed: false, first: "2026-11-10", window: { first: "2026-11-09", last: "2026-11-29" } },
+    { subject: "Bulutli texnologiyalar", type: "Amaliy", group: "SM2-KT-22", sirtqi: true, finished: false, closed: false, first: "2026-11-30", window: { first: "2026-11-30", last: "2026-12-20" } },
+    { subject: "Bulutli texnologiyalar", type: "Amaliy", group: "SM7-KT-22", sirtqi: true, finished: false, closed: false, first: "2026-12-01", window: { first: "2026-12-01", last: "2026-12-21" } },
+    { subject: "Bulutli texnologiyalar", type: "Amaliy", group: "S10-KT-22", sirtqi: true, finished: false, closed: false, first: "9999-12-31", window: null },
+    { subject: "Bulutli texnologiyalar", type: "Amaliy", group: "S4-KT-22", sirtqi: true, finished: true, closed: false, first: "2026-09-17", window: { first: "2026-09-14", last: "2026-10-04" } },
+  ];
+  // Add an unfinished older wave test separately too; first check main ordering on 2026-11-25
+  const groups = Load.groupByPeriod(lines, sem, "2026-11-25");
+  assert.deepEqual(groups.map((g) => [g.kind, g.title, g.state]), [
+    ["semester", "Butun semestr", "active"],
+    ["session", "Sentabr – Oktabr", "done"],
+    ["session", "Noyabr", "active"],
+    ["session", "Dekabr", "upcoming"],
+    ["unscheduled", "Boshlanmagan", "unscheduled"],
+  ]);
+  // Closed groups go to the bottom of Butun semestr
+  assert.deepEqual(groups[0].lines.map((l) => l.group), ["2-ATT-25", "K4-ATT-25", "23-OHI-26"]);
+  // Nov 30 + Dec 1 waves clustered together
+  assert.deepEqual(groups[3].lines.map((l) => l.group), ["SM2-KT-22", "SM7-KT-22"]);
+  assert.equal(groups[3].first, "2026-11-30");
+  assert.equal(groups[3].last, "2026-12-21");
+
+  // A past sirtqi wave with remaining hours gets state === "past", not "done"
+  const pastUnfinished = Load.groupByPeriod([
+    { subject: "Bulutli texnologiyalar", type: "Amaliy", group: "S4-KT-22", sirtqi: true, finished: false, closed: false, first: "2026-09-17", window: { first: "2026-09-14", last: "2026-10-06" } },
+  ], sem, "2026-11-25");
+  assert.equal(pastUnfinished[0].state, "past");
+});
