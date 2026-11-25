@@ -63,6 +63,7 @@ const ICONS = {
   down: ["m6 9 6 6 6-6"],
   dot: ["M12 11.5a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1z"],
   plan: ["M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z", "M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2", "m9 14 2 2 4-4"],
+  pin: ["M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0", "M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"],
 };
 function icon(name) {
   const NS = "http://www.w3.org/2000/svg";
@@ -1271,25 +1272,32 @@ async function plansView(mode) {
   };
   // ↑/↓ walk the lessons, Enter opens one: the week can be planned without the mouse
   const walk = (ev) => {
-    const rows = [...document.querySelectorAll("table.plans tr.tap")], i = rows.indexOf(ev.currentTarget);
+    const rows = [...document.querySelectorAll(".plans .plan-row")], i = rows.indexOf(ev.currentTarget);
     if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); const to = rows[i + (ev.key === "ArrowDown" ? 1 : -1)]; if (to) to.focus(); }
   };
   const row = (e, action) => {
     const p = planOf(e), info = entryInfo(e), n = p ? p.items.length : 0, clash = clashAt.get(Timetable.clashKey(e));
     const open = () => openPlan(e, redraw, sessions);
     const idea = !p ? offer.get(e.date + "|" + e.para + "|" + info.subject + "|" + info.group) : "";
-    const topicCell = p && p.topic ? [p.topic, n ? h("small", { class: "muted", text: n + " ta band" }) : null]
-      : idea ? h("button", { type: "button", class: "quiet suggest", title: "Kurs rejasi bo'yicha keyingi mavzu. Bosing: mavzu sifatida yoziladi", onclick: () => acceptTopic(e, idea) }, icon("plus"), h("span", { class: "muted", text: "Keyingi mavzu: " }), h("b", { text: idea }))
-      : null;
-    const status = !p ? h("button", { type: "button", class: "quiet plan-go", onclick: open }, icon("plan"), "Rejalash") : h("button", { type: "button", class: "quiet", onclick: open }, planChip(p));
-    return h("tr", { class: "tap" + (clash ? " clash" : ""), tabindex: "0", "aria-label": e.para + "-para, " + info.name + (info.group ? ", " + info.group : "") + ": " + STAGES[planStage(p)],
+    const topicLine = p && p.topic
+      ? h("div", { class: "plan-topic" }, h("span", { class: "plan-topic-text", text: p.topic }), n ? h("span", { class: "plan-items-n", text: n + " ta band" }) : null)
+      : idea
+        ? h("div", { class: "plan-topic" }, h("button", { type: "button", class: "quiet suggest", title: "Kurs rejasi bo'yicha keyingi mavzu. Bosing: mavzu sifatida yoziladi", onclick: () => acceptTopic(e, idea) }, icon("plus"), h("span", { class: "muted", text: "Keyingi mavzu: " }), h("b", { text: idea })))
+        : null;
+    const status = !p
+      ? h("button", { type: "button", class: "plan-go", onclick: open }, icon("plan"), "Rejalash")
+      : h("button", { type: "button", class: "plan-chip-btn", onclick: open }, planChip(p));
+    return h("li", { class: "plan-row " + colorOf(info.name) + (clash ? " clash" : "") + (planStage(p) === "ready" ? " is-ready" : ""), tabindex: "0",
+      "aria-label": e.para + "-para, " + info.name + (info.group ? ", " + info.group : "") + (info.room ? ", " + info.room : "") + ": " + STAGES[planStage(p)],
       onkeydown: (ev) => { if (ev.target !== ev.currentTarget) return; if (ev.key === "Enter") { ev.preventDefault(); open(); } else walk(ev); },
-      onclick: (ev) => { if (!ev.target.closest("button")) open(); } },
-      h("td", { class: "nowrap strong para" }, e.para + "-para", PARA_TIMES[e.para] ? h("small", { class: "muted", text: PARA_TIMES[e.para][0] + "–" + PARA_TIMES[e.para][1] }) : null),
-      h("td", { class: "lesson" }, h("span", { class: "key " + colorOf(info.name) }, h("i"), info.name, clash ? clashBadge(clash) : null),
-        h("small", {}, ordinal(e), info.group ? h("span", { class: "muted", text: info.group }) : null)),
-      h("td", { class: "topic" }, topicCell),
-      h("td", { class: "right nowrap" }, action || status));
+      onclick: (ev) => { if (!ev.target.closest("button, a")) open(); } },
+      h("div", { class: "plan-time" }, h("b", { text: e.para + "-para" }), PARA_TIMES[e.para] ? h("small", { text: PARA_TIMES[e.para][0] + "–" + PARA_TIMES[e.para][1] }) : null),
+      h("div", { class: "plan-body" },
+        h("div", { class: "plan-title" }, h("b", { text: info.name }), clash ? clashBadge(clash) : null),
+        h("div", { class: "plan-meta" }, info.group ? h("span", { class: "plan-group", text: info.group }) : null, ordinal(e)),
+        topicLine),
+      h("div", { class: "plan-room" }, info.room ? h("span", { class: "room-tag", title: "Xona: " + info.room }, icon("pin"), info.room) : null),
+      h("div", { class: "plan-act" }, action || status));
   };
   // every class taught this semester, with how far its topic list has got
   const days = [];
@@ -1343,7 +1351,9 @@ async function plansView(mode) {
   });
 
   const asRows = (list) => list.map((e) => ({ date: e.date, para: e.para, row: row(e) }));
-  const dayTable = (list) => h("div", { class: "card flush" }, h("table", { class: "plans" }, h("tbody", {}, asRows(list).sort((a, b) => a.para - b.para).map((x) => x.row))));
+  const dayTable = (list) => h("div", { class: "card flush" },
+    h("ul", { class: "plain plans", "aria-labelledby": "next-h" },
+      asRows(list).sort((a, b) => a.para - b.para).map((x) => x.row)));
   // the week as a strip of days: how many lessons, how many ready, a clash; the picked day opens below
   const strip = lessonDays.length > 1 ? h("div", { class: "day-strip", role: "group", "aria-label": "Kunlar" }, lessonDays.map((d) => {
     const list = coming.filter((e) => e.date === d), r = readyOf(list), clash = Timetable.clashes(list).length;
@@ -1360,8 +1370,12 @@ async function plansView(mode) {
   const headSub = !coming.length ? "Keyingi " + PLAN_DAYS + " kunda dars yo'q"
     : h("p", { class: "week-sum" }, h("span", {}, h("b", { text: String(coming.length) }), " ta dars, " + PLAN_DAYS + " kunda"),
       h("span", { class: weekReady === coming.length ? "pos" : null }, h("b", { text: weekReady + " / " + coming.length }), " tayyor"));
-  const dayHead = current.length ? h("h2", { id: "next-h", class: "section-title" }, capital(dayTitle(shown)),
-    h("small", { class: "muted", text: current.length + " ta dars · " + (ready === current.length ? "hammasiga tayyor" : ready ? ready + " tasiga tayyor" : "hali tayyor emas") })) : null;
+  const dayHead = current.length ? h("div", { class: "day-head" },
+    h("h2", { id: "next-h", class: "section-title", text: capital(dayTitle(shown)) }),
+    h("div", { class: "day-head-meta" },
+      h("span", { class: "muted", text: current.length + " ta dars" }),
+      chip(ready === current.length ? "Hammasiga tayyor" : ready ? ready + " / " + current.length + " tayyor" : "Hali tayyor emas",
+        ready === current.length ? "ok" : null, ready === current.length ? "check" : null))) : null;
   const courseSection = h("section", { "aria-labelledby": "course-h", class: "stack" }, h("h2", { id: "course-h", class: "section-title", text: "Kurs rejasi" }),
       h("p", { class: "sub", text: "O'tilgan mavzular semestr ro'yxatiga qarab. «Orqada» taxminiy: bir dars kuni bir mavzu deb hisoblanadi." }),
       courseRows.length ? h("div", { class: "card flush" }, h("table", {}, h("tbody", {}, courseRows.filter(Boolean), withoutList.length ? h("tr", { class: "no-list" },
