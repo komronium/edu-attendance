@@ -1,161 +1,212 @@
-/* Design tokens — unified single-font modern system (Geist, weights 400–800).
+/* Design tokens — Solid Minimalism system (Geist Sans + tabular-nums + crisp monospace accents).
    Light is default; dark lives under data-theme="dark" (set before first paint by theme.js).
-   Every text pair passes WCAG AA (>= 4.5:1) and control borders >= 3:1 in both themes. */
+   Every text/surface pair passes WCAG AA (>= 4.5:1) and control borders >= 3:1 in both themes. */
 :root {
   color-scheme: light;
-  /* surfaces */
-  --bg: #f7f7f5;
-  --bg-side: #ffffff;
-  --bg-sunk: #efefeb;
-  --bg-raise: #ffffff;
-  --surface: #ffffff;
-  --surface-2: #efefeb;
-  --surface-3: #f9f9f7;
-  --line: #e7e7e2;
-  --line-strong: #d4d4cd;
-  --control: #8b8b92;
-  --select: rgb(17 17 20 / .05);
+
+  /* semantic surfaces (canvas -> sidebar -> surface -> subtle -> hover -> active) */
+  --bg-canvas: #F7F8FA;
+  --bg-sidebar: #F2F4F7;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EEF0F4;
+  --bg-hover: #E6E9EF;
+  --bg-active: #E8ECF2;
+  --bg-raise: #FFFFFF;
+
+  /* borders */
+  --border-subtle: #E4E7EC;
+  --border-strong: #CDD3DC;
+  --border-control: #98A2B3;
+  --select: rgb(17 19 24 / .06);
 
   /* text */
-  --text: #111114;
-  --ink-2: #3a3a42;
-  --muted: #54545e;
-  --faint: #676772;
+  --text-primary: #111318;
+  --text-secondary: #3F4654;
+  --text-muted: #57606F;
 
-  /* primary action (near-black) + link accent */
-  --ink: #111114;
-  --ink-text: #ffffff;
-  --ink-hover: #27272d;
-  --accent: #1d4ed8;
-  --accent-text: #ffffff;
-  --accent-soft: #eff6ff;
-  --accent-hover: #1e40af;
-  --ring: rgb(17 17 20 / .13);
+  /* primary action (high-contrast neutral ink) + brand accent */
+  --ink: #16181D;
+  --ink-text: #FFFFFF;
+  --ink-hover: #2A2E37;
+  --accent: #1D4ED8;
+  --accent-text: #FFFFFF;
+  --accent-soft: #EFF6FF;
+  --accent-border: #BFDBFE;
+  --accent-hover: #1E40AF;
+  --ring: rgb(29 78 216 / .2);
 
-  /* semantic states */
-  --ok: #047857;
-  --ok-bar: #10b981;
-  --ok-soft: #e6f7f0;
-  --warn: #9a4706;
-  --warn-bar: #f59e0b;
-  --warn-soft: #fef4e4;
-  --bad: #b91c1c;
-  --bad-soft: #fdecec;
-  --bad-solid: #dc2626;
+  /* semantic status */
+  --status-success-fg: #047857;
+  --status-success-bg: #ECFDF5;
+  --status-success-border: #A7F3D0;
+  --status-success-bar: #10B981;
 
-  /* elevation */
-  --card-edge: 0 0 0 0 transparent;
-  --shadow: 0 1px 2px rgb(0 0 0 / .035), 0 2px 6px -2px rgb(0 0 0 / .035);
-  --shadow-raise: 0 1px 3px rgb(0 0 0 / .08), 0 1px 1px rgb(0 0 0 / .04);
-  --shadow-lift: 0 12px 28px -12px rgb(0 0 0 / .15), 0 2px 6px -2px rgb(0 0 0 / .05);
-  --shadow-float: 0 28px 64px -16px rgb(0 0 0 / .26), 0 2px 8px rgb(0 0 0 / .06);
-  --shadow-lg: var(--shadow-float);
-  --scrim: rgb(17 17 20 / .44);
+  --status-warning-fg: #9A4706;
+  --status-warning-bg: #FEF5E7;
+  --status-warning-border: #FCD9A4;
+  --status-warning-bar: #D97706;
 
-  /* chrome */
-  --hero: linear-gradient(135deg, rgb(17 17 20 / .028) 0%, #ffffff 62%);
-  --hero-line: var(--line);
-  --toast-accent: #93c5fd;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2354545e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --status-danger-fg: #B91C1C;
+  --status-danger-fg-soft: #B91C1C;
+  --status-danger-bg: #FEF2F2;
+  --status-danger-border: #FECACA;
+  --status-danger-solid: #DC2626;
 
-  /* subject palette (timetable & teaching load) */
-  --c1: #2563eb;
-  --c2: #ea580c;
+  --status-info-fg: #1D4ED8;
+  --status-info-bg: #EFF6FF;
+  --status-info-border: #BFDBFE;
+
+  /* overlays only — cards & surfaces stay flat with crisp 1px borders */
+  --shadow-overlay: 0 16px 40px -12px rgb(17 19 24 / .18), 0 2px 6px rgb(17 19 24 / .06);
+  --scrim: rgb(17 19 24 / .44);
+  --toast-accent: #93C5FD;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2357606F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+  /* subject palette (strictly for Jadval & Yuklama) */
+  --c1: #2563EB;
+  --c2: #EA580C;
   --c3: #059669;
-  --c4: #7c3aed;
-  --c5: #db2777;
-  --c6: #0d9488;
-  --c7: #ca8a04;
-  --c8: #dc2626;
+  --c4: #7C3AED;
+  --c5: #DB2777;
+  --c6: #0D9488;
+  --c7: #CA8A04;
+  --c8: #DC2626;
 
-  /* single uniform font family across the entire app — differentiated by weight & scale */
+  /* typography */
   --font: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --t-hero: 2.5rem;
-  --t-title: 1.75rem;
-  --t-head: 1.0625rem;
-  --t-body: .9375rem;
-  --t-small: .8125rem;
-  --t-micro: .75rem;
+  --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+
+  --t-metric: 2.125rem;   /* 34px */
+  --t-title: 1.375rem;    /* 22px */
+  --t-stat: 1.25rem;      /* 20px */
+  --t-head: .9375rem;     /* 15px */
+  --t-body: .875rem;      /* 14px */
+  --t-small: .8125rem;    /* 13px */
+  --t-micro: .75rem;      /* 12px — strict minimum */
+
+  /* spacing: 4px grid */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s7: 32px; --s8: 48px;
+  --pad: 18px;
+
+  /* unified geometry & control heights */
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 10px;
+  --r-xl: 12px;
+  --r-full: 999px;
+
+  --h-sm: 28px;
+  --h-md: 32px;
+  --h-lg: 36px;
+
+  /* motion */
+  --ease-out: cubic-bezier(.2, .7, .2, 1);
+
+  /* desktop frame */
+  --sidebar: 228px;
+  --rail: 344px;
+
+  /* semantic aliases for gradual component compatibility */
+  --bg: var(--bg-canvas);
+  --bg-side: var(--bg-sidebar);
+  --bg-sunk: var(--bg-subtle);
+  --surface: var(--bg-surface);
+  --surface-2: var(--bg-subtle);
+  --surface-3: var(--bg-subtle);
+  --line: var(--border-subtle);
+  --line-strong: var(--border-strong);
+  --control: var(--border-control);
+  --text: var(--text-primary);
+  --ink-2: var(--text-secondary);
+  --muted: var(--text-muted);
+  --faint: var(--text-muted);
+  --ok: var(--status-success-fg);
+  --ok-bar: var(--status-success-bar);
+  --ok-soft: var(--status-success-bg);
+  --warn: var(--status-warning-fg);
+  --warn-bar: var(--status-warning-bar);
+  --warn-soft: var(--status-warning-bg);
+  --bad: var(--status-danger-fg);
+  --bad-soft: var(--status-danger-bg);
+  --bad-solid: var(--status-danger-solid);
+  --hero: var(--bg-surface);
+  --hero-line: var(--border-subtle);
+  --shadow: none;
+  --shadow-raise: none;
+  --shadow-lift: none;
+  --shadow-float: var(--shadow-overlay);
+  --shadow-lg: var(--shadow-overlay);
   --t-xs: var(--t-micro);
   --t-sm: var(--t-small);
   --t-md: var(--t-body);
   --t-lg: var(--t-head);
   --t-xl: var(--t-title);
-  --t-stat: 1.5rem;
-  --t-stat-lg: var(--t-hero);
-
-  /* spacing: 4px grid */
-  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px;
-  --pad: 22px;
-
-  /* shape */
-  --r-xs: 6px; --r-sm: 9px; --r-md: 12px; --r-lg: 16px; --r-dialog: 18px; --r-full: 999px;
-
-  /* motion */
-  --ease-out: cubic-bezier(.2, .7, .2, 1);
-
-  /* frame */
-  --sidebar: 248px;
-  --rail: 356px;
-  --side: var(--bg-side);
+  --r-xs: var(--r-sm);
+  --r-dialog: var(--r-xl);
+  --side: var(--bg-sidebar);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b0b0d;
-  --bg-side: #101013;
-  --bg-sunk: #1c1c22;
-  --bg-raise: #202027;
-  --surface: #141418;
-  --surface-2: #1c1c22;
-  --surface-3: #18181e;
-  --line: #24242b;
-  --line-strong: #35353f;
-  --control: #52525f;
+
+  --bg-canvas: #0B0C0E;
+  --bg-sidebar: #0E1014;
+  --bg-surface: #111317;
+  --bg-subtle: #181B20;
+  --bg-hover: #20242C;
+  --bg-active: #1D2129;
+  --bg-raise: #181B20;
+
+  --border-subtle: #22262E;
+  --border-strong: #323844;
+  --border-control: #4B5364;
   --select: rgb(255 255 255 / .06);
 
-  --text: #f1f1f4;
-  --ink-2: #d4d4dc;
-  --muted: #9e9ea9;
-  --faint: #8c8c98;
+  --text-primary: #ECEEF2;
+  --text-secondary: #B8C0CE;
+  --text-muted: #8E96A6;
 
-  --ink: #f1f1f4;
-  --ink-text: #0b0b0d;
-  --ink-hover: #ffffff;
-  --accent: #60a5fa;
-  --accent-text: #091322;
-  --accent-soft: #172544;
-  --accent-hover: #93c5fd;
-  --ring: rgb(241 241 244 / .18);
+  --ink: #ECEEF2;
+  --ink-text: #0B0C0E;
+  --ink-hover: #FFFFFF;
+  --accent: #60A5FA;
+  --accent-text: #0B1220;
+  --accent-soft: #13223D;
+  --accent-border: #1E3A6A;
+  --accent-hover: #93C5FD;
+  --ring: rgb(96 165 250 / .24);
 
-  --ok: #34d399;
-  --ok-bar: #34d399;
-  --ok-soft: #0f2a21;
-  --warn: #fbbf24;
-  --warn-bar: #f59e0b;
-  --warn-soft: #2c2010;
-  --bad: #f87171;
-  --bad-soft: #2d1515;
-  --bad-solid: #dc2626;
+  --status-success-fg: #34D399;
+  --status-success-bg: #0D261F;
+  --status-success-border: #184637;
+  --status-success-bar: #10B981;
 
-  --card-edge: inset 0 1px 0 rgb(255 255 255 / .045);
-  --shadow: var(--card-edge), 0 1px 2px rgb(0 0 0 / .38);
-  --shadow-raise: var(--card-edge), 0 2px 6px rgb(0 0 0 / .5);
-  --shadow-lift: var(--card-edge), 0 14px 32px -12px rgb(0 0 0 / .72);
-  --shadow-float: var(--card-edge), 0 28px 68px -16px rgb(0 0 0 / .82), 0 2px 8px rgb(0 0 0 / .45);
-  --shadow-lg: var(--shadow-float);
-  --scrim: rgb(0 0 0 / .68);
+  --status-warning-fg: #FBBF24;
+  --status-warning-bg: #291F0E;
+  --status-warning-border: #4C3716;
+  --status-warning-bar: #F59E0B;
 
-  --hero: linear-gradient(135deg, rgb(255 255 255 / .04) 0%, #141418 60%);
-  --toast-accent: #1d4ed8;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239e9ea9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --status-danger-fg: #F87171;
+  --status-danger-fg-soft: #FCA5A5;
+  --status-danger-bg: #2B1416;
+  --status-danger-border: #532327;
+  --status-danger-solid: #C81E1E;
 
-  --c1: #60a5fa;
-  --c2: #fb923c;
-  --c3: #34d399;
-  --c4: #a78bfa;
-  --c5: #f472b6;
-  --c6: #2dd4bf;
-  --c7: #facc15;
-  --c8: #f87171;
+  --status-info-fg: #93C5FD;
+  --status-info-bg: #13223D;
+  --status-info-border: #1E3A6A;
+
+  --shadow-overlay: 0 20px 48px -12px rgb(0 0 0 / .72), 0 0 0 1px rgb(255 255 255 / .05);
+  --scrim: rgb(0 0 0 / .72);
+  --toast-accent: #1D4ED8;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238E96A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+  --c1: #60A5FA;
+  --c2: #FB923C;
+  --c3: #34D399;
+  --c4: #A78BFA;
+  --c5: #F472B6;
+  --c6: #2DD4BF;
+  --c7: #FACC15;
+  --c8: #F87171;
 }

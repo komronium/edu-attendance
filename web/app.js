@@ -105,7 +105,7 @@ function ageLine(data, section, note) {
   return h("p", { class: "age-line" + (old ? " old" : ""), role: "status" }, icon(old ? "alert" : "clock"),
     text ? h("span", { text: text + (old && note ? " " + note : "") }) : null,
     partial.length ? h("span", { class: "muted", text: "Qisman yangilangan: " + partial.join(", ") + " o'qilmadi." }) : null,
-    h("a", { href: "#/kabinet", text: "Sinxronlash" }));
+    h("a", { href: "#/sozlamalar", text: "Sinxronlash" }));
 }
 const withAge = (data, section, note, head) => [head, ageLine(data, section, note)];
 
@@ -261,16 +261,34 @@ document.getElementById("sheet-close")?.addEventListener("click", () => sheetBox
 for (const dlg of [sheetBox, confirmBox, document.getElementById("palette")]) {
   dlg?.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
 }
+function syncSubnavBadge(kind, count) {
+  const el = document.querySelector('[data-subnav-badge="' + kind + '"]');
+  if (!el) return;
+  el.textContent = String(count);
+  el.hidden = !count;
+}
 async function refreshBadge() {
   const badge = document.getElementById("owed-badge");
   if (!semesterNow.loaded) await loadSemester();   // the badge counts this semester's debts only
-  try { const { owed } = thisSemester(await api("GET", "/api/retakes")); badge.textContent = String(owed); badge.hidden = !owed; } catch (err) { badge.hidden = true; }
+  try {
+    const { owed } = thisSemester(await api("GET", "/api/retakes"));
+    badge.textContent = String(owed);
+    badge.hidden = !owed;
+    syncSubnavBadge("owed", owed);
+  } catch (err) { badge.hidden = true; }
   refreshNotes();
   try {
     const { state, last_sync: last, has_cookie: hasCookie, owner } = await api("GET", "/api/oxu/status");
     const alertBox = document.getElementById("sync-alert"), bar = document.getElementById("sync-bar"), time = document.getElementById("sync-time"), qbtn = document.getElementById("quick-sync");
-    const text = { expired: "Sinxronlash to'xtadi. Yangi cookie kiriting.", wrong_account: "Saytda boshqa hisob ochiq. Sinxronlash to'xtatildi.", none: "Avtomatik sinxronlash o'chiq.", error: "Sinxronlash xato berdi. Kabinetni tekshiring." }[state];
-    alertBox.textContent = text || ""; alertBox.hidden = !text; alertBox.classList.toggle("calm", state === "none");
+    const text = {
+      expired: "Sessiya tugadi · Yangilash",
+      wrong_account: "Boshqa hisob ochiq",
+      none: "Avto-sinxronlash o'chiq",
+      error: "Sinxronlashda xato",
+    }[state];
+    alertBox.textContent = text || "";
+    alertBox.hidden = !text;
+    alertBox.className = "sync-alert" + (state === "none" ? " calm" : state === "error" ? " is-warn" : text ? " is-bad" : "");
     const canQuick = !!(owner && hasCookie && state !== "expired");
     time.textContent = last ? "Sinxron: " + (new Date(last * 1000).toLocaleDateString("en-CA", { timeZone: TZ }) === today() ? "bugun " + timeText(last) : stamp(last)) : "";
     if (qbtn) qbtn.hidden = !canQuick;
@@ -309,26 +327,34 @@ const routes = [
   [/^#\/(?:sozlamalar|kabinet)$/, cabinetView, "settings"],
   [/^#\/bildirishnomalar$/, notesView, "settings"],
 ];
-// Pages that share one sidebar item get a row of links above the title.
+// Pages that share one sidebar item render underline tabs directly below <h1>.
 const SUBNAVS = [
-  { label: null, items: [["Setka", "#/jadval", /^#\/jadval$/], ["Ro'yxat", "#/reja", /^#\/(?:reja|jadval\/royxat)$/]] },
-  { label: () => COURSE.group, items: [["Darslar", "#/guruh", /^#\/(?:guruh|darslar)$/], ["Talabalar", "#/guruh/talabalar", /^#\/(?:guruh\/talabalar|talabalar)$/], ["Qarzlar", "#/guruh/qarzlar", /^#\/(?:guruh\/qarzlar|qarzlar)$/], ["Mavzular", "#/guruh/mavzular", /^#\/guruh\/mavzular$/]] },
-  { label: null, items: [["Sayt va semestr", "#/sozlamalar", /^#\/(?:sozlamalar|kabinet)$/], ["Bildirishnomalar", "#/bildirishnomalar", /^#\/bildirishnomalar$/]] },
+  { items: [["Setka", "#/jadval", /^#\/jadval$/], ["Ro'yxat", "#/reja", /^#\/(?:reja|jadval\/royxat)$/]] },
+  { items: [["Darslar", "#/guruh", /^#\/(?:guruh|darslar)$/], ["Talabalar", "#/guruh/talabalar", /^#\/(?:guruh\/talabalar|talabalar)$/], ["Qarzlar", "#/guruh/qarzlar", /^#\/(?:guruh\/qarzlar|qarzlar)$/], ["Mavzular", "#/guruh/mavzular", /^#\/guruh\/mavzular$/]] },
+  { items: [["Sayt va semestr", "#/sozlamalar", /^#\/(?:sozlamalar|kabinet)$/], ["Bildirishnomalar", "#/bildirishnomalar", /^#\/bildirishnomalar$/]] },
 ];
 function subnav(hash) {
   const set = SUBNAVS.find((g) => g.items.some((i) => i[2].test(hash)));
   if (!set) return null;
   const owed = document.getElementById("owed-badge");
+  const notes = document.getElementById("note-badge");
   return h("nav", { class: "subnav", "aria-label": "Sahifa bo'limlari" },
-    set.label ? h("span", { class: "subnav-label", text: set.label() }) : null,
-    set.items.map(([text, href, re]) => h("a", { href, "aria-current": re.test(hash) ? "page" : null },
-      text, text === "Qarzlar" && owed && !owed.hidden ? h("span", { class: "subnav-n", text: owed.textContent }) : null)));
+    set.items.map(([text, href, re]) => {
+      const badge = text === "Qarzlar"
+        ? h("span", { class: "subnav-n", "data-subnav-badge": "owed", hidden: !owed || owed.hidden, text: owed ? owed.textContent : "" })
+        : text === "Bildirishnomalar"
+          ? h("span", { class: "subnav-n", "data-subnav-badge": "notes", hidden: !notes || notes.hidden, text: notes ? notes.textContent : "" })
+          : null;
+      return h("a", { href, "aria-current": re.test(hash) ? "page" : null }, text, badge);
+    }));
 }
+const navProgress = document.getElementById("nav-progress");
 async function route() {
   const hash = location.hash || "#/";
   for (const [re, fn, nav] of routes) {
     const m = re.exec(hash);
     if (!m) continue;
+    document.body.dataset.nav = nav;
     document.querySelectorAll(".tabs a").forEach((a) => {
       if (a.dataset.nav === nav) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
@@ -336,14 +362,24 @@ async function route() {
     refreshBadge();
     const arg = m[1] ? Number(m[1]) : null;
     const here = () => { const r = routeOf(location.hash); return !!r && r[0] === fn && r[1] === arg; };
-    const loading = setTimeout(() => { if (here()) view.replaceChildren(skeleton()); }, 120);
-    if (!subjectStyles.loaded) await loadStyles();
-    if (!semesterNow.loaded) await loadSemester();
-    const res = await act(() => fn(arg));
-    clearTimeout(loading);
-    if (res === null && here()) show(h("div", { class: "card empty" }, h("p", { text: "Ma'lumotni yuklab bo'lmadi." }), h("button", { type: "button", text: "Qayta urinish", onclick: route })));
+    const loading = setTimeout(() => {
+      if (!here()) return;
+      if (navProgress) navProgress.classList.add("active");
+      if (!view.children.length) view.replaceChildren(skeleton());
+    }, 100);
+    try {
+      if (!subjectStyles.loaded) await loadStyles();
+      if (!semesterNow.loaded) await loadSemester();
+      const res = await act(() => fn(arg));
+      clearTimeout(loading);
+      if (res === null && here()) show(h("div", { class: "card empty" }, h("p", { text: "Ma'lumotni yuklab bo'lmadi." }), h("button", { type: "button", text: "Qayta urinish", onclick: route })));
+    } finally {
+      clearTimeout(loading);
+      if (navProgress && here()) navProgress.classList.remove("active");
+    }
     return;
   }
+  document.body.dataset.nav = "";
   document.title = "Sahifa topilmadi · attendance";
   show(pageHead("Sahifa topilmadi"), h("div", { class: "card empty" }, h("p", { text: "Bunday sahifa yo'q." }), h("a", { class: "button primary", href: "#/", text: "Bosh sahifa" })));
 }
@@ -376,7 +412,14 @@ function show(...nodes) {
   const here = location.hash || "#/", same = shownHash === here;
   const keep = same ? { y: window.scrollY, open: new Set([...view.querySelectorAll("details[open]")].map(placeKey)),
     focus: view.contains(document.activeElement) && document.activeElement !== view ? placeKey(document.activeElement) : null } : null;
-  view.replaceChildren(...[subnav(here), ...nodes.flat(Infinity)].filter(Boolean));
+  const flat = nodes.flat(Infinity).filter(Boolean);
+  const nav = subnav(here);
+  if (nav) {
+    const idx = flat.findIndex((n) => n.classList?.contains("page-head"));
+    if (idx >= 0) flat.splice(idx, 1, h("div", { class: "page-header" }, flat[idx], nav));
+    else flat.unshift(nav);
+  }
+  view.replaceChildren(...flat);
   shownHash = here;
   if (!keep) return;
   for (const d of view.querySelectorAll("details")) if (keep.open.has(placeKey(d))) d.open = true;
@@ -448,8 +491,8 @@ async function lessonsView() {
     groups.map((g) => h("tbody", {},
       h("tr", { class: "group" }, h("th", { colspan: "4", scope: "colgroup", text: monthTitle(g.key) })),
       g.items.map((s) => linkRow("#/dars/" + s.id, [
-        h("td", { class: "nowrap" }, h("a", { class: "strong", href: "#/dars/" + s.id, text: dayText(s.date) }), h("span", { class: "muted", text: "  " + (relDay(s.date) || weekday(s.date).slice(0, 3)) })),
-        h("td", { class: "nowrap muted", text: paraText(s.para) }),
+        h("td", { class: "nowrap" }, h("span", { class: "date-cell" }, h("a", { class: "strong", href: "#/dars/" + s.id, text: dayText(s.date) }), h("span", { class: "muted", text: relDay(s.date) || weekday(s.date).slice(0, 3) }))),
+        h("td", { class: "nowrap muted mono", text: paraText(s.para) }),
         topicCell(s),
         h("td", { class: "num nowrap" }, s.finished_at ? h("b", { class: "came" + (s.total && s.came / s.total < 0.8 ? " low" : ""), title: (s.total - s.came) + " ta talaba kelmadi", text: s.came + "/" + s.total }) : sessionChip(s))]))))))
     : h("p", { class: "card empty", text: "Hali davomat olinmagan. Yuqoridagi tugma bilan birinchisini boshlang." });
@@ -594,9 +637,9 @@ async function lessonView(id) {
   };
 
   const rail = h("aside", { class: "rail sticky" },
-    h("section", { class: "card stack", "aria-label": "Davomat holati" }, status, field("Mavzu", topic), finishBtn,
+    h("section", { class: "card stack roll-rail", "aria-label": "Davomat holati" }, status, field("Mavzu", topic), finishBtn,
       s.students.length ? h("div", { class: "rail-links" }, h("button", { type: "button", class: "quiet", text: "Hammasi keldi", onclick: allPresent }), gradeBtn) : null,
-      s.students.length ? h("p", { class: "shortcut-hint", text: "Ctrl+Enter — saqlash · ↑ ↓ — ro'yxat" }) : null),
+      s.students.length ? h("p", { class: "shortcut-hint" }, h("kbd", { class: "kbd-sm", text: "Ctrl+Enter" }), " saqlash · ", h("kbd", { class: "kbd-sm", text: "↑ ↓" }), " ro'yxat") : null),
     h("section", { class: "card stack plan-card", "aria-labelledby": "plan-h" },
       h("div", { class: "plan-card-head" }, h("h2", { id: "plan-h", text: "Dars rejasi" }), plan && plan.outcome ? chip(OUTCOMES[plan.outcome], plan.outcome === "done" ? "ok" : "warn") : planChip(plan)),
       plan && plan.items.length ? h("ul", { class: "plain plan-list" }, plan.items.map((x) => h("li", { class: x.done ? "done" : null }, icon(x.done ? "check" : "dot"), h("span", { text: x.text })))) : null,
@@ -793,7 +836,7 @@ async function studentView(id) {
           graded ? h("th", { scope: "col", class: "num", text: "Baho" }) : null, hasRetakeCol ? h("th", { scope: "col", class: "right", text: "Qayta topshirish" }) : null)),
         h("tbody", {}, s.history.map((r) => linkRow("#/dars/" + r.session_id, [
           h("td", { class: "nowrap" }, h("a", { class: "strong", href: "#/dars/" + r.session_id, text: dayText(r.date) })),
-          h("td", { class: "nowrap muted", text: paraText(r.para) }),
+          h("td", { class: "nowrap muted mono", text: paraText(r.para) }),
           h("td", { class: "clip" + (r.topic ? "" : " muted"), text: r.topic || "Mavzu yozilmagan" }),
           h("td", {}, stateOf(r)),
           graded ? h("td", { class: "num" + (r.grade === null ? " muted" : ""), text: r.grade === null ? "–" : fmtNum(r.grade) }) : null,
@@ -808,10 +851,11 @@ async function studentView(id) {
               if (await act(() => api("PATCH", "/api/students/" + id, { name: nameInput.value }))) { say("Saqlandi", true); studentView(id); }
             } },
             field("Ism", nameInput), h("button", { type: "submit", class: "wide", text: "Ismni saqlash" })),
-          h("button", { type: "button", class: (s.active ? "danger " : "") + "wide gap", text: s.active ? "Arxivga olish" : "Arxivdan qaytarish", onclick: async () => {
-            if (s.active && !(await ask(s.name + " arxivga olinsinmi? Yangi darslarda ro'yxatda chiqmaydi, eski davomati saqlanadi.", "Arxivga olish", true))) return;
-            if (await act(() => api("PATCH", "/api/students/" + id, { active: !s.active }))) studentView(id);
-          } })))));
+          h("div", { class: "danger-zone" },
+            h("button", { type: "button", class: (s.active ? "danger " : "") + "wide", text: s.active ? "Arxivga olish" : "Arxivdan qaytarish", onclick: async () => {
+              if (s.active && !(await ask(s.name + " arxivga olinsinmi? Yangi darslarda ro'yxatda chiqmaydi, eski davomati saqlanadi.", "Arxivga olish", true))) return;
+              if (await act(() => api("PATCH", "/api/students/" + id, { active: !s.active }))) studentView(id);
+            } }))))));
 }
 
 /* ------------------------------------------------------------ retakes (debts) */
@@ -836,7 +880,7 @@ async function retakesView() {
 
   const rows = items.map((x) => h("tr", { class: x.active ? null : "off" },
     h("td", {}, h("a", { class: "strong person", href: "#/talaba/" + x.student_id, text: x.name })),
-    h("td", { class: "nowrap" }, h("a", { href: "#/dars/" + x.session_id, text: dayText(x.date) }), h("span", { class: "muted", text: "  " + paraText(x.para) }),
+    h("td", { class: "nowrap" }, h("span", { class: "date-cell" }, h("a", { href: "#/dars/" + x.session_id, text: dayText(x.date) }), h("span", { class: "muted mono", text: paraText(x.para) })),
       !x.retake_at && ageOf(x.date) > 14 ? h("small", { class: "warn-text age", title: "Qoldirilganiga " + ageOf(x.date) + " kun bo'ldi", text: ageOf(x.date) + " kun kutmoqda" }) : null),
     h("td", { class: "clip muted", text: x.topic || "–" }),
     x.retake_at
@@ -916,7 +960,7 @@ function cardLines(subject, type, group, room, status) {   // room and status sh
   const meta = [group, type].filter(Boolean).join(" · ");   // the group first: on a narrow card it is what must survive
   // the timetable shows the short name on one line; the home page has the room for the whole name
   return [h("b", { title: subject }, h("span", { class: "name-full", text: subject }), h("span", { class: "name-short", text: shortSubject(subject) })), h("small", { text: meta, title: meta }),
-    room || status ? h("span", { class: "slot-foot" }, room ? h("small", { text: room, title: room }) : null, status) : null];
+    room || status ? h("span", { class: "slot-foot" }, room ? h("small", { class: "slot-room", text: room, title: room }) : null, status) : null];
 }
 async function setCancelled(e, cancelled) {
   const subject = e.kind === "site" ? canonSubject(e.lesson.subject) : e.subject || COURSE.subject;
@@ -939,11 +983,11 @@ async function startCourse(e) {
 function courseCard(e, color) {
   const t = today(), s = e.session, over = paraOver(e, t, nowTime());
   const lines = (status) => cardLines(COURSE.subject, COURSE.type, COURSE.group, COURSE.room, status);
-  if (s) return h("a", { class: "slot " + color + (s.finished_at ? " taken" : ""), href: "#/dars/" + s.id },
+  if (s) return h("a", { class: "slot " + color + (s.finished_at ? " taken" : over ? " is-missing" : ""), href: "#/dars/" + s.id },
     lines(s.finished_at ? state(s.came + "/" + s.total, "check", "ok") : over ? state("Tugatilmagan", null, "bad") : state("Olinmoqda", null, "active")));
   const label = shortDate(e.date) + ", " + e.para + "-para";
   if (e.date > t) return h("button", { type: "button", class: "slot " + color, "aria-label": COURSE.subject + ", " + label + ": dars rejasi", onclick: () => openPlan(e, route) }, lines(planStateIfAny(planOf(e))));
-  return h("button", { type: "button", class: "slot " + color, "aria-label": COURSE.subject + ", " + label + ": davomatni boshlash", onclick: () => startCourse(e) },
+  return h("button", { type: "button", class: "slot " + color + (over ? " is-missing" : ""), "aria-label": COURSE.subject + ", " + label + ": davomatni boshlash", onclick: () => startCourse(e) },
     lines(over ? state("Olinmagan", null, "bad") : state("Davomatni boshlash", null, "active")));
 }
 // how far through the para the clock is, drawn across today's cell
@@ -961,7 +1005,7 @@ function siteCard(l, ctx, color, e) {
   // "Noma'lum": the lesson ended after the site's list was last read, so the app cannot know
   const status = coming ? planStateIfAny(planOf(e)) : taken ? state("Olingan", "check", "ok") : st === "missing" ? state("Olinmagan", null, "bad") : st === "unknown" ? state("Noma'lum", null, "unknown") : null;
   const lines = cardLines(l.subject, fmtType(l.type), l.group, fmtRoom(l.room), status);
-  const cls = "slot " + color + (taken ? " taken" : "");
+  const cls = "slot " + color + (taken ? " taken" : st === "missing" ? " is-missing" : "");
   if (coming) return h("button", { type: "button", class: cls, "aria-label": l.subject + ", " + shortDate(l.date) + ", " + l.para + "-para: dars rejasi", onclick: () => openPlan(e, route) }, lines);
   return l.url ? h("a", { class: cls, href: SITE + l.url, target: "_blank", rel: "noopener", title: "digital.oxu.uz da ochish" }, lines) : h("div", { class: cls }, lines);
 }
@@ -1054,8 +1098,9 @@ function nextHero(e, t, now, action, note) {
   const site = e.kind === "site", plan = planOf(e);
   const label = note ? "Tugatilmagan dars" : isNow ? "Hozirgi dars" : "Keyingi dars";
   return h("section", { class: "today-top" + (isNow || note ? " live" : "") + (onDay ? "" : " later"), "aria-label": label },
-    h("div", { class: "hero-time" }, h("b", { text: onDay ? (times ? times[0] : e.para + "-para") : date }),
-      h("span", { text: onDay ? e.para + "-para" : [capital(weekday), times && times[0], e.para + "-para"].filter(Boolean).join(" · ") })),
+    h("div", { class: "hero-time" },
+      h("b", { class: "mono", text: onDay ? (times ? times[0] : e.para + "-para") : date }),
+      h("span", { class: "mono", text: onDay ? [e.para + "-para", times ? times.join("–") : ""].filter(Boolean).join(" · ") : [capital(weekday), times && times[0], e.para + "-para"].filter(Boolean).join(" · ") })),
     h("div", { class: "hero-body" },
       h("p", { class: "hero-eyebrow" }, h("span", { text: label })),
       h("h2", { text: site ? e.lesson.subject : COURSE.subject }),
@@ -1291,7 +1336,7 @@ async function plansView(mode) {
       "aria-label": e.para + "-para, " + info.name + (info.group ? ", " + info.group : "") + (info.room ? ", " + info.room : "") + ": " + STAGES[planStage(p)],
       onkeydown: (ev) => { if (ev.target !== ev.currentTarget) return; if (ev.key === "Enter") { ev.preventDefault(); open(); } else walk(ev); },
       onclick: (ev) => { if (!ev.target.closest("button, a")) open(); } },
-      h("div", { class: "plan-time" }, h("b", { text: e.para + "-para" }), PARA_TIMES[e.para] ? h("small", { text: PARA_TIMES[e.para][0] + "–" + PARA_TIMES[e.para][1] }) : null),
+      h("div", { class: "plan-time" }, h("b", { class: "mono", text: e.para + "-para" }), PARA_TIMES[e.para] ? h("small", { class: "mono", text: PARA_TIMES[e.para][0] + "–" + PARA_TIMES[e.para][1] }) : null),
       h("div", { class: "plan-body" },
         h("div", { class: "plan-title" }, h("b", { text: info.name }), clash ? clashBadge(clash) : null),
         h("div", { class: "plan-meta" }, info.group ? h("span", { class: "plan-group", text: info.group }) : null, ordinal(e)),
@@ -1376,11 +1421,16 @@ async function plansView(mode) {
       h("span", { class: "muted", text: current.length + " ta dars" }),
       chip(ready === current.length ? "Hammasiga tayyor" : ready ? ready + " / " + current.length + " tayyor" : "Hali tayyor emas",
         ready === current.length ? "ok" : null, ready === current.length ? "check" : null))) : null;
+  const filledCourseRows = courseRows.filter(Boolean);
   const courseSection = h("section", { "aria-labelledby": "course-h", class: "stack" }, h("h2", { id: "course-h", class: "section-title", text: "Kurs rejasi" }),
       h("p", { class: "sub", text: "O'tilgan mavzular semestr ro'yxatiga qarab. «Orqada» taxminiy: bir dars kuni bir mavzu deb hisoblanadi." }),
-      courseRows.length ? h("div", { class: "card flush" }, h("table", {}, h("tbody", {}, courseRows.filter(Boolean), withoutList.length ? h("tr", { class: "no-list" },
-        h("td", { colspan: "4" }, h("div", { class: "no-list-row" }, h("span", { class: "muted", text: "Mavzular ro'yxati yo'q:" }),
-          withoutList.map((info) => h("button", { type: "button", class: "quiet", title: info.subject + ": mavzular ro'yxatini kiritish", onclick: () => editTopics(info) }, icon("plus"), info.name))))) : null))) : h("p", { class: "card empty", text: "Bu semestrda dars topilmadi." }));
+      filledCourseRows.length ? h("div", { class: "card flush" }, h("table", {},
+        h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Fan va guruhlar" }), h("th", { scope: "col", class: "w-rate", text: "O'tilgan" }), h("th", { scope: "col", text: "Holat" }), h("th", { scope: "col", class: "right", text: "" }))),
+        h("tbody", {}, filledCourseRows))) : null,
+      withoutList.length ? h("div", { class: "card no-list-card" },
+        h("span", { class: "muted", text: "Mavzular ro'yxati kiritilmagan:" }),
+        h("div", { class: "no-list-row" }, withoutList.map((info) => h("button", { type: "button", class: "small", title: info.subject + ": mavzular ro'yxatini kiritish", onclick: () => editTopics(info) }, icon("plus"), info.name)))) : null,
+      !filledCourseRows.length && !withoutList.length ? h("p", { class: "card empty", text: "Bu semestrda dars topilmadi." }) : null);
   if (topicsOnly) courseSection.querySelectorAll(":scope > h2, :scope > .sub").forEach((x) => x.remove());
   if (topicsOnly) return show(withAge(data, "lessons", "Shundan keyin o'tgan darslar holati noma'lum.", pageHead("Mavzular", "O'tilgan mavzular semestr ro'yxatiga qarab. «Orqada» taxminiy: bir dars kuni bir mavzu deb hisoblanadi.")), courseSection);
   show(withAge(data, "lessons", "Shundan keyin o'tgan darslar holati noma'lum.", pageHead("Dars rejasi", headSub)),
@@ -1443,7 +1493,7 @@ async function scheduleView() {
       shownDays.map((d) => h("th", { scope: "col", class: d === t ? "today" : d < t ? "past" : null }, h("span", { text: capital(weekday(d)) }), h("small", { text: d === t ? "Bugun, " + shortDate(d) : shortDate(d) }))))),
     h("tfoot", {}, h("tr", {}, h("th", { scope: "row", class: "para-col", text: "Jami" }), shownDays.map(dayTotal))),
     h("tbody", {}, rows.map((p) => h("tr", { class: entries.some((e) => e.para === p) ? null : "quiet" },
-      h("th", { scope: "row", class: "para-col" }, h("span", { text: p + "-para" }), PARA_TIMES[p] ? h("small", { text: PARA_TIMES[p].join("–") }) : null),
+      h("th", { scope: "row", class: "para-col" }, h("span", { class: "mono", text: p + "-para" }), PARA_TIMES[p] ? h("small", { class: "mono", text: PARA_TIMES[p].join("–") }) : null),
       shownDays.map((d) => h("td", { class: (d === t ? "today" : "") + (d === t && nowPara(p) ? " now" : "") + (clashAt.has(d + "|" + p) ? " clash" : "") },
         d === t && nowPara(p) ? nowLine(p, now) : null,
         clashAt.has(d + "|" + p) ? clashBadge(clashAt.get(d + "|" + p)) : null,
@@ -1452,7 +1502,7 @@ async function scheduleView() {
   const noSite = !entries.some((e) => e.kind === "site");
   const inWeek = [...new Set(entries.map((e) => e.kind === "site" ? e.lesson.subject : COURSE.subject))].sort((a, b) => colorOf(a).localeCompare(colorOf(b)));   // the same order every week
   const legend = h("div", { class: "legend" }, inWeek.map((n) => h("button", { type: "button", class: "key " + colorOf(n), title: "Rang va qisqa nomni o'zgartirish", onclick: () => editSubject(n, scheduleView) }, h("i"), n)),
-    h("span", { class: "muted hint", text: "To'q rang: davomat olingan. Kelgusi darsni bosing: reja va tayyorlik." }));
+    h("span", { class: "muted hint", text: "Rangni bosib fan rangini o'zgartiring · Kelgusi dars: reja" }));
   // this semester's gaps are what needs attention; older ones stay available below them
   const start = (data && data.load && data.load.start) || "";
   const live = (unsavedList || []).filter((l) => lessonOver(l) && !cancelled.has(cancelKey(l.date, l.para, l.subject)));
@@ -1485,13 +1535,13 @@ async function scheduleView() {
     jw.offset === 0 ? next : null,
     clashNotice(entries, clashCount ? "Bu haftada " + clashCount + " ta ustma-ust dars" : ""),
     open ? missing : null,
-    data && !unsavedList ? h("p", { class: "sub" }, "Davomat olingan yoki olinmaganini ko'rish uchun ", h("a", { href: "#/kabinet", text: "Kabinetda qayta sinxronlang" }), ".") : null,
+    data && !unsavedList ? h("p", { class: "sub" }, "Davomat olingan yoki olinmaganini ko'rish uchun ", h("a", { href: "#/sozlamalar", text: "Sozlamalarda qayta sinxronlang" }), ".") : null,
     table,
     legend,
     open ? null : missing,
     undo,
-    noSite ? h("p", { class: "sub" }, !synced_at ? ["Universitet darslari hali yo'q. ", h("a", { href: "#/kabinet", text: "Kabinetda sinxronlang" }), "."]
-      : ["Bu hafta uchun saytdan darslar yo'q. ", h("a", { href: "#/kabinet", text: "Kabinet" })]) : null);
+    noSite ? h("p", { class: "sub" }, !synced_at ? ["Universitet darslari hali yo'q. ", h("a", { href: "#/sozlamalar", text: "Sozlamalarda sinxronlang" }), "."]
+      : ["Bu hafta uchun saytdan darslar yo'q. ", h("a", { href: "#/sozlamalar", text: "Sozlamalar" })]) : null);
 }
 
 /* ------------------------------------------------------------ teaching load */
@@ -1522,7 +1572,7 @@ async function loadView() {
   if (!load) return show(pageHead("Yuklama"), h("div", { class: "card empty" },
     h("p", { class: "strong", text: "Yuklama hali sinxronlanmagan" }),
     h("p", { text: "Semestr rejasi, o'tilgan va qolgan soatlar har fan bo'yicha shu yerda ko'rinadi. " + COURSE.group + " kursi soatlari sinxronlashsiz ham hisoblanadi." }),
-    h("a", { class: "button primary", href: "#/kabinet", text: "Kabinetda sinxronlash" })));
+    h("a", { class: "button primary", href: "#/sozlamalar", text: "Sozlamalarda sinxronlash" })));
 
   const P = loadPace(data, sessions, coursePlan, cancelled, semester);
   const { lines, independent, course, coursePlanHours, frac, all, est } = P;
@@ -1625,35 +1675,35 @@ async function loadView() {
         .map(([k, text, n]) => h("button", { type: "button", class: "seg", "aria-pressed": String(lf.filter === k), onclick: () => { lf.filter = k; loadView(); } }, text, h("span", { class: "seg-n", text: String(n) })))) : null);
 
   // ---- the lead: how much is done, and how that compares with today
-  const kv = (label, value, cls) => h("div", { class: "kv" }, h("span", { text: label }), h("b", { class: cls || null }, value));
-  const sum = (label, value, note) => h("div", { class: "pace-sum" }, h("span", { class: "label", text: label }), h("b", {}, value, h("small", { text: " soat" })), note ? h("span", { class: "note", text: note }) : null);
   const need = needPct(all);
   const forecastP = h("p", { class: "forecast" });   // filled once the facts are worked out below
+  const diffTone = verdictClass(all.diff);
+  const verdictBadge = all.diff === null ? null : h("span", { class: "chip " + (diffTone === " neg" ? "bad" : diffTone === " pos" ? "ok" : ""), text: verdictText(all.diff) });
   const hero = h("section", { class: "card pace-hero", "aria-label": "Umumiy yuklama" },
     h("div", { class: "pace-lead" },
-      h("b", { class: "pace-big" }, Pace.fmt1(all.pct), h("small", { text: "%" })),
-      all.diff === null ? h("p", { class: "muted", text: "Semestr rejasining bajarilgan qismi." }) : [
-        h("p", { class: "verdict" + verdictClass(all.diff), text: verdictText(all.diff) }),
-        h("p", { class: "muted", text: "Shu kungacha " + est + h1(all.expected) + " soat o'tilishi kerak edi, " + h1(all.held) + " soat o'tildi" + (all.ofExpected === null ? "." : ": kerakli miqdorning " + pct1(all.ofExpected) + ".") })]),
+      h("div", { class: "pace-headline" },
+        h("b", { class: "pace-big" }, Pace.fmt1(all.pct), h("small", { text: "%" })),
+        verdictBadge),
+      all.diff === null ? h("p", { class: "muted", text: "Semestr rejasining bajarilgan qismi." })
+        : h("p", { class: "muted", text: "Shu kungacha " + est + h1(all.expected) + " soat kerak edi, " + h1(all.held) + " soat o'tildi" + (all.ofExpected === null ? "." : " (" + pct1(all.ofExpected) + ").") })),
     h("div", { class: "pace-side" },
       paceBar(all.pct, need, "tall", all.plan ? 100 * sums.queued * HOURS_PER_PARA / all.plan : 0),
       h("div", { class: "pace-legend" }, h("span", {}, h("i", { class: "k-done" }), "O'tildi " + pct1(all.pct)),
         sums.queued ? h("span", {}, h("i", { class: "k-soon" }), "Jadvalda " + hrs(sums.queued * HOURS_PER_PARA) + " soat") : null,
-        need === null ? null : h("span", {}, h("i", { class: "k-need" }), "Bugun bo'lishi kerak " + est + pct1(need))),
+        need === null ? null : h("span", {}, h("i", { class: "k-need" }), "Bugun kerak " + est + pct1(need))),
       forecastP));
 
-  // ---- by lesson type and the time left: one quiet row, the numbers that matter
+  // ---- unified 2-row solid metric grid (totals + lesson types & remaining days)
   const W = P.weekly;
-  const qfact = (label, value, note) => h("div", { class: "fact" }, h("span", { class: "fact-label", text: label }), h("b", { text: value }), note ? h("span", { class: "fact-note", text: note }) : null);
-  // the hours themselves lead: how much is taught of the plan, and how much is left, in total and by lesson type
-  const totalsRow = h("div", { class: "facts-strip auto big" },
-    qfact("Jami o'tildi", h1(all.held) + " soat", "reja " + est + h1(all.plan) + " soat" + (sums.noAtt || sums.unknown ? " · shundan " + [sums.noAtt ? hrs(sums.noAtt) + " davomatsiz" : "", sums.unknown ? hrs(sums.unknown) + " noma'lum" : ""].filter(Boolean).join(", ") : "")),
-    qfact("Qoldi", est + h1(all.left) + " soat", sums.queued ? "shundan jadvalda " + hrs(sums.queued * HOURS_PER_PARA) + " soat" : "jadvalda hali yo'q"),
-    all.expected === null ? null : qfact("Bugungacha kerak edi", est + h1(all.expected) + " soat", pct1(needPct(all)) + " · " + h1(all.held) + " soat o'tildi"));
-  const typeRow = h("div", { class: "facts-strip auto big" },
-    P.types.map(({ type, sum: x, est: e }) => qfact(type || "Boshqa", h1(x.held) + " / " + (e ? "~" : "") + h1(x.plan) + " soat",
+  const metricCell = (label, value, note) => h("div", { class: "metric-cell" }, h("span", { class: "metric-label", text: label }), h("b", { class: "metric-val", text: value }), note ? h("span", { class: "metric-note", text: note }) : null);
+  const totalsRow = h("div", { class: "metrics-row" },
+    metricCell("Jami o'tildi", h1(all.held) + " soat", "reja " + est + h1(all.plan) + " soat" + (sums.noAtt || sums.unknown ? " · " + [sums.noAtt ? hrs(sums.noAtt) + " davomatsiz" : "", sums.unknown ? hrs(sums.unknown) + " noma'lum" : ""].filter(Boolean).join(", ") : "")),
+    metricCell("Qoldi", est + h1(all.left) + " soat", sums.queued ? "shundan jadvalda " + hrs(sums.queued * HOURS_PER_PARA) + " soat" : "jadvalda hali yo'q"),
+    all.expected === null ? null : metricCell("Bugungacha kerak edi", est + h1(all.expected) + " soat", pct1(needPct(all)) + " · " + h1(all.held) + " soat o'tildi"));
+  const typeRow = h("div", { class: "metrics-row" },
+    P.types.map(({ type, sum: x, est: e }) => metricCell(type || "Boshqa", h1(x.held) + " / " + (e ? "~" : "") + h1(x.plan) + " soat",
       pct1(x.pct) + (x.diff === null ? "" : " · " + (Math.abs(x.diff) < PARA_SLACK ? "rejada" : signed(x.diff) + " soat")))),
-    qfact("Oxirigacha", P.daysLeft + " ish kuni", W.required === null ? null : "haftasiga kerak " + est + h1(W.required) + " · hozir " + (W.current === null ? "–" : h1(W.current)) + " soat"));
+    metricCell("Oxirigacha", P.daysLeft + " ish kuni", W.required === null ? null : "haftasiga kerak " + est + h1(W.required) + " · hozir " + (W.current === null ? "–" : h1(W.current)) + " soat"));
 
   // ---- what follows from the numbers
   const facts = [];
@@ -1676,11 +1726,17 @@ async function loadView() {
     h("ul", { class: "plain facts" }, facts.map(([kind, text]) => h("li", { class: kind || null }, h("i", { class: "fact-dot" }), typeof text === "string" ? h("span", { text }) : text)))) : null;
 
   const extra = Object.entries(independent);
-  show(withAge(data, "unsaved", "Shundan keyin o'tgan darslar holati noma'lum.", pageHead("Yuklama", [load.semester, load.position].filter(Boolean).join(" · "))),
-    h("p", { class: "sem-line" }, h("b", { text: P.day + "-ish kuni" }), " / " + P.days + " · " + (P.week ? P.week + "-hafta / " + P.weeks + " · " : "") + shortDate(semester.start) + " – " + shortDate(P.end) + " · ", h("a", { href: "#/kabinet", text: "o'zgartirish" })),
-    !load.start ? h("p", { class: "sub" }, "To'liq hisob uchun ", h("a", { href: "#/kabinet", text: "Kabinetda qayta sinxronlang" }), ": o'tilgan soatlar butun semestr jadvalidan olinadi.") : null,
+  const subInfo = h("span", { class: "load-sub" },
+    [load.semester, load.position].filter(Boolean).join(" · "),
+    (load.semester || load.position) ? " · " : "",
+    h("b", { class: "mono", text: P.day + "/" + P.days + " ish kuni" }),
+    P.week ? " · " + P.week + "/" + P.weeks + " hafta" : "",
+    " (" + shortDate(semester.start) + " – " + shortDate(P.end) + ") · ",
+    h("a", { href: "#/sozlamalar", text: "o'zgartirish" }));
+  show(withAge(data, "unsaved", "Shundan keyin o'tgan darslar holati noma'lum.", pageHead("Yuklama", subInfo)),
+    !load.start ? h("p", { class: "sub" }, "To'liq hisob uchun ", h("a", { href: "#/sozlamalar", text: "Sozlamalarda qayta sinxronlang" }), ": o'tilgan soatlar butun semestr jadvalidan olinadi.") : null,
     hero,
-    h("div", { class: "bento-stats" }, totalsRow, typeRow),
+    h("section", { class: "metrics-panel", "aria-label": "Yuklama ko'rsatkichlari" }, totalsRow, typeRow),
     loadToolbar,
     h("div", { class: "card flush" }, h("table", { class: "load" },
       h("thead", {}, h("tr", {}, h("th", { scope: "col", text: lf.group === "period" ? "Davr va guruh" : "Fan va guruh" }), h("th", { scope: "col", text: "Turi" }),
@@ -1695,7 +1751,7 @@ async function loadView() {
         h("dl", { class: "defs" }, [
           ["O'tilgan soat", "Dars jadvalidan hisoblanadi: 1 para = 2 soat. Sayt bu raqamni bermaydi."],
           ["Farq", "O'tilgan soat minus shu kungacha kerak bo'lgan soat. Kerakli soat = reja × (o'tgan ish kunlari ÷ semestr ish kunlari). Bu ilovaning hisobi, sayt raqami emas."],
-          ["Ish kunlari", "Dushanba–shanba, yakshanbasiz. Semestr boshi va haftalar soni Kabinetda."],
+          ["Ish kunlari", "Dushanba–shanba, yakshanbasiz. Semestr boshi va haftalar soni Sozlamalarda."],
           ["Davomatsiz", "Dars vaqti o'tgan, lekin saytda davomat saqlanmagan."],
           ["Noma'lum", "Dars oxirgi sinxronlashdan keyin o'tgan: davomati saytda olinganmi, hozircha noma'lum. O'tilgan soatga kiradi."],
           ["Jadvalda", "Jadvalda bor (och rangli kartalar), lekin hali o'tilmagan darslar, soatda."],
@@ -1784,20 +1840,24 @@ async function cabinetView() {
     h("div", { class: "sync-head" },
       h("div", {}, h("h2", {}, h("span", { class: "state-dot " + kind }), titleText), h("p", { class: "sub", text: hint })),
       h("div", { class: "sync-actions" }, login, now)),
-    st.next_sync || st.last_sync ? h("p", { class: "times" }, st.last_sync ? ["Oxirgi: ", h("b", { text: stamp(st.last_sync) })] : null,
-      st.next_sync ? ["   Keyingi: ", h("b", { text: stamp(st.next_sync) })] : null) : null,
+    st.next_sync || st.last_sync ? h("p", { class: "times" }, st.last_sync ? ["Oxirgi: ", h("b", { class: "mono", text: stamp(st.last_sync) })] : null,
+      st.next_sync ? ["   Keyingi: ", h("b", { class: "mono", text: stamp(st.next_sync) })] : null) : null,
     st.warnings.length ? h("p", { class: "times", text: "Ogohlantirish: " + st.warnings.join("; ") }) : null,
-    st.owner ? h("p", { class: "times" }, "Hisob: ", h("b", { text: "ID " + st.owner })) : ownerRow,
+    st.owner ? h("p", { class: "times" }, "Hisob: ", h("b", { class: "mono", text: "ID " + st.owner })) : ownerRow,
     !st.owner ? null : needsCookie ? cookieForm : h("details", { class: "fold-line" }, h("summary", { text: "Cookie'ni almashtirish" }), cookieForm, ownerRow,
       h("button", { type: "button", class: "quiet", text: "Saqlangan cookie'ni o'chirish", onclick: async () => {
         if (!(await ask("Saqlangan cookie o'chirilsinmi? Avtomatik sinxronlash to'xtaydi.", "O'chirish", true))) return;
         if (await act(() => api("DELETE", "/api/oxu/cookie"))) cabinetView();
       } })));
   const head = pageHead("Sozlamalar", synced_at ? "digital.oxu.uz ma'lumotlari" : "Hali sinxronlanmagan");
-  const semesterCard = [await semesterForm(), backupCard(backup), themeCard(), h("section", { class: "card", "aria-labelledby": "acct-h" }, h("h2", { id: "acct-h", text: "Hisob" }), h("div", { class: "gap-top" }, h("a", { class: "button", href: "/logout", text: "Chiqish" })))];
-  if (!data) return show(head, h("div", { class: "settings" }, form, semesterCard, h("p", { class: "muted", text: "Jadval, yuklama va KPI o'z bo'limlarida ko'rinadi. Yuqorida birinchi sinxronlashni bajaring." })));
-
-  show(head, h("div", { class: "settings" }, form, semesterCard));
+  const accountCard = h("section", { class: "card account-card", "aria-labelledby": "acct-h" },
+    h("div", { class: "account-row" },
+      h("div", {}, h("h2", { id: "acct-h", text: "Hisob" }), h("p", { class: "sub", text: "Joriy sessiyani yakunlash" })),
+      h("a", { class: "button", href: "/logout", text: "Chiqish" })));
+  const mainCol = h("div", { class: "settings-main" }, form, await semesterForm(),
+    !data ? h("p", { class: "muted", text: "Jadval, yuklama va KPI o'z bo'limlarida ko'rinadi. Yuqorida birinchi sinxronlashni bajaring." }) : null);
+  const sideCol = h("div", { class: "settings-side" }, themeCard(), backupCard(backup), accountCard);
+  show(head, h("div", { class: "settings" }, mainCol, sideCol));
 }
 // the colour theme: the saved choice, or following the system (theme.js keeps data-theme and the saved value)
 function themeCard() {
@@ -1870,7 +1930,7 @@ function newSemesterSheet(sem) {
 }
 
 /* ------------------------------------------------------------ scientific KPI */
-function needSync(title, show) { return show(pageHead(title), h("p", { class: "card empty" }, "Ma'lumot hali yo'q. ", h("a", { href: "#/kabinet", text: "Kabinetda sinxronlang" }))); }
+function needSync(title, show) { return show(pageHead(title), h("p", { class: "card empty" }, "Ma'lumot hali yo'q. ", h("a", { href: "#/sozlamalar", text: "Sozlamalarda sinxronlang" }))); }
 
 async function kpiView() {
   const show = painter(kpiView, null);   // paints only while this is still the page
@@ -1913,12 +1973,18 @@ async function kpiView() {
       : list.length && now >= list.length ? chip("Yuklashga tayyor", "live") : now > 0 ? chip(list[now - 1]) : h("span", { class: "muted", text: "Boshlanmagan" });
     return h("li", { class: "work" },
       h("div", { class: "work-main" }, h("b", { text: w.title }), h("small", { text: w.band }),
-        h("div", { class: "steps" }, h("ol", {}, list.map((name, n) => h("li", {},
-          h("button", { type: "button", class: n < now ? "done" : n === now ? "current" : null, disabled: !!paper, "aria-pressed": String(n < now),
-            onclick: () => setStep(w, n + 1 === now ? n : n + 1) }, n < now ? icon("check") : null, name)))),
-          paper ? null : h("button", { type: "button", class: "step-edit", text: "tahrirlash", "aria-label": w.title + ": bosqichlarni tahrirlash", onclick: () => editSteps(w) }))),
+        h("div", { class: "work-steps" },
+          h("ol", { class: "track", "aria-label": "Bosqichlar: " + now + " / " + list.length }, list.map((name, n) => {
+            const st = n < now ? "done" : n === now ? "current" : "todo";
+            return h("li", { class: st },
+              h("button", { type: "button", disabled: !!paper, "aria-pressed": String(n < now),
+                onclick: () => setStep(w, n + 1 === now ? n : n + 1) },
+                h("span", { class: "dot" }, n < now ? icon("check") : null),
+                h("span", { class: "step-name", text: name })));
+          })),
+          paper ? null : h("button", { type: "button", class: "step-edit", text: "Bosqichlar", "aria-label": w.title + ": bosqichlarni tahrirlash", onclick: () => editSteps(w) }))),
       h("div", { class: "work-side" }, status,
-        h("button", { type: "button", class: "step-edit", text: "o'chirish", "aria-label": w.title + ": o'chirish", onclick: async () => {
+        h("button", { type: "button", class: "step-edit", text: "O'chirish", "aria-label": w.title + ": o'chirish", onclick: async () => {
           if (!(await ask("«" + w.title.slice(0, 60) + "» ro'yxatdan o'chirilsinmi? Saytdagi ma'lumotga tegmaydi.", "O'chirish", true))) return;
           if (await act(() => api("DELETE", "/api/kpi-works/" + w.id))) kpiView();
         } })));
@@ -1952,7 +2018,7 @@ async function kpiView() {
             : h("p", { class: "muted small", text: "Saytdagi barcha ishlar yuqorida bog'langan." })))),
     works.length ? null : h("section", { class: "card note-cta" },
       h("div", {}, h("h2", { text: "Ishlarim ro'yxati bo'sh" }), h("p", { class: "sub", text: "Maqola, tezis yoki o'quv qo'llanmani qo'shing: saytga yuklangunicha bo'lgan barcha bosqichlarni shu yerda kuzatasiz." })),
-      h("button", { type: "button", class: "primary", onclick: addWork }, icon("plus"), "Yangi ish")));
+      h("button", { type: "button", onclick: addWork }, icon("plus"), "Yangi ish")));
 }
 
 /* ------------------------------------------------------------ monthly KPI */
@@ -2049,8 +2115,7 @@ async function monthsView() {
     const list = stepsOf(i), now = stepNow(i);
     if (graded(i)) return h("span", { class: "tick-done", title: "Tasdiqlandi" }, icon("check"));
     if (list.length) {
-      return h("div", { class: "prog" + (now === list.length ? " full" : "") + (skipped(i) ? " off" : "") }, h("b", { text: now + "/" + list.length }),
-        h("span", { class: "segs", "aria-hidden": "true" }, list.map((x, n) => h("i", { class: n < now ? "on" : null }))));
+      return h("span", { class: "prog-pill" + (now === list.length ? " full" : "") + (skipped(i) ? " off" : ""), text: now + "/" + list.length });
     }
     const box = h("input", { class: "check", type: "checkbox", "aria-label": i.title + ": bajardim", checked: ticked.has(i.title), disabled: skipped(i) });
     box.addEventListener("change", async () => {
@@ -2105,7 +2170,7 @@ async function monthsView() {
   const sel = h("select", { "aria-label": "Oy", onchange: (e) => { kf.month = e.target.value; monthsView(); } },
     keys.map((k) => h("option", { value: k, selected: k === month, text: periodTitle(k) })));
   const head = withAge(data, "periods", "Saytdagi keyingi o'zgarishlar bu yerda ko'rinmaydi.", pageHead("Ustama", "Oylik ustama foizi va uning bandlari", sel));
-  if (!items.length) return show(head, h("p", { class: "sub" }, "Bandlarni ko'rish uchun ", h("a", { href: "#/kabinet", text: "Kabinetda qayta sinxronlang" }), "."), history);
+  if (!items.length) return show(head, h("p", { class: "sub" }, "Bandlarni ko'rish uchun ", h("a", { href: "#/sozlamalar", text: "Sozlamalarda qayta sinxronlang" }), "."), history);
 
   const left = month === thisMonth ? ustamaOpen(data, marks, month, progress) : null;
   // the lead: the confirmed percentage once, and what is still open, in one sentence
@@ -2138,6 +2203,7 @@ async function refreshNotes() {
   try { res = await api("GET", "/api/notifications"); } catch (err) { return; }
   const badge = document.getElementById("note-badge");
   badge.textContent = String(res.unread); badge.hidden = !res.unread;
+  syncSubnavBadge("notes", res.unread);
   const newest = res.items.length ? res.items[0].id : 0, seen = lastShown();
   if (canNotify && Notification.permission === "granted" && seen) {
     res.items.filter((n) => n.id > seen && !n.read_at).reverse().forEach((n) => {
@@ -2223,7 +2289,7 @@ async function notesView() {
               : n.body ? h("p", { class: "muted", text: n.body }) : null)));
     }))
       : h("p", { class: "card empty", text: "Hozircha xabar yo'q. Keyingi sinxronlashda o'zgarish bo'lsa, shu yerda chiqadi." }));
-  if (unread) { await act(() => api("POST", "/api/notifications/read")); document.getElementById("note-badge").hidden = true; }
+  if (unread) { await act(() => api("POST", "/api/notifications/read")); document.getElementById("note-badge").hidden = true; syncSubnavBadge("notes", 0); }
 }
 
 /* ------------------------------------------------------------ home */
@@ -2247,7 +2313,7 @@ async function homeView() {
   const lessonRow = (e) => {
     const times = PARA_TIMES[e.para], isNow = times && times[0] <= now && now <= times[1], clash = clashAt.get(Timetable.clashKey(e));
     return h("li", { class: "day-row" + (isNow ? " now" : "") + (paraOver(e, t, now) ? " over" : "") + (clash ? " clash" : "") },
-      h("div", { class: "day-time" }, h("b", { text: e.para + "-para" }), times ? h("small", { text: times[0] }) : null, clash ? clashBadge(clash) : null),
+      h("div", { class: "day-time" }, h("b", { class: "mono", text: e.para + "-para" }), times ? h("small", { class: "mono", text: times.join("–") }) : null, clash ? clashBadge(clash) : null),
       e.kind === "site" ? siteCard(e.lesson, ctx, colorOf(e.lesson.subject), e) : courseCard(e, colorOf(COURSE.subject)));
   };
   const upcoming = nextEntry(ctx, t, now);
@@ -2266,14 +2332,14 @@ async function homeView() {
   const notReady = entries.filter((e) => !paraOver(e, t, now) && planStage(planOf(e)) === "planned").length;
   const paras = (list) => list.map((e) => e.para).join(", ") + "-para";
   const ready = works.filter((w) => { const n = (customSteps[w.band] ?? workSteps(w.band)).length; return n && w.step >= n; }).length;
-  const syncText = { expired: "Sessiya tugadi, yangi cookie kerak", wrong_account: "Saytda boshqa hisob ochiq", none: "Avtomatik sinxronlash o'chiq", error: "Sinxronlash xato berdi, Kabinetni tekshiring" }[status.state];
+  const syncText = { expired: "Sessiya tugadi, yangi cookie kerak", wrong_account: "Saytda boshqa hisob ochiq", none: "Avtomatik sinxronlash o'chiq", error: "Sinxronlash xato berdi, Sozlamalarni tekshiring" }[status.state];
   const bonus = ustamaOpen(data, marks, t.slice(0, 7), progress);
   // a student who has missed a quarter of the course's lessons is close to losing the subject
   const atRisk = students.filter((x) => x.active && x.lessons >= 4 && x.missed / x.lessons >= .25).length;
   const behind = P && P.all.diff !== null && P.all.diff <= -PARA_SLACK ? -P.all.diff : 0;
   const tasks = [   // [link, icon, text]; the alert ones lead
     // a sync that was never set up is a choice, not an emergency: it waits under "Keyinroq"
-    syncText && status.state !== "none" ? ["#/kabinet", "alert", syncText] : null,
+    syncText && status.state !== "none" ? ["#/sozlamalar", "alert", syncText] : null,
     // a clash that repeats every week is one item: the weekday and para, then its dates
     ...[...Map.groupBy(clashesAhead, (c) => weekday(c.date) + "|" + c.para).values()].map((list) => ["#/jadval", "alert",
       "Ustma-ust: " + (list.length > 1 ? "har " + weekday(list[0].date) : capital(relDay(list[0].date) || weekday(list[0].date))) + ", " + list[0].para + "-para, " + list[0].entries.length + " ta dars bir vaqtda (" + list.map((c) => shortDate(c.date)).join(", ") + ")"]),
@@ -2288,7 +2354,7 @@ async function homeView() {
     bonus.count && bonus.days > 7 ? ["#/ustama", "clock", "Ustama: " + bonus.count + " ta band ochiq, oy tugashiga " + bonus.days + " kun"] : null,
     thisSemester(debts).owed ? ["#/qarzlar", "clock", thisSemester(debts).owed + " ta qarz topshirilmagan"] : null,
     atRisk ? ["#/talabalar", "clock", atRisk + " ta talaba darslarning 25% dan ko'pini qoldirgan"] : null,
-    syncText && status.state === "none" ? ["#/kabinet", "clock", "Sinxronlash sozlanmagan: sayt ma'lumotlari yangilanmaydi"] : null,
+    syncText && status.state === "none" ? ["#/sozlamalar", "clock", "Sinxronlash sozlanmagan: sayt ma'lumotlari yangilanmaydi"] : null,
     ready ? ["#/ilmiy-kpi", "check", ready + " ta ish saytga yuklashga tayyor"] : null,
   ].filter(Boolean);
   const urgent = tasks.filter((x) => x[1] === "alert"), later = tasks.filter((x) => x[1] !== "alert");
@@ -2311,7 +2377,7 @@ async function homeView() {
   const lastEnd = entries.length && PARA_TIMES[entries[entries.length - 1].para] ? PARA_TIMES[entries[entries.length - 1].para][1] : "";
   const next = entriesFor([tomorrow], ctx).sort((a, b) => a.para - b.para);
   const dayFoot = h("p", { class: "today-foot" },
-    h("span", { text: entries.length ? "Bugun " + entries.length + " ta dars · " + entries.length * HOURS_PER_PARA + " soat" + (lastEnd ? " · " + lastEnd + " da tugaydi" : "") : "Bugun dars yo'q" }),
+    h("span", { text: entries.length ? (lastEnd ? "Oxirgi dars " + lastEnd + " da tugaydi" : "Bugun " + entries.length + " ta dars") : "Bugun dars yo'q" }),
     h("span", { text: next.length ? "Ertaga " + next.length + " ta dars" + (PARA_TIMES[next[0].para] ? ", birinchisi " + PARA_TIMES[next[0].para][0] + " da" : "") : "Ertaga dars yo'q" }));
 
   const todayCard = h("section", { class: "card today-card" },
@@ -2345,10 +2411,14 @@ async function homeView() {
     fact("#/guruh", "Davomat · " + COURSE.group, attRate !== null ? pct1(attRate) : "–", fin.length ? fin.length + " ta dars" : null, attRate, attRate !== null ? (attRate < 75 ? "low" : attRate < 85 ? "mid" : "ok") : null),
     fact("#/ustama", "Ustama", bonusNow.known ? hrs(bonusNow.value) + "%" : "–", bonus.count ? bonus.count + " ta band ochiq" : null, bonusNow.known ? bonusNow.value : null, "ok"));
   const S = Pace.semester(semester.start, semester.weeks, t);
-  const semMark = h("div", { class: "sem-mark" }, h("p", {}, h("b", { text: S.week ? S.week + "-hafta" : "Semestr boshlanmagan" }),
-      S.week ? " / " + S.weeks + " · " + S.day + "-ish kuni / " + S.total + " · " + S.left + " kun qoldi" : ""),
+  const semMark = h("div", { class: "sem-mark" },
+    h("p", { class: "sem-mark-row" },
+      h("b", { class: "mono", text: S.week ? S.week + "/" + S.weeks + " hafta" : "Semestr boshlanmagan" }),
+      S.week ? h("span", { class: "mono muted", text: S.day + "/" + S.total + " kun · " + S.left + " qoldi" }) : null),
     paceBar(100 * S.frac, null, "time"));
-  show(withAge(data, "unsaved", "Shundan keyin o'tgan darslar holati noma'lum.", pageHead("Bugun", capital(longDay(t)), semMark)),
+  const head = pageHead("Bugun", capital(longDay(t)), semMark);
+  const suppressAge = status.state === "expired" || status.state === "wrong_account";
+  show(suppressAge ? head : withAge(data, "unsaved", "Shundan keyin o'tgan darslar holati noma'lum.", head),
     h("div", { class: "lead" },
       todayCard,
       h("section", { class: "card attention", "aria-labelledby": "todo-h" }, h("h2", { id: "todo-h" }, "Navbat", tasks.length ? h("span", { class: "badge" + (urgent.length ? "" : " calm"), text: String(urgent.length || tasks.length) }) : null),
@@ -2358,11 +2428,25 @@ async function homeView() {
 }
 
 /* ------------------------------------------------------------ theme */
+const THEME_ICON_PATHS = {
+  moon: ["M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"],
+  sun: ["M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M12 2v2", "M12 20v2", "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41", "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41"],
+};
 function paintTheme() {
   const now = themeChoice();
+  const isDark = document.documentElement.dataset.theme === "dark";
   document.querySelectorAll("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeSet === now)));
   const lbl = document.getElementById("theme-toggle-label");
-  if (lbl) lbl.textContent = document.documentElement.dataset.theme === "dark" ? "Kunduzgi rejim" : "Tungi rejim";
+  if (lbl) lbl.textContent = isDark ? "Kunduzgi rejim" : "Tungi rejim";
+  const ic = document.getElementById("theme-toggle-icon");
+  if (ic) {
+    const NS = "http://www.w3.org/2000/svg";
+    ic.replaceChildren(...THEME_ICON_PATHS[isDark ? "sun" : "moon"].map((d) => {
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", d);
+      return p;
+    }));
+  }
 }
 document.querySelectorAll("[data-theme-set]").forEach((b) => b.addEventListener("click", () => { setTheme(b.dataset.themeSet); paintTheme(); }));
 document.getElementById("theme-toggle")?.addEventListener("click", () => {

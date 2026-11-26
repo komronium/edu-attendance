@@ -3,7 +3,12 @@
 (function () {
   var root = document.documentElement, dark = window.matchMedia("(prefers-color-scheme: dark)"), saved = null;
   try { var t = localStorage.getItem("theme"); if (t === "dark" || t === "light") saved = t; } catch (err) { /* follows the system */ }
-  function apply() { root.dataset.theme = saved || (dark.matches ? "dark" : "light"); }
+  function apply() {
+    var theme = saved || (dark.matches ? "dark" : "light");
+    root.dataset.theme = theme;
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#0B0C0E" : "#F7F8FA");
+  }
   apply();
   // the page's switch (app.js) calls this; with no choice the page keeps following the system
   window.setTheme = function (v) {
