@@ -68,6 +68,8 @@ const ICONS = {
   users: ["M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2", "M10 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M21 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
   award: ["M12 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12z", "M8.21 13.89 7 23l5-3 5 3-1.21-9.12"],
   book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20", "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"],
+  bell: ["M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.94 1.94 0 0 0 3.4 0"],
+  sync: ["M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16", "M16 16h5v5"],
 };
 function icon(name) {
   const NS = "http://www.w3.org/2000/svg";
@@ -122,6 +124,13 @@ function meter(value, tone) {          // value 0..100; optional tone: "ok" | "m
 function tile(label, value, note) { return h("div", { class: "tile" }, h("span", { class: "label", text: label }), h("b", { text: String(value) }), note ? h("span", { class: "note", text: note }) : null); }
 function pageHead(title, sub, ...actions) {
   return h("header", { class: "page-head" }, h("div", {}, h("h1", { text: title }), sub ? h("p", { class: "sub" }, sub) : null), actions.length ? h("div", { class: "head-actions" }, actions) : null);
+}
+function emptyState(iconName, title, desc, action, tone = "muted") {
+  return h("div", { class: "card empty" },
+    h("span", { class: "stat-ico empty-ico tone-" + tone, "aria-hidden": "true" }, icon(iconName)),
+    h("p", { class: "empty-title", text: title }),
+    desc ? h("p", { class: "empty-desc", text: desc }) : null,
+    action || null);
 }
 function back(href, text) { return h("a", { class: "back", href }, icon("back"), text); }
 // the browser draws type=date in its own locale, so people type dd.mm.yyyy and the calendar stays one click away
@@ -245,22 +254,33 @@ async function act(fn) {
   try { if (!msgBox.classList.contains("ok")) say(""); if (sheetBox.open) sheetError(""); return await fn(); } catch (err) { say(err.message, false, false, err.field); return null; }   // a success toast outlives the next navigation
 }
 function ask(message, okText, danger) {
+  const opener = document.activeElement;
   return new Promise((resolve) => {
     confirmBox.querySelector("#confirm-text").textContent = message;
     const ok = confirmBox.querySelector("[value=ok]");
     ok.textContent = okText || "Ha";
     ok.className = danger ? "danger-solid" : "primary";
     confirmBox.returnValue = "";
-    confirmBox.addEventListener("close", () => resolve(confirmBox.returnValue === "ok"), { once: true });
+    confirmBox.addEventListener("close", () => {
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      resolve(confirmBox.returnValue === "ok");
+    }, { once: true });
     confirmBox.showModal();
   });
 }
+let sheetOpener = null;
 function openSheet(title, body) {
+  if (!sheetBox.open) sheetOpener = document.activeElement;
   sheetError("");
   sheetBox.querySelector("#sheet-title").textContent = title;
   sheetBox.querySelector("#sheet-body").replaceChildren(body);
-  sheetBox.showModal();
+  if (!sheetBox.open) sheetBox.showModal();
 }
+sheetBox?.addEventListener("close", () => {
+  const opener = sheetOpener;
+  sheetOpener = null;
+  if (opener?.isConnected && !document.querySelector("dialog[open]")) opener.focus({ preventScroll: true });
+});
 document.getElementById("sheet-close")?.addEventListener("click", () => sheetBox.close());
 for (const dlg of [sheetBox, confirmBox, document.getElementById("palette")]) {
   dlg?.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
@@ -376,7 +396,7 @@ async function route() {
       if (!semesterNow.loaded) await loadSemester();
       const res = await act(() => fn(arg));
       clearTimeout(loading);
-      if (res === null && here()) show(h("div", { class: "card empty" }, h("p", { text: "Ma'lumotni yuklab bo'lmadi." }), h("button", { type: "button", text: "Qayta urinish", onclick: route })));
+      if (res === null && here()) show(emptyState("alert", "Ma'lumotni yuklab bo'lmadi", "Tarmoq yoki server bilan aloqani tekshirib qayta urinib ko'ring.", h("button", { type: "button", class: "primary", text: "Qayta urinish", onclick: route }), "bad"));
     } finally {
       clearTimeout(loading);
       if (navProgress && here()) navProgress.classList.remove("active");
@@ -385,7 +405,7 @@ async function route() {
   }
   document.body.dataset.nav = "";
   document.title = "Sahifa topilmadi · attendance";
-  show(pageHead("Sahifa topilmadi"), h("div", { class: "card empty" }, h("p", { text: "Bunday sahifa yo'q." }), h("a", { class: "button primary", href: "#/", text: "Bosh sahifa" })));
+  show(pageHead("Sahifa topilmadi"), emptyState("search", "Sahifa topilmadi", "Bunday manzil mavjud emas.", h("a", { class: "button primary", href: "#/", text: "Bosh sahifa" }), "primary"));
 }
 function skeleton() {
   return h("div", { class: "skeleton", role: "status", "aria-label": "Yuklanmoqda" }, h("i", { class: "s-title" }), h("i", { class: "s-sub" }), h("div", { class: "s-row" }, h("i"), h("i"), h("i")), h("i", { class: "s-block" }));
@@ -499,7 +519,7 @@ async function lessonsView() {
         h("td", { class: "nowrap muted mono", text: paraText(s.para) }),
         topicCell(s),
         h("td", { class: "num nowrap" }, s.finished_at ? h("b", { class: "came" + (s.total && s.came / s.total < 0.8 ? " low" : ""), title: (s.total - s.came) + " ta talaba kelmadi", text: s.came + "/" + s.total }) : sessionChip(s))]))))))
-    : h("p", { class: "card empty", text: "Hali davomat olinmagan. Yuqoridagi tugma bilan birinchisini boshlang." });
+    : emptyState("calendar", "Hali davomat olinmagan", "Yuqoridagi tugma bilan birinchi dars davomatini boshlang.", null, "primary");
   };
   const table = [tableOf(sessions),
     older.length ? h("details", { class: "fold-line older", "data-key": "older-lessons" }, h("summary", { text: "Oldingi semestrlar (" + older.length + " ta dars)" }), tableOf(older)) : null];
@@ -696,7 +716,7 @@ async function lessonView(id) {
           found) : null,
         s.students.length ? h("div", { class: "card flush roster-cols" + (half < rows.length ? " two" : "") + (grading ? " grading" : "") },
           rosterTable(rows.slice(0, half), noMatch, 0), half < rows.length ? rosterTable(rows.slice(half), null, 1) : null)
-        : h("p", { class: "card empty" }, "Ro'yxatda talaba yo'q. ", h("a", { href: "#/talabalar", text: "Talabalarni qo'shing" })),
+        : emptyState("users", "Ro'yxatda talaba yo'q", "Davomat olish uchun avval guruh talabalarini qo'shing.", h("a", { class: "button primary", href: "#/guruh/talabalar", text: "Talabalarni qo'shing" }), "primary"),
         (s.missing || []).length ? h("p", { class: "roster-missing" }, (s.missing.length === 1 ? s.missing[0].name + " bu dars ro'yxatida yo'q. " : s.missing.length + " ta faol talaba bu dars ro'yxatida yo'q. "),
           h("button", { type: "button", class: "quiet", text: "Ro'yxatga qo'shish", onclick: () => addLate(id, s.missing) })) : null),
       rail));
@@ -736,7 +756,8 @@ async function studentsView() {
   if (sf.filter === "archived" && !archCount) sf.filter = "all";
   const tbody = h("tbody");
   const head = h("tr");
-  const nothing = h("p", { class: "card empty", hidden: true, text: "Bu tanlovda talaba topilmadi." });
+  const nothing = emptyState("search", "Bu tanlovda talaba topilmadi", "Qidiruv so'zini yoki yuqoridagi filtrni o'zgartirib ko'ring.");
+  nothing.hidden = true;
   const table = h("div", { class: "card flush" }, h("table", { class: "students" }, h("thead", {}, head), tbody));
 
   // the grade columns appear once anyone has a grade: two columns of dashes say nothing
@@ -801,7 +822,7 @@ async function studentsView() {
   show(pageHead("Talabalar", COURSE.group + " · " + active + " ta faol" + (students.length > active ? ", " + (students.length - active) + " ta arxivda" : ""),
       h("button", { type: "button", class: "primary", onclick: addStudents }, icon("plus"), "Talaba qo'shish")),
     students.length ? h("div", { class: "toolbar" }, h("div", { class: "searchbox" }, icon("search"), search), filterBar) : null,
-    students.length ? [table, nothing] : h("p", { class: "card empty", text: "Ro'yxat bo'sh. «Talaba qo'shish» tugmasi bilan boshlang." }));
+    students.length ? [table, nothing] : emptyState("users", "Talabalar ro'yxati bo'sh", "«Talaba qo'shish» tugmasi bilan guruh ro'yxatini kiriting.", h("button", { type: "button", class: "primary", onclick: addStudents }, icon("plus"), "Talaba qo'shish"), "primary"));
 }
 
 function openRetakeSheet(x, rooms, onDone) {
@@ -847,7 +868,7 @@ async function studentView(id) {
           hasRetakeCol ? h("td", { class: "right nowrap" }, r.present ? h("span", { class: "muted", text: "–" })
             : r.retake_at ? h("span", { class: "muted", text: retakeText(r) })
             : h("button", { type: "button", class: "small", text: "Qabul qilish", onclick: () => openRetakeSheet({ session_id: r.session_id, student_id: id, name: s.name, date: r.date, para: r.para, topic: r.topic }, rooms, () => studentView(id)) })) : null].filter(Boolean))))))
-        : h("p", { class: "card empty", text: "Hali darsda qatnashmagan." })),
+        : emptyState("calendar", "Hali darsda qatnashmagan", "Talaba biror darsda qatnashganidan so'ng davomat tarixi shu yerda chiqadi.", null, "muted")),
       h("aside", { class: "rail sticky" },
         h("section", { class: "card", "aria-labelledby": "edit-h" }, h("h2", { id: "edit-h", text: "Tahrirlash" }),
           h("form", { class: "stack", onsubmit: async (e) => {
@@ -912,7 +933,7 @@ async function retakesView() {
       rows.length ? h("div", { class: "card flush" }, h("table", {},
         h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Talaba" }), h("th", { scope: "col", text: "Dars" }), h("th", { scope: "col", text: "Mavzu" }), h("th", { scope: "col", class: "right", text: "Qayta topshirish" }))),
         h("tbody", {}, rows)))
-        : h("p", { class: "card empty", text: rf.status === "owed" ? "Bu tanlovda qarz yo'q." : "Bu tanlovda hech narsa yo'q." })));
+        : emptyState("check", rf.status === "owed" ? "Qarzlar yo'q" : "Bu tanlovda yozuv yo'q", rf.status === "owed" ? "Tanlangan mezon bo'yicha topshirilmagan qarz topilmadi." : "Boshqa filtrni tanlab ko'ring.", null, rf.status === "owed" ? "ok" : "muted")));
 }
 
 // the students' read-only copy of this page, behind a secret link the owner hands out
@@ -1434,13 +1455,13 @@ async function plansView(mode) {
       withoutList.length ? h("div", { class: "card no-list-card" },
         h("span", { class: "muted", text: "Mavzular ro'yxati kiritilmagan:" }),
         h("div", { class: "no-list-row" }, withoutList.map((info) => h("button", { type: "button", class: "small", title: info.subject + ": mavzular ro'yxatini kiritish", onclick: () => editTopics(info) }, icon("plus"), info.name)))) : null,
-      !filledCourseRows.length && !withoutList.length ? h("p", { class: "card empty", text: "Bu semestrda dars topilmadi." }) : null);
+      !filledCourseRows.length && !withoutList.length ? emptyState("book", "Bu semestrda dars topilmadi", "Semestr yoki jadval ma'lumotlari yangilanganda mavzular ro'yxati shu yerda ko'rinadi.", null, "muted") : null);
   if (topicsOnly) courseSection.querySelectorAll(":scope > h2, :scope > .sub").forEach((x) => x.remove());
   if (topicsOnly) return show(withAge(data, "lessons", "Shundan keyin o'tgan darslar holati noma'lum.", pageHead("Mavzular", "O'tilgan mavzular semestr ro'yxatiga qarab. «Orqada» taxminiy: bir dars kuni bir mavzu deb hisoblanadi.")), courseSection);
   show(withAge(data, "lessons", "Shundan keyin o'tgan darslar holati noma'lum.", pageHead("Dars rejasi", headSub)),
     clashNotice(coming, ""),
     h("section", { "aria-labelledby": "next-h", class: "stack" }, strip, dayHead,
-      current.length ? dayTable(current) : h("p", { class: "card empty", text: "Keyingi " + PLAN_DAYS + " kunda dars yo'q. Jadval yangilansa, darslar shu yerda chiqadi." })));
+      current.length ? dayTable(current) : emptyState("plan", "Keyingi " + PLAN_DAYS + " kunda dars yo'q", "Jadval yangilansa, rejalashtiriladigan darslar shu yerda chiqadi.", null, "primary")));
 }
 
 async function scheduleView() {
@@ -1573,10 +1594,7 @@ async function loadView() {
   const [{ data }, { sessions }, { hours: coursePlan }, { items: cancelledList }, semester] = await Promise.all([api("GET", "/api/oxu"), api("GET", "/api/sessions"), api("GET", "/api/course-plan"), api("GET", "/api/cancelled"), api("GET", "/api/semester")]);
   const cancelled = new Set(cancelledList.map((c) => cancelKey(c.date, c.para, c.subject)));
   const load = data && data.load;
-  if (!load) return show(pageHead("Yuklama"), h("div", { class: "card empty" },
-    h("p", { class: "strong", text: "Yuklama hali sinxronlanmagan" }),
-    h("p", { text: "Semestr rejasi, o'tilgan va qolgan soatlar har fan bo'yicha shu yerda ko'rinadi. " + COURSE.group + " kursi soatlari sinxronlashsiz ham hisoblanadi." }),
-    h("a", { class: "button primary", href: "#/sozlamalar", text: "Sozlamalarda sinxronlash" })));
+  if (!load) return show(pageHead("Yuklama"), emptyState("chart", "Yuklama hali sinxronlanmagan", "Semestr rejasi, o'tilgan va qolgan soatlar har fan bo'yicha shu yerda ko'rinadi. " + COURSE.group + " kursi soatlari sinxronlashsiz ham hisoblanadi.", h("a", { class: "button primary", href: "#/sozlamalar", text: "Sozlamalarda sinxronlash" }), "primary"));
 
   const P = loadPace(data, sessions, coursePlan, cancelled, semester);
   const { lines, independent, course, coursePlanHours, frac, all, est } = P;
@@ -1821,7 +1839,11 @@ async function cabinetView() {
     h("p", { class: "sub", text: "Faqat ishlaydigan cookie saqlanadi." }),
     h("div", { class: "sync-row" }, cookie, save));
   const needsCookie = !st.has_cookie || st.state === "expired" || st.state === "wrong_account";
-  const now = h("button", { type: "button", class: needsCookie ? null : "primary", text: "Hozir sinxronlash", disabled: !st.owner || !st.has_cookie || st.state === "expired", onclick: async () => {
+  const syncDisabledReason = !st.owner ? "Avval ID raqamingizni saqlang"
+    : !st.has_cookie ? "Avval digital.oxu.uz cookie kiriting"
+    : st.state === "expired" ? "Sessiya tugagan — yangi cookie kiriting"
+    : null;
+  const now = h("button", { type: "button", class: needsCookie ? null : "primary", text: "Hozir sinxronlash", title: syncDisabledReason, disabled: !!syncDisabledReason, onclick: async () => {
       now.disabled = true; now.textContent = "Sinxronlanmoqda…";
       finish(await act(() => api("POST", "/api/oxu/sync", {})));
     } });
@@ -1940,7 +1962,9 @@ function newSemesterSheet(sem) {
 }
 
 /* ------------------------------------------------------------ scientific KPI */
-function needSync(title, show) { return show(pageHead(title), h("p", { class: "card empty" }, "Ma'lumot hali yo'q. ", h("a", { href: "#/sozlamalar", text: "Sozlamalarda sinxronlang" }))); }
+function needSync(title, show) {
+  return show(pageHead(title), emptyState("sync", "Ma'lumot hali yo'q", "digital.oxu.uz bilan sinxronlang — bu bo'lim ma'lumotlari shu yerda ko'rinadi.", h("a", { class: "button primary", href: "#/sozlamalar", text: "Sozlamalarda sinxronlang" }), "primary"));
+}
 
 async function kpiView() {
   const show = painter(kpiView, null);   // paints only while this is still the page
@@ -2298,7 +2322,7 @@ async function notesView() {
               lines.more ? h("li", { class: "nl-more muted", text: "va yana " + lines.more + " ta" }) : null)
               : n.body ? h("p", { class: "muted", text: n.body }) : null)));
     }))
-      : h("p", { class: "card empty", text: "Hozircha xabar yo'q. Keyingi sinxronlashda o'zgarish bo'lsa, shu yerda chiqadi." }));
+      : emptyState("bell", "Hozircha xabar yo'q", "Keyingi sinxronlashda jadval yoki davomat o'zgarishi bo'lsa, shu yerda chiqadi.", null, "primary"));
   if (unread) { await act(() => api("POST", "/api/notifications/read")); document.getElementById("note-badge").hidden = true; syncSubnavBadge("notes", 0); }
 }
 
@@ -2477,17 +2501,25 @@ function renderPalette() {
   const q = paletteInput.value.trim().toLowerCase();
   const shown = paletteItems.filter((x) => !q || x.text.toLowerCase().includes(q)).slice(0, 8);
   paletteAt = Math.min(paletteAt, Math.max(0, shown.length - 1));
-  paletteList.replaceChildren(...(shown.length ? shown.map((x, i) => h("li", {}, h("a", { href: x.href || "#", class: i === paletteAt ? "on" : null, onclick: (e) => { palette.close(); if (x.run) { e.preventDefault(); x.run(); } } }, h("span", { text: x.text }), h("small", { class: "muted", text: x.kind }))))
+  paletteList.replaceChildren(...(shown.length ? shown.map((x, i) => h("li", {}, h("a", { href: x.href || "#", class: i === paletteAt ? "on" : null, onclick: (e) => { palette.close("picked"); if (x.run) { e.preventDefault(); x.run(); } } }, h("span", { text: x.text }), h("small", { class: "muted", text: x.kind }))))
     : [h("li", { class: "palette-none", text: "Hech narsa topilmadi" })]));
   return shown;
 }
+let paletteOpener = null;
 async function openPalette() {
   if (palette.open) return;
+  paletteOpener = document.activeElement;
+  palette.returnValue = "";
   paletteItems = PALETTE_PAGES.map(([href, text]) => ({ href, text, kind: "Sahifa" }));
   paletteInput.value = ""; paletteAt = 0; renderPalette(); palette.showModal();
   try { const { students } = await api("GET", "/api/students"); paletteItems.push(...students.map((s) => ({ href: "#/talaba/" + s.id, text: s.name, kind: "Talaba" }))); renderPalette(); } catch (err) { /* pages still work */ }
   paletteActions().then((list) => { paletteItems.unshift(...list); renderPalette(); }, () => { /* pages and students still work */ });
 }
+palette?.addEventListener("close", () => {
+  const opener = paletteOpener;
+  paletteOpener = null;
+  if (palette.returnValue !== "picked" && opener?.isConnected && !document.querySelector("dialog[open]")) opener.focus({ preventScroll: true });
+});
 // the two things done most often, without leaving the keyboard: take attendance of the lesson that is
 // on (or next today), and read the site now
 const THEME_ACTIONS = [["light", "Mavzu: yorug'"], ["dark", "Mavzu: qorong'i"], ["auto", "Mavzu: tizimga qarab"]].map(([v, text]) => ({ text, kind: "Amal", run: () => { setTheme(v); paintTheme(); } }));
@@ -2511,7 +2543,7 @@ async function paletteActions() {
 paletteInput.addEventListener("input", () => { paletteAt = 0; renderPalette(); });
 paletteInput.addEventListener("keydown", (e) => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const n = renderPalette().length; if (n) { paletteAt = (paletteAt + (e.key === "ArrowDown" ? 1 : n - 1)) % n; renderPalette(); } }
-  if (e.key === "Enter") { e.preventDefault(); const x = renderPalette()[paletteAt]; if (x) { palette.close(); if (x.run) x.run(); else location.hash = x.href; } }
+  if (e.key === "Enter") { e.preventDefault(); const x = renderPalette()[paletteAt]; if (x) { palette.close("picked"); if (x.run) x.run(); else location.hash = x.href; } }
 });
 document.getElementById("open-palette").addEventListener("click", openPalette);
 document.addEventListener("keydown", (e) => {

@@ -1,229 +1,314 @@
-/* Design tokens — Apple System × Sneat Template (Geist Sans + tabular-nums + crisp monospace accents).
+/* Design tokens — Apple System × Sneat Template (Inter Variable v4 + tabular-nums + 3-tier tokens).
    Light is default; dark lives under data-theme="dark" (set before first paint by theme.js).
    Every text/surface pair passes WCAG AA (>= 4.5:1) and control borders >= 3:1 in both themes. */
-:root {
-  color-scheme: light;
 
-  /* semantic surfaces (canvas -> sidebar -> surface -> subtle -> hover -> active) */
-  --bg-canvas: #F4F5F9;
-  --bg-sidebar: #FFFFFF;
-  --bg-surface: #FFFFFF;
-  --bg-subtle: #F0F2F7;
-  --bg-hover: #E7EBF3;
-  --bg-active: #ECEEFF;
-  --bg-raise: #FFFFFF;
+@layer tokens, base, layout, components, views, responsive, accessibility;
 
-  /* borders */
-  --border-subtle: #E6E9F0;
-  --border-strong: #CFD6E4;
-  --border-control: #98A4BC;
-  --select: rgb(75 77 226 / .07);
+@layer tokens {
+  :root {
+    color-scheme: light;
 
-  /* text */
-  --text-primary: #1D212F;
-  --text-secondary: #475166;
-  --text-muted: #59647A;
+    /* ---------------- Tier 1: Primitives ---------------- */
+    --p-white: #FFFFFF;
+    --p-alabaster-50: #F4F5F9;
+    --p-alabaster-100: #F0F2F7;
+    --p-alabaster-200: #E7EBF3;
+    --p-slate-150: #E6E9F0;
+    --p-slate-250: #CFD6E4;
+    --p-slate-400: #98A4BC;
+    --p-slate-550: #59647A;
+    --p-slate-650: #475166;
+    --p-slate-900: #1D212F;
 
-  /* primary action (Sneat Indigo refined for AA contrast) + brand accent */
-  --ink: #4B4DE2;
-  --ink-text: #FFFFFF;
-  --ink-hover: #3F41D1;
-  --accent: #4B4DE2;
-  --accent-text: #FFFFFF;
-  --accent-soft: #ECEEFF;
-  --accent-border: #C7C9FF;
-  --accent-hover: #3F41D1;
-  --ring: rgb(75 77 226 / .2);
+    --p-navy-950: #13141F;
+    --p-navy-900: #191B29;
+    --p-navy-850: #1E2030;
+    --p-navy-800: #24273B;
+    --p-navy-750: #26293D;
+    --p-navy-700: #2E324A;
+    --p-navy-line: #2B2F45;
+    --p-navy-line-strong: #3A3F5B;
+    --p-navy-control: #52597A;
+    --p-navy-text-100: #F1F3FA;
+    --p-navy-text-250: #C1C7DB;
+    --p-navy-text-400: #9AA3BC;
 
-  /* semantic status (Sneat bg-label pastels × Apple clarity) */
-  --status-success-fg: #0B703D;
-  --status-success-bg: #E6F8EE;
-  --status-success-border: #BDECD2;
-  --status-success-bar: #16B364;
+    --p-indigo-50: #ECEEFF;
+    --p-indigo-200: #C7C9FF;
+    --p-indigo-300: #9195FF;
+    --p-indigo-250: #ABB0FF;
+    --p-indigo-500: #5255E0;
+    --p-indigo-550: #6063EB;
+    --p-indigo-600: #4B4DE2;
+    --p-indigo-700: #3F41D1;
+    --p-indigo-800: #3D4275;
+    --p-indigo-900: #252847;
 
-  --status-warning-fg: #9A4D00;
-  --status-warning-bg: #FFF4DE;
-  --status-warning-border: #FDE0A6;
-  --status-warning-bar: #F59E0B;
+    --p-green-700: #0B703D;
+    --p-green-500: #16B364;
+    --p-green-200: #BDECD2;
+    --p-green-50: #E6F8EE;
 
-  --status-danger-fg: #C4221F;
-  --status-danger-fg-soft: #C4221F;
-  --status-danger-bg: #FFECEC;
-  --status-danger-border: #FFC9C7;
-  --status-danger-solid: #DC2626;
+    --p-amber-800: #9A4D00;
+    --p-amber-500: #F59E0B;
+    --p-amber-200: #FDE0A6;
+    --p-amber-50: #FFF4DE;
 
-  --status-info-fg: #0064A6;
-  --status-info-bg: #E6F4FF;
-  --status-info-border: #B8E0FF;
+    --p-red-700: #C4221F;
+    --p-red-600: #DC2626;
+    --p-red-200: #FFC9C7;
+    --p-red-50: #FFECEC;
 
-  /* Apple × Sneat layered elevation */
-  --shadow-card: 0 2px 10px -2px rgb(34 48 62 / .065), 0 1px 3px 0 rgb(34 48 62 / .04), 0 0 0 1px rgb(34 48 62 / .045);
-  --shadow-card-hover: 0 8px 22px -6px rgb(34 48 62 / .11), 0 2px 6px -1px rgb(34 48 62 / .05), 0 0 0 1px rgb(75 77 226 / .18);
-  --shadow-side: 1px 0 14px 0 rgb(34 48 62 / .045);
-  --shadow-btn: inset 0 1px 0 rgb(255 255 255 / .22), 0 2px 7px -1px rgb(75 77 226 / .34);
-  --shadow-btn-hover: inset 0 1px 0 rgb(255 255 255 / .24), 0 4px 12px -2px rgb(75 77 226 / .44);
-  --shadow-pill: 0 1px 3px 0 rgb(34 48 62 / .09), 0 0 0 1px rgb(34 48 62 / .04);
-  --shadow-overlay: 0 20px 50px -12px rgb(22 28 45 / .24), 0 4px 12px -2px rgb(22 28 45 / .08), 0 0 0 1px rgb(22 28 45 / .06);
-  --scrim: rgb(19 22 36 / .42);
-  --toast-bg: #1D212F;
-  --toast-fg: #FFFFFF;
-  --toast-accent: #A5A8FF;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2359647A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --p-sky-700: #0064A6;
+    --p-sky-200: #B8E0FF;
+    --p-sky-50: #E6F4FF;
 
-  /* subject palette (strictly for Jadval & Yuklama) */
-  --c1: #4B4DE2;
-  --c2: #EA580C;
-  --c3: #059669;
-  --c4: #7C3AED;
-  --c5: #DB2777;
-  --c6: #0D9488;
-  --c7: #CA8A04;
-  --c8: #DC2626;
+    /* spacing: 4px grid */
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s7: 32px; --s8: 48px;
 
-  /* typography */
-  --font: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+    /* motion */
+    --ease-out: cubic-bezier(.22, 1, .36, 1);
 
-  --t-metric: 2.5rem;     /* 40px — hero KPI numbers */
-  --t-title: 1.75rem;     /* 28px — page h1 */
-  --t-stat: 1.5rem;       /* 24px — KPI stat numbers */
-  --t-head: 1.125rem;     /* 18px — section / card / dialog h2 */
-  --t-body: 1rem;         /* 16px — primary body & table cells */
-  --t-small: .9375rem;    /* 15px — nav, buttons, inputs, subtitles, secondary text */
-  --t-label: .875rem;     /* 14px — table headers, labels, KPI notes, chips, steppers */
-  --t-micro: .8125rem;    /* 13px — compact badges, kbd, timetable cell metadata */
+    /* ---------------- Tier 2: Semantic (Light) ---------------- */
+    /* surfaces (canvas -> sidebar -> surface -> subtle -> hover -> active) */
+    --bg-canvas: var(--p-alabaster-50);
+    --bg-sidebar: var(--p-white);
+    --bg-surface: var(--p-white);
+    --bg-subtle: var(--p-alabaster-100);
+    --bg-hover: var(--p-alabaster-200);
+    --bg-active: var(--p-indigo-50);
+    --bg-raise: var(--p-white);
 
-  /* spacing: 4px grid */
-  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s7: 32px; --s8: 48px;
-  --pad: 22px;
+    /* borders */
+    --border-subtle: var(--p-slate-150);
+    --border-strong: var(--p-slate-250);
+    --border-control: var(--p-slate-400);
+    --select: rgb(75 77 226 / .07);
 
-  /* unified Apple × Sneat geometry & control heights */
-  --r-sm: 6px;
-  --r-md: 10px;
-  --r-lg: 14px;
-  --r-xl: 18px;
-  --r-full: 999px;
+    /* text */
+    --text-primary: var(--p-slate-900);
+    --text-secondary: var(--p-slate-650);
+    --text-muted: var(--p-slate-550);
 
-  --h-sm: 32px;
-  --h-md: 38px;
-  --h-lg: 42px;
+    /* primary action (Sneat Indigo refined for AA contrast) + brand accent */
+    --ink: var(--p-indigo-600);
+    --ink-text: var(--p-white);
+    --ink-hover: var(--p-indigo-700);
+    --accent: var(--p-indigo-600);
+    --accent-text: var(--p-white);
+    --accent-soft: var(--p-indigo-50);
+    --accent-border: var(--p-indigo-200);
+    --accent-hover: var(--p-indigo-700);
+    --ring: rgb(75 77 226 / .2);
 
-  /* motion */
-  --ease-out: cubic-bezier(.22, 1, .36, 1);
+    /* semantic status (Sneat bg-label pastels × Apple clarity) */
+    --status-success-fg: var(--p-green-700);
+    --status-success-bg: var(--p-green-50);
+    --status-success-border: var(--p-green-200);
+    --status-success-bar: var(--p-green-500);
 
-  /* desktop frame */
-  --sidebar: 252px;
-  --rail: 364px;
+    --status-warning-fg: var(--p-amber-800);
+    --status-warning-bg: var(--p-amber-50);
+    --status-warning-border: var(--p-amber-200);
+    --status-warning-bar: var(--p-amber-500);
 
-  /* semantic aliases for gradual component compatibility */
-  --bg: var(--bg-canvas);
-  --bg-side: var(--bg-sidebar);
-  --bg-sunk: var(--bg-subtle);
-  --surface: var(--bg-surface);
-  --surface-2: var(--bg-subtle);
-  --surface-3: var(--bg-subtle);
-  --line: var(--border-subtle);
-  --line-strong: var(--border-strong);
-  --control: var(--border-control);
-  --text: var(--text-primary);
-  --ink-2: var(--text-secondary);
-  --muted: var(--text-muted);
-  --faint: var(--text-muted);
-  --ok: var(--status-success-fg);
-  --ok-bar: var(--status-success-bar);
-  --ok-soft: var(--status-success-bg);
-  --warn: var(--status-warning-fg);
-  --warn-bar: var(--status-warning-bar);
-  --warn-soft: var(--status-warning-bg);
-  --bad: var(--status-danger-fg);
-  --bad-soft: var(--status-danger-bg);
-  --bad-solid: var(--status-danger-solid);
-  --hero: var(--bg-surface);
-  --hero-line: var(--border-subtle);
-  --shadow: var(--shadow-card);
-  --shadow-raise: var(--shadow-card);
-  --shadow-lift: var(--shadow-card-hover);
-  --shadow-float: var(--shadow-overlay);
-  --shadow-lg: var(--shadow-overlay);
-  --t-xs: var(--t-label);
-  --t-sm: var(--t-small);
-  --t-md: var(--t-body);
-  --t-lg: var(--t-head);
-  --t-xl: var(--t-title);
-  --r-xs: var(--r-sm);
-  --r-dialog: var(--r-xl);
-  --side: var(--bg-sidebar);
-}
+    --status-danger-fg: var(--p-red-700);
+    --status-danger-fg-soft: var(--p-red-700);
+    --status-danger-bg: var(--p-red-50);
+    --status-danger-border: var(--p-red-200);
+    --status-danger-solid: var(--p-red-600);
 
-:root[data-theme="dark"] {
-  color-scheme: dark;
+    --status-info-fg: var(--p-sky-700);
+    --status-info-bg: var(--p-sky-50);
+    --status-info-border: var(--p-sky-200);
 
-  --bg-canvas: #13141F;
-  --bg-sidebar: #191B29;
-  --bg-surface: #1E2030;
-  --bg-subtle: #26293D;
-  --bg-hover: #2E324A;
-  --bg-active: #252847;
-  --bg-raise: #24273B;
+    /* Apple × Sneat layered elevation */
+    --shadow-card: 0 2px 10px -2px rgb(34 48 62 / .065), 0 1px 3px 0 rgb(34 48 62 / .04), 0 0 0 1px rgb(34 48 62 / .045);
+    --shadow-card-hover: 0 8px 22px -6px rgb(34 48 62 / .11), 0 2px 6px -1px rgb(34 48 62 / .05), 0 0 0 1px rgb(75 77 226 / .18);
+    --shadow-side: 1px 0 14px 0 rgb(34 48 62 / .045);
+    --shadow-btn: inset 0 1px 0 rgb(255 255 255 / .22), 0 2px 7px -1px rgb(75 77 226 / .34);
+    --shadow-btn-hover: inset 0 1px 0 rgb(255 255 255 / .24), 0 4px 12px -2px rgb(75 77 226 / .44);
+    --shadow-pill: 0 1px 3px 0 rgb(34 48 62 / .09), 0 0 0 1px rgb(34 48 62 / .04);
+    --shadow-overlay: 0 20px 50px -12px rgb(22 28 45 / .24), 0 4px 12px -2px rgb(22 28 45 / .08), 0 0 0 1px rgb(22 28 45 / .06);
+    --scrim: rgb(19 22 36 / .42);
+    --toast-bg: var(--p-slate-900);
+    --toast-fg: var(--p-white);
+    --toast-accent: #A5A8FF;
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2359647A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
-  --border-subtle: #2B2F45;
-  --border-strong: #3A3F5B;
-  --border-control: #52597A;
-  --select: rgb(145 149 255 / .1);
+    /* subject palette (strictly for Jadval & Yuklama) */
+    --c1: #4B4DE2;
+    --c2: #EA580C;
+    --c3: #059669;
+    --c4: #7C3AED;
+    --c5: #DB2777;
+    --c6: #0D9488;
+    --c7: #CA8A04;
+    --c8: #DC2626;
 
-  --text-primary: #F1F3FA;
-  --text-secondary: #C1C7DB;
-  --text-muted: #9AA3BC;
+    /* typography: Inter Variable v4 (wght + opsz) + Zero-CLS Fallback */
+    --font: "Inter", "Inter Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
 
-  --ink: #5255E0;
-  --ink-text: #FFFFFF;
-  --ink-hover: #6063EB;
-  --accent: #9195FF;
-  --accent-text: #FFFFFF;
-  --accent-soft: #252847;
-  --accent-border: #3D4275;
-  --accent-hover: #ABB0FF;
-  --ring: rgb(145 149 255 / .26);
+    /* 4-level semantic font weights (optical lightness compensation in dark mode) */
+    --fw-regular: 400;
+    --fw-medium: 500;
+    --fw-semibold: 600;
+    --fw-bold: 700;
+    --track-body: 0em;
 
-  --status-success-fg: #4ADE80;
-  --status-success-bg: #143025;
-  --status-success-border: #1F4E3C;
-  --status-success-bar: #22C55E;
+    --t-metric: 2.5rem;     /* 40px — hero KPI numbers */
+    --t-title: 1.75rem;     /* 28px — page h1 */
+    --t-stat: 1.5rem;       /* 24px — KPI stat numbers */
+    --t-head: 1.125rem;     /* 18px — section / card / dialog h2 */
+    --t-body: 1rem;         /* 16px — primary body & table cells */
+    --t-small: .9375rem;    /* 15px — nav, buttons, inputs, subtitles, secondary text */
+    --t-label: .875rem;     /* 14px — table headers, labels, KPI notes, chips, steppers */
+    --t-micro: .8125rem;    /* 13px — compact badges, kbd, timetable cell metadata */
 
-  --status-warning-fg: #FBBF24;
-  --status-warning-bg: #332613;
-  --status-warning-border: #523C1B;
-  --status-warning-bar: #F59E0B;
+    /* concentric radii (R_in = R_out - pad) */
+    --r-sm: 6px;
+    --r-md: 10px;
+    --r-lg: 16px;
+    --r-xl: 18px;
+    --r-full: 999px;
 
-  --status-danger-fg: #FB7185;
-  --status-danger-fg-soft: #FCA5A5;
-  --status-danger-bg: #361922;
-  --status-danger-border: #5C2634;
-  --status-danger-solid: #C81E1E;
+    /* ---------------- Tier 3: Component Tokens ---------------- */
+    --pad: 22px;
+    --card-r: var(--r-lg);
+    --card-pad: var(--pad);
+    --h-sm: 32px;
+    --h-md: 38px;
+    --h-lg: 42px;
+    --sidebar: 252px;
+    --rail: 364px;
+    --table-row-h: 50px;
+    --measure: 68ch;
 
-  --status-info-fg: #7DD3FC;
-  --status-info-bg: #142D3D;
-  --status-info-border: #1E4861;
+    /* ---------------- Backwards-compatible aliases ---------------- */
+    --bg: var(--bg-canvas);
+    --bg-side: var(--bg-sidebar);
+    --bg-sunk: var(--bg-subtle);
+    --surface: var(--bg-surface);
+    --surface-2: var(--bg-subtle);
+    --surface-3: var(--bg-subtle);
+    --line: var(--border-subtle);
+    --line-strong: var(--border-strong);
+    --control: var(--border-control);
+    --text: var(--text-primary);
+    --ink-2: var(--text-secondary);
+    --muted: var(--text-muted);
+    --faint: var(--text-muted);
+    --ok: var(--status-success-fg);
+    --ok-bar: var(--status-success-bar);
+    --ok-soft: var(--status-success-bg);
+    --warn: var(--status-warning-fg);
+    --warn-bar: var(--status-warning-bar);
+    --warn-soft: var(--status-warning-bg);
+    --bad: var(--status-danger-fg);
+    --bad-soft: var(--status-danger-bg);
+    --bad-solid: var(--status-danger-solid);
+    --hero: var(--bg-surface);
+    --hero-line: var(--border-subtle);
+    --shadow: var(--shadow-card);
+    --shadow-raise: var(--shadow-card);
+    --shadow-lift: var(--shadow-card-hover);
+    --shadow-float: var(--shadow-overlay);
+    --shadow-lg: var(--shadow-overlay);
+    --t-xs: var(--t-label);
+    --t-sm: var(--t-small);
+    --t-md: var(--t-body);
+    --t-lg: var(--t-head);
+    --t-xl: var(--t-title);
+    --r-xs: var(--r-sm);
+    --r-dialog: var(--r-xl);
+    --side: var(--bg-sidebar);
+  }
 
-  --shadow-card: inset 0 1px 0 rgb(255 255 255 / .055), 0 4px 18px -4px rgb(0 0 0 / .44), 0 0 0 1px rgb(255 255 255 / .055);
-  --shadow-card-hover: inset 0 1px 0 rgb(255 255 255 / .08), 0 10px 26px -6px rgb(0 0 0 / .56), 0 0 0 1px rgb(145 149 255 / .28);
-  --shadow-side: 1px 0 0 0 rgb(255 255 255 / .06);
-  --shadow-btn: inset 0 1px 0 rgb(255 255 255 / .2), 0 3px 12px -2px rgb(82 85 224 / .48);
-  --shadow-btn-hover: inset 0 1px 0 rgb(255 255 255 / .24), 0 5px 16px -2px rgb(82 85 224 / .6);
-  --shadow-pill: inset 0 1px 0 rgb(255 255 255 / .08), 0 2px 6px rgb(0 0 0 / .36);
-  --shadow-overlay: inset 0 1px 0 rgb(255 255 255 / .07), 0 24px 56px -12px rgb(0 0 0 / .75), 0 0 0 1px rgb(255 255 255 / .08);
-  --scrim: rgb(7 8 15 / .68);
-  --toast-bg: #26293D;
-  --toast-fg: #F1F3FA;
-  --toast-accent: #9195FF;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239AA3BC' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  :root[data-theme="dark"] {
+    color-scheme: dark;
 
-  --c1: #9195FF;
-  --c2: #FB923C;
-  --c3: #34D399;
-  --c4: #A78BFA;
-  --c5: #F472B6;
-  --c6: #2DD4BF;
-  --c7: #FACC15;
-  --c8: #FB7185;
+    /* surfaces */
+    --bg-canvas: var(--p-navy-950);
+    --bg-sidebar: var(--p-navy-900);
+    --bg-surface: var(--p-navy-850);
+    --bg-subtle: var(--p-navy-750);
+    --bg-hover: var(--p-navy-700);
+    --bg-active: var(--p-indigo-900);
+    --bg-raise: var(--p-navy-800);
+
+    /* borders */
+    --border-subtle: var(--p-navy-line);
+    --border-strong: var(--p-navy-line-strong);
+    --border-control: var(--p-navy-control);
+    --select: rgb(145 149 255 / .1);
+
+    /* text */
+    --text-primary: var(--p-navy-text-100);
+    --text-secondary: var(--p-navy-text-250);
+    --text-muted: var(--p-navy-text-400);
+
+    /* dark-mode optical weight + tracking compensation (fights retinal halation) */
+    --fw-regular: 390;
+    --fw-medium: 475;
+    --fw-semibold: 565;
+    --fw-bold: 665;
+    --track-body: .006em;
+
+    /* brand / accent */
+    --ink: var(--p-indigo-500);
+    --ink-text: var(--p-white);
+    --ink-hover: var(--p-indigo-550);
+    --accent: var(--p-indigo-300);
+    --accent-text: var(--p-white);
+    --accent-soft: var(--p-indigo-900);
+    --accent-border: var(--p-indigo-800);
+    --accent-hover: var(--p-indigo-250);
+    --ring: rgb(145 149 255 / .26);
+
+    /* semantic status */
+    --status-success-fg: #4ADE80;
+    --status-success-bg: #143025;
+    --status-success-border: #1F4E3C;
+    --status-success-bar: #22C55E;
+
+    --status-warning-fg: #FBBF24;
+    --status-warning-bg: #332613;
+    --status-warning-border: #523C1B;
+    --status-warning-bar: #F59E0B;
+
+    --status-danger-fg: #FB7185;
+    --status-danger-fg-soft: #FCA5A5;
+    --status-danger-bg: #361922;
+    --status-danger-border: #5C2634;
+    --status-danger-solid: #C81E1E;
+
+    --status-info-fg: #7DD3FC;
+    --status-info-bg: #142D3D;
+    --status-info-border: #1E4861;
+
+    /* dark specular elevation */
+    --shadow-card: inset 0 1px 0 rgb(255 255 255 / .055), 0 4px 18px -4px rgb(0 0 0 / .44), 0 0 0 1px rgb(255 255 255 / .055);
+    --shadow-card-hover: inset 0 1px 0 rgb(255 255 255 / .08), 0 10px 26px -6px rgb(0 0 0 / .56), 0 0 0 1px rgb(145 149 255 / .28);
+    --shadow-side: 1px 0 0 0 rgb(255 255 255 / .06);
+    --shadow-btn: inset 0 1px 0 rgb(255 255 255 / .2), 0 3px 12px -2px rgb(82 85 224 / .48);
+    --shadow-btn-hover: inset 0 1px 0 rgb(255 255 255 / .24), 0 5px 16px -2px rgb(82 85 224 / .6);
+    --shadow-pill: inset 0 1px 0 rgb(255 255 255 / .08), 0 2px 6px rgb(0 0 0 / .36);
+    --shadow-overlay: inset 0 1px 0 rgb(255 255 255 / .07), 0 24px 56px -12px rgb(0 0 0 / .75), 0 0 0 1px rgb(255 255 255 / .08);
+    --scrim: rgb(7 8 15 / .68);
+    --toast-bg: var(--p-navy-750);
+    --toast-fg: var(--p-navy-text-100);
+    --toast-accent: var(--p-indigo-300);
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239AA3BC' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
+    /* subject palette (luminous in dark mode) */
+    --c1: #9195FF;
+    --c2: #FB923C;
+    --c3: #34D399;
+    --c4: #A78BFA;
+    --c5: #F472B6;
+    --c6: #2DD4BF;
+    --c7: #FACC15;
+    --c8: #FB7185;
+  }
 }

@@ -1,0 +1,10 @@
+Inter Variable v4 (v4.1, optical sizing opsz 14..32 + weight wght 100..900)
+
+Files in this directory:
+- inter-latin.woff2 (latin subset)
+- inter-latin-ext.woff2 (latin-ext subset)
+
+Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
+
+Licensed under the SIL Open Font License, Version 1.1.
+A copy of the license is available at https://scripts.sil.org/OFL.
