@@ -33,14 +33,27 @@ const csp = "default-src 'none'; script-src 'self'; style-src 'self'; font-src '
 
 const loginPage = `<!doctype html>
 <html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>attendance</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><script src="/theme.js"></script><link rel="stylesheet" href="/css/tokens.css"><link rel="stylesheet" href="/app.css"></head>
-<body class="login"><form method="post" action="/login" class="login-box">
-<div class="login-brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><h1>attendance</h1></div>
+<meta name="theme-color" content="#E9EDF5"><title>attendance · Kirish</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><script src="/theme.js"></script><link rel="stylesheet" href="/css/tokens.css"><link rel="stylesheet" href="/app.css"></head>
+<body class="login"><div class="login-shell">
+<section class="login-hero" aria-label="attendance haqida">
+<div class="login-brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><b>attendance</b></div>
+<h1>O'qituvchining shaxsiy ish maydoni</h1>
+<p class="login-sub">Kunlik darslar, talaba davomati, yuklama sur'ati va ilmiy ko'rsatkichlar bir joyda.</p>
+<ul class="login-points plain">
+<li>Haftalik jadval va dars rejasi</li>
+<li>Tezkor davomat va qarzlar nazorati</li>
+<li>Yuklama, oylik ustama va ilmiy KPI</li>
+</ul>
+</section>
+<main class="login-panel"><form method="post" action="/login" class="login-box">
+<h2>Tizimga kirish</h2>
+<p class="sub">Davom etish uchun shaxsiy parolni kiriting.</p>
 <label for="password">Parol</label>
 <input id="password" name="password" type="password" autocomplete="current-password" autofocus required>
 <button type="submit" class="primary">Kirish</button>
 <p class="login-error" role="alert">%s</p>
-</form></body></html>`
+</form></main></div></body></html>`
 
 const (
 	cookieName  = "session"

@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>attendance</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#F4F5F9">
+<meta name="theme-color" content="#E9EDF5">
 <script src="/theme.js"></script>
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/tokens.css">
@@ -16,48 +16,43 @@
 <a class="skip" href="#view">Asosiy qismga o'tish</a>
 <div id="nav-progress" class="nav-progress" aria-hidden="true"></div>
 <div class="shell">
-  <aside class="sidebar">
-    <a class="brand" href="#/" aria-label="attendance, bosh sahifa">
+  <aside class="sidebar" aria-label="Yon menyu">
+    <a class="brand" href="#/" aria-label="attendance, bosh sahifa" title="attendance">
       <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-      <span class="brand-text"><b>attendance</b></span>
+      <span class="brand-text"><b>attendance</b><small>O'qituvchi paneli</small></span>
     </a>
-    <button type="button" id="open-palette" class="side-search">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16z"/><path d="m21 21-4.3-4.3"/></svg>
-      <span>Tezkor qidiruv…</span>
-      <kbd>Ctrl K</kbd>
-    </button>
     <nav class="tabs" aria-label="Bo'limlar">
-      <a href="#/" data-nav="home">
+      <a href="#/" data-nav="home" title="Bugun">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
-        <span>Bugun</span>
+        <span class="nav-text">Bugun</span>
       </a>
-      <a href="#/jadval" data-nav="schedule">
+      <a href="#/jadval" data-nav="schedule" title="Jadval">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 10h18M9 4v17M15 4v17"/></svg>
-        <span>Jadval</span>
+        <span class="nav-text">Jadval</span>
       </a>
       <p class="nav-label">Hisobot</p>
-      <a href="#/yuklama" data-nav="load">
+      <a href="#/yuklama" data-nav="load" title="Yuklama">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>
-        <span>Yuklama</span>
+        <span class="nav-text">Yuklama</span>
       </a>
-      <a href="#/ustama" data-nav="months">
+      <a href="#/ustama" data-nav="months" title="Ustama">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>
-        <span>Ustama</span>
+        <span class="nav-text">Ustama</span>
       </a>
-      <a href="#/ilmiy-kpi" data-nav="kpi">
+      <a href="#/ilmiy-kpi" data-nav="kpi" title="Ilmiy KPI">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
-        <span>Ilmiy KPI</span>
+        <span class="nav-text">Ilmiy KPI</span>
       </a>
       <p class="nav-label">Kurs</p>
-      <a href="#/guruh" data-nav="group">
+      <a href="#/guruh" data-nav="group" title="Guruh davomati">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M21 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        <span><span id="course-name"></span></span>
+        <span class="nav-text"><span id="course-name"></span></span>
         <b id="owed-badge" class="count" hidden></b>
       </a>
       <p class="nav-label">Tizim</p>
-      <a href="#/sozlamalar" data-nav="settings">
+      <a href="#/sozlamalar" data-nav="settings" title="Sozlamalar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg>
-        <span>Sozlamalar</span>
+        <span class="nav-text">Sozlamalar</span>
         <b id="note-badge" class="count" hidden></b>
       </a>
     </nav>
@@ -71,18 +66,44 @@
           </button>
         </div>
       </div>
-      <div class="side-utils">
-        <button type="button" id="theme-toggle" class="side-action" aria-label="Mavzuni almashtirish">
-          <svg id="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>
-          <span id="theme-toggle-label">Tungi rejim</span>
-        </button>
-        <a class="logout-icon" href="/logout" title="Chiqish" aria-label="Chiqish">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
-        </a>
-      </div>
+      <a class="side-logout" href="/logout" title="Chiqish" aria-label="Chiqish">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+        <span class="nav-text">Chiqish</span>
+      </a>
     </div>
   </aside>
-  <main id="view" tabindex="-1"></main>
+  <div class="workspace">
+    <header class="topbar" aria-label="Ish maydoni paneli">
+      <div class="topbar-left">
+        <button type="button" id="side-toggle" class="icon-pill" aria-label="Yon panelni yig'ish" aria-expanded="true" title="Yon panel ([)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+        </button>
+        <nav id="breadcrumb" class="breadcrumb" aria-label="Joriy sahifa"></nav>
+      </div>
+      <div class="topbar-center">
+        <button type="button" id="open-palette" class="topbar-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16z"/><path d="m21 21-4.3-4.3"/></svg>
+          <span>Tezkor qidiruv…</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+      </div>
+      <div class="topbar-right">
+        <a id="topbar-sync" class="topbar-pill" href="#/sozlamalar" hidden>
+          <span class="tb-dot" aria-hidden="true"></span>
+          <span id="topbar-sync-text"></span>
+        </a>
+        <a id="topbar-notes" class="icon-pill has-dot" href="#/bildirishnomalar" aria-label="Bildirishnomalar" title="Bildirishnomalar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <span id="topbar-note-dot" class="tb-badge" hidden></span>
+        </a>
+        <button type="button" id="theme-toggle" class="icon-pill" aria-label="Mavzuni almashtirish" title="Mavzuni almashtirish">
+          <svg id="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>
+          <span id="theme-toggle-label" class="sr-only">Tungi rejim</span>
+        </button>
+      </div>
+    </header>
+    <main id="view" tabindex="-1"></main>
+  </div>
 </div>
 <p id="msg" class="toast" role="alert" hidden></p>
 <dialog id="confirm" aria-labelledby="confirm-text">

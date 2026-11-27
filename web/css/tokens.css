@@ -1,4 +1,4 @@
-/* Design tokens — Apple System × Sneat Template (Inter Variable v4 + tabular-nums + 3-tier tokens).
+/* Design tokens V2 — macOS Sequoia × Linear Inset Workspace × Sneat Pro Data Cockpit.
    Light is default; dark lives under data-theme="dark" (set before first paint by theme.js).
    Every text/surface pair passes WCAG AA (>= 4.5:1) and control borders >= 3:1 in both themes. */
 
@@ -10,39 +10,41 @@
 
     /* ---------------- Tier 1: Primitives ---------------- */
     --p-white: #FFFFFF;
-    --p-alabaster-50: #F4F5F9;
-    --p-alabaster-100: #F0F2F7;
-    --p-alabaster-200: #E7EBF3;
-    --p-slate-150: #E6E9F0;
-    --p-slate-250: #CFD6E4;
-    --p-slate-400: #98A4BC;
-    --p-slate-550: #59647A;
-    --p-slate-650: #475166;
-    --p-slate-900: #1D212F;
+    --p-mist-100: #E9EDF5;
+    --p-alabaster-50: #F7F8FC;
+    --p-alabaster-100: #EFF2F8;
+    --p-alabaster-200: #E5E9F3;
+    --p-slate-150: #E3E7F0;
+    --p-slate-250: #CBD3E2;
+    --p-slate-400: #8D99B2;
+    --p-slate-550: #556078;
+    --p-slate-650: #3E475C;
+    --p-slate-900: #161B29;
 
-    --p-navy-950: #13141F;
-    --p-navy-900: #191B29;
-    --p-navy-850: #1E2030;
-    --p-navy-800: #24273B;
-    --p-navy-750: #26293D;
-    --p-navy-700: #2E324A;
-    --p-navy-line: #2B2F45;
-    --p-navy-line-strong: #3A3F5B;
-    --p-navy-control: #52597A;
-    --p-navy-text-100: #F1F3FA;
-    --p-navy-text-250: #C1C7DB;
-    --p-navy-text-400: #9AA3BC;
+    --p-obsidian: #0B0D14;
+    --p-navy-950: #121420;
+    --p-navy-900: #161927;
+    --p-navy-850: #1A1D2D;
+    --p-navy-800: #202437;
+    --p-navy-750: #23273B;
+    --p-navy-700: #2B3048;
+    --p-navy-line: #292E44;
+    --p-navy-line-strong: #39405C;
+    --p-navy-control: #525B7E;
+    --p-navy-text-100: #F1F4FB;
+    --p-navy-text-250: #C1C8DD;
+    --p-navy-text-400: #97A1BC;
 
     --p-indigo-50: #ECEEFF;
     --p-indigo-200: #C7C9FF;
     --p-indigo-300: #9195FF;
     --p-indigo-250: #ABB0FF;
-    --p-indigo-500: #5255E0;
-    --p-indigo-550: #6063EB;
-    --p-indigo-600: #4B4DE2;
-    --p-indigo-700: #3F41D1;
+    --p-indigo-500: #5457E5;
+    --p-indigo-550: #6366EE;
+    --p-indigo-600: #4A4CE0;
+    --p-indigo-700: #3E40CC;
     --p-indigo-800: #3D4275;
-    --p-indigo-900: #252847;
+    --p-indigo-900: #24284A;
 
     --p-green-700: #0B703D;
     --p-green-500: #16B364;
@@ -70,27 +72,30 @@
     --ease-out: cubic-bezier(.22, 1, .36, 1);
 
     /* ---------------- Tier 2: Semantic (Light) ---------------- */
-    /* surfaces (canvas -> sidebar -> surface -> subtle -> hover -> active) */
+    /* macOS × Linear architectural surface stack */
+    --bg-shell: var(--p-mist-100);
     --bg-canvas: var(--p-alabaster-50);
-    --bg-sidebar: var(--p-white);
+    --bg-sidebar: transparent;
     --bg-surface: var(--p-white);
     --bg-subtle: var(--p-alabaster-100);
     --bg-hover: var(--p-alabaster-200);
-    --bg-active: var(--p-indigo-50);
+    --bg-active: var(--p-white);
     --bg-raise: var(--p-white);
+    --bg-topbar: rgb(247 248 252 / .86);
 
     /* borders */
+    --border-frame: rgb(22 27 41 / .08);
     --border-subtle: var(--p-slate-150);
     --border-strong: var(--p-slate-250);
     --border-control: var(--p-slate-400);
-    --select: rgb(75 77 226 / .07);
+    --select: rgb(74 76 224 / .08);
 
     /* text */
     --text-primary: var(--p-slate-900);
     --text-secondary: var(--p-slate-650);
     --text-muted: var(--p-slate-550);
 
-    /* primary action (Sneat Indigo refined for AA contrast) + brand accent */
+    /* primary action + brand accent */
     --ink: var(--p-indigo-600);
     --ink-text: var(--p-white);
     --ink-hover: var(--p-indigo-700);
@@ -99,9 +104,9 @@
     --accent-soft: var(--p-indigo-50);
     --accent-border: var(--p-indigo-200);
     --accent-hover: var(--p-indigo-700);
-    --ring: rgb(75 77 226 / .2);
+    --ring: rgb(74 76 224 / .22);
 
-    /* semantic status (Sneat bg-label pastels × Apple clarity) */
+    /* semantic status */
     --status-success-fg: var(--p-green-700);
     --status-success-bg: var(--p-green-50);
     --status-success-border: var(--p-green-200);
@@ -122,22 +127,31 @@
     --status-info-bg: var(--p-sky-50);
     --status-info-border: var(--p-sky-200);
 
-    /* Apple × Sneat layered elevation */
-    --shadow-card: 0 2px 10px -2px rgb(34 48 62 / .065), 0 1px 3px 0 rgb(34 48 62 / .04), 0 0 0 1px rgb(34 48 62 / .045);
-    --shadow-card-hover: 0 8px 22px -6px rgb(34 48 62 / .11), 0 2px 6px -1px rgb(34 48 62 / .05), 0 0 0 1px rgb(75 77 226 / .18);
-    --shadow-side: 1px 0 14px 0 rgb(34 48 62 / .045);
-    --shadow-btn: inset 0 1px 0 rgb(255 255 255 / .22), 0 2px 7px -1px rgb(75 77 226 / .34);
-    --shadow-btn-hover: inset 0 1px 0 rgb(255 255 255 / .24), 0 4px 12px -2px rgb(75 77 226 / .44);
-    --shadow-pill: 0 1px 3px 0 rgb(34 48 62 / .09), 0 0 0 1px rgb(34 48 62 / .04);
-    --shadow-overlay: 0 20px 50px -12px rgb(22 28 45 / .24), 0 4px 12px -2px rgb(22 28 45 / .08), 0 0 0 1px rgb(22 28 45 / .06);
-    --scrim: rgb(19 22 36 / .42);
+    /* deterministic student avatar pastels (all AA >= 4.5:1) */
+    --av1-bg: #ECEEFF; --av1-fg: #3E40CC;
+    --av2-bg: #E6F8EE; --av2-fg: #0B703D;
+    --av3-bg: #FFF4DE; --av3-fg: #9A4D00;
+    --av4-bg: #E6F4FF; --av4-fg: #0064A6;
+    --av5-bg: #FCEBF3; --av5-fg: #A61B60;
+    --av6-bg: #EDE9FE; --av6-fg: #5B21B6;
+
+    /* layered depth */
+    --shadow-window: 0 1px 2px rgb(15 23 42 / .05), 0 14px 36px -12px rgb(15 23 42 / .11);
+    --shadow-card: 0 1px 2px rgb(22 27 41 / .04), 0 4px 14px -4px rgb(22 27 41 / .05), 0 0 0 1px rgb(22 27 41 / .05);
+    --shadow-card-hover: 0 10px 24px -8px rgb(22 27 41 / .12), 0 2px 6px -1px rgb(22 27 41 / .05), 0 0 0 1px rgb(74 76 224 / .22);
+    --shadow-side: none;
+    --shadow-btn: inset 0 1px 0 rgb(255 255 255 / .22), 0 2px 7px -1px rgb(74 76 224 / .34);
+    --shadow-btn-hover: inset 0 1px 0 rgb(255 255 255 / .24), 0 5px 14px -2px rgb(74 76 224 / .44);
+    --shadow-pill: 0 1px 3px 0 rgb(22 27 41 / .09), 0 0 0 1px rgb(22 27 41 / .05);
+    --shadow-overlay: 0 24px 54px -12px rgb(15 23 42 / .24), 0 4px 12px -2px rgb(15 23 42 / .08), 0 0 0 1px rgb(15 23 42 / .06);
+    --scrim: rgb(15 18 32 / .44);
     --toast-bg: var(--p-slate-900);
     --toast-fg: var(--p-white);
     --toast-accent: #A5A8FF;
-    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2359647A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23556078' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
     /* subject palette (strictly for Jadval & Yuklama) */
-    --c1: #4B4DE2;
+    --c1: #4A4CE0;
     --c2: #EA580C;
     --c3: #059669;
     --c4: #7C3AED;
@@ -150,27 +164,26 @@
     --font: "Inter", "Inter Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
 
-    /* 4-level semantic font weights (optical lightness compensation in dark mode) */
     --fw-regular: 400;
     --fw-medium: 500;
     --fw-semibold: 600;
     --fw-bold: 700;
     --track-body: 0em;
 
-    --t-metric: 2.5rem;     /* 40px — hero KPI numbers */
-    --t-title: 1.75rem;     /* 28px — page h1 */
+    --t-metric: 2.375rem;   /* 38px — hero KPI numbers */
+    --t-title: 1.625rem;    /* 26px — workspace page h1 */
     --t-stat: 1.5rem;       /* 24px — KPI stat numbers */
     --t-head: 1.125rem;     /* 18px — section / card / dialog h2 */
     --t-body: 1rem;         /* 16px — primary body & table cells */
-    --t-small: .9375rem;    /* 15px — nav, buttons, inputs, subtitles, secondary text */
-    --t-label: .875rem;     /* 14px — table headers, labels, KPI notes, chips, steppers */
-    --t-micro: .8125rem;    /* 13px — compact badges, kbd, timetable cell metadata */
+    --t-small: .9375rem;    /* 15px — nav, buttons, inputs, subtitles */
+    --t-label: .875rem;     /* 14px — table headers, labels, chips, steppers */
+    --t-micro: .8125rem;    /* 13px — compact badges, kbd, timetable metadata */
 
-    /* concentric radii (R_in = R_out - pad) */
+    /* concentric radii */
     --r-sm: 6px;
     --r-md: 10px;
     --r-lg: 16px;
-    --r-xl: 18px;
+    --r-xl: 20px;
     --r-full: 999px;
 
     /* ---------------- Tier 3: Component Tokens ---------------- */
@@ -180,14 +193,16 @@
     --h-sm: 32px;
     --h-md: 38px;
     --h-lg: 42px;
-    --sidebar: 252px;
-    --rail: 364px;
+    --sidebar: 244px;
+    --sidebar-mini: 72px;
+    --topbar-h: 56px;
+    --rail: 360px;
     --table-row-h: 50px;
     --measure: 68ch;
 
     /* ---------------- Backwards-compatible aliases ---------------- */
     --bg: var(--bg-canvas);
-    --bg-side: var(--bg-sidebar);
+    --bg-side: var(--bg-shell);
     --bg-sunk: var(--bg-subtle);
     --surface: var(--bg-surface);
     --surface-2: var(--bg-subtle);
@@ -222,33 +237,36 @@
     --t-xl: var(--t-title);
     --r-xs: var(--r-sm);
     --r-dialog: var(--r-xl);
-    --side: var(--bg-sidebar);
+    --side: var(--bg-shell);
   }
 
   :root[data-theme="dark"] {
     color-scheme: dark;
 
     /* surfaces */
+    --bg-shell: var(--p-obsidian);
     --bg-canvas: var(--p-navy-950);
-    --bg-sidebar: var(--p-navy-900);
+    --bg-sidebar: transparent;
     --bg-surface: var(--p-navy-850);
     --bg-subtle: var(--p-navy-750);
     --bg-hover: var(--p-navy-700);
-    --bg-active: var(--p-indigo-900);
+    --bg-active: var(--p-navy-850);
     --bg-raise: var(--p-navy-800);
+    --bg-topbar: rgb(18 20 32 / .84);
 
     /* borders */
+    --border-frame: rgb(255 255 255 / .07);
     --border-subtle: var(--p-navy-line);
     --border-strong: var(--p-navy-line-strong);
     --border-control: var(--p-navy-control);
-    --select: rgb(145 149 255 / .1);
+    --select: rgb(145 149 255 / .11);
 
     /* text */
     --text-primary: var(--p-navy-text-100);
     --text-secondary: var(--p-navy-text-250);
     --text-muted: var(--p-navy-text-400);
 
-    /* dark-mode optical weight + tracking compensation (fights retinal halation) */
+    /* dark-mode optical weight + tracking compensation */
     --fw-regular: 390;
     --fw-medium: 475;
     --fw-semibold: 565;
@@ -264,7 +282,7 @@
     --accent-soft: var(--p-indigo-900);
     --accent-border: var(--p-indigo-800);
     --accent-hover: var(--p-indigo-250);
-    --ring: rgb(145 149 255 / .26);
+    --ring: rgb(145 149 255 / .28);
 
     /* semantic status */
     --status-success-fg: #4ADE80;
@@ -287,19 +305,28 @@
     --status-info-bg: #142D3D;
     --status-info-border: #1E4861;
 
+    /* dark avatar pastels (all AA >= 4.5:1) */
+    --av1-bg: #252847; --av1-fg: #A8ACFF;
+    --av2-bg: #143025; --av2-fg: #5EEAD4;
+    --av3-bg: #332613; --av3-fg: #FCD34D;
+    --av4-bg: #142D3D; --av4-fg: #7DD3FC;
+    --av5-bg: #36192B; --av5-fg: #F9A8D4;
+    --av6-bg: #261C45; --av6-fg: #C4B5FD;
+
     /* dark specular elevation */
+    --shadow-window: inset 0 1px 0 rgb(255 255 255 / .06), 0 16px 40px -12px rgb(0 0 0 / .65);
     --shadow-card: inset 0 1px 0 rgb(255 255 255 / .055), 0 4px 18px -4px rgb(0 0 0 / .44), 0 0 0 1px rgb(255 255 255 / .055);
-    --shadow-card-hover: inset 0 1px 0 rgb(255 255 255 / .08), 0 10px 26px -6px rgb(0 0 0 / .56), 0 0 0 1px rgb(145 149 255 / .28);
-    --shadow-side: 1px 0 0 0 rgb(255 255 255 / .06);
-    --shadow-btn: inset 0 1px 0 rgb(255 255 255 / .2), 0 3px 12px -2px rgb(82 85 224 / .48);
-    --shadow-btn-hover: inset 0 1px 0 rgb(255 255 255 / .24), 0 5px 16px -2px rgb(82 85 224 / .6);
+    --shadow-card-hover: inset 0 1px 0 rgb(255 255 255 / .085), 0 12px 28px -6px rgb(0 0 0 / .58), 0 0 0 1px rgb(145 149 255 / .3);
+    --shadow-side: none;
+    --shadow-btn: inset 0 1px 0 rgb(255 255 255 / .2), 0 3px 12px -2px rgb(84 87 229 / .48);
+    --shadow-btn-hover: inset 0 1px 0 rgb(255 255 255 / .24), 0 5px 16px -2px rgb(84 87 229 / .62);
     --shadow-pill: inset 0 1px 0 rgb(255 255 255 / .08), 0 2px 6px rgb(0 0 0 / .36);
     --shadow-overlay: inset 0 1px 0 rgb(255 255 255 / .07), 0 24px 56px -12px rgb(0 0 0 / .75), 0 0 0 1px rgb(255 255 255 / .08);
     --scrim: rgb(7 8 15 / .68);
     --toast-bg: var(--p-navy-750);
     --toast-fg: var(--p-navy-text-100);
     --toast-accent: var(--p-indigo-300);
-    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239AA3BC' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2397A1BC' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
     /* subject palette (luminous in dark mode) */
     --c1: #9195FF;
