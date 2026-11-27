@@ -64,6 +64,10 @@ const ICONS = {
   dot: ["M12 11.5a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1z"],
   plan: ["M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z", "M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2", "m9 14 2 2 4-4"],
   pin: ["M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0", "M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"],
+  chart: ["M4 20V10", "M10 20V4", "M16 20v-7", "M21 20H3"],
+  users: ["M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2", "M10 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M21 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
+  award: ["M12 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12z", "M8.21 13.89 7 23l5-3 5 3-1.21-9.12"],
+  book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20", "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"],
 };
 function icon(name) {
   const NS = "http://www.w3.org/2000/svg";
@@ -1695,15 +1699,21 @@ async function loadView() {
 
   // ---- unified 2-row solid metric grid (totals + lesson types & remaining days)
   const W = P.weekly;
-  const metricCell = (label, value, note) => h("div", { class: "metric-cell" }, h("span", { class: "metric-label", text: label }), h("b", { class: "metric-val", text: value }), note ? h("span", { class: "metric-note", text: note }) : null);
+  const metricCell = (label, value, note, iconName, iconTone) => h("div", { class: "metric-cell" },
+    h("div", { class: "metric-head" },
+      h("span", { class: "metric-label", text: label }),
+      iconName ? h("span", { class: "stat-ico tone-" + (iconTone || "primary") }, icon(iconName)) : null),
+    h("b", { class: "metric-val", text: value }),
+    note ? h("span", { class: "metric-note", text: note }) : null);
   const totalsRow = h("div", { class: "metrics-row" },
-    metricCell("Jami o'tildi", h1(all.held) + " soat", "reja " + est + h1(all.plan) + " soat" + (sums.noAtt || sums.unknown ? " · " + [sums.noAtt ? hrs(sums.noAtt) + " davomatsiz" : "", sums.unknown ? hrs(sums.unknown) + " noma'lum" : ""].filter(Boolean).join(", ") : "")),
-    metricCell("Qoldi", est + h1(all.left) + " soat", sums.queued ? "shundan jadvalda " + hrs(sums.queued * HOURS_PER_PARA) + " soat" : "jadvalda hali yo'q"),
-    all.expected === null ? null : metricCell("Bugungacha kerak edi", est + h1(all.expected) + " soat", pct1(needPct(all)) + " · " + h1(all.held) + " soat o'tildi"));
+    metricCell("Jami o'tildi", h1(all.held) + " soat", "reja " + est + h1(all.plan) + " soat" + (sums.noAtt || sums.unknown ? " · " + [sums.noAtt ? hrs(sums.noAtt) + " davomatsiz" : "", sums.unknown ? hrs(sums.unknown) + " noma'lum" : ""].filter(Boolean).join(", ") : ""), "check", "ok"),
+    metricCell("Qoldi", est + h1(all.left) + " soat", sums.queued ? "shundan jadvalda " + hrs(sums.queued * HOURS_PER_PARA) + " soat" : "jadvalda hali yo'q", "clock", "warn"),
+    all.expected === null ? null : metricCell("Bugungacha kerak edi", est + h1(all.expected) + " soat", pct1(needPct(all)) + " · " + h1(all.held) + " soat o'tildi", "chart", "primary"));
   const typeRow = h("div", { class: "metrics-row" },
     P.types.map(({ type, sum: x, est: e }) => metricCell(type || "Boshqa", h1(x.held) + " / " + (e ? "~" : "") + h1(x.plan) + " soat",
-      pct1(x.pct) + (x.diff === null ? "" : " · " + (Math.abs(x.diff) < PARA_SLACK ? "rejada" : signed(x.diff) + " soat")))),
-    metricCell("Oxirigacha", P.daysLeft + " ish kuni", W.required === null ? null : "haftasiga kerak " + est + h1(W.required) + " · hozir " + (W.current === null ? "–" : h1(W.current)) + " soat"));
+      pct1(x.pct) + (x.diff === null ? "" : " · " + (Math.abs(x.diff) < PARA_SLACK ? "rejada" : signed(x.diff) + " soat")),
+      /ma'ruza/i.test(type) ? "book" : "plan", /ma'ruza/i.test(type) ? "info" : "primary")),
+    metricCell("Oxirigacha", P.daysLeft + " ish kuni", W.required === null ? null : "haftasiga kerak " + est + h1(W.required) + " · hozir " + (W.current === null ? "–" : h1(W.current)) + " soat", "calendar", "info"));
 
   // ---- what follows from the numbers
   const facts = [];
@@ -2358,7 +2368,7 @@ async function homeView() {
     ready ? ["#/ilmiy-kpi", "check", ready + " ta ish saytga yuklashga tayyor"] : null,
   ].filter(Boolean);
   const urgent = tasks.filter((x) => x[1] === "alert"), later = tasks.filter((x) => x[1] !== "alert");
-  const taskList = (list) => h("ul", { class: "plain tasks" }, list.map(([href, ic, text]) => h("li", { class: ic === "alert" ? "urgent" : null }, h("a", { href }, icon(ic), h("span", { text })))));
+  const taskList = (list) => h("ul", { class: "plain tasks" }, list.map(([href, ic, text]) => h("li", { class: ic === "alert" ? "urgent" : null }, h("a", { href }, h("span", { class: "task-ico " + (ic === "alert" ? "tone-bad" : ic === "check" ? "tone-ok" : "tone-muted") }, icon(ic)), h("span", { text })))));
 
   const running = upcoming && upcoming.kind === "course" && upcoming.date === t && now >= PARA_TIMES[upcoming.para][0];
   const nextAction = !running ? null : upcoming.session ? h("button", { type: "button", class: "primary", text: "Davomatni davom ettirish", onclick: () => { location.hash = "#/dars/" + upcoming.session.id; } })
@@ -2399,17 +2409,21 @@ async function homeView() {
   const rateOf = (list) => (list.length ? 100 * list.reduce((n, x) => n + x.came / x.total, 0) / list.length : null);
 
   // ---- the quiet line: four facts, each a link to its page. The full figures live there, not here.
-  const fact = (href, label, value, note, barPct, barTone) => {
+  const fact = (href, label, value, note, barPct, barTone, iconName, iconTone) => {
     const bar = barPct !== null && barPct !== undefined ? meter(barPct, barTone) : null;
     if (bar) bar.classList.add("fact-bar");
-    return h("a", { class: "fact", href }, h("span", { class: "fact-label", text: label }), h("b", { text: value }), bar, note ? h("span", { class: "fact-note", text: note }) : null);
+    return h("a", { class: "fact", href },
+      h("div", { class: "fact-head" },
+        iconName ? h("span", { class: "stat-ico tone-" + (iconTone || "primary") }, icon(iconName)) : null,
+        h("span", { class: "fact-label", text: label })),
+      h("b", { text: value }), bar, note ? h("span", { class: "fact-note", text: note }) : null);
   };
   const attRate = fin.length ? rateOf(fin) : null;
   const facts = h("nav", { class: "facts-strip", "aria-label": "Qisqacha" },
-    fact("#/yuklama", "Semestr", P ? pct1(P.all.pct) : "–", P && P.all.expected !== null ? "kerak ~" + pct1(needPct(P.all)) : null, P ? P.all.pct : null, P && P.all.diff !== null && P.all.diff <= -PARA_SLACK ? "low" : "ok"),
-    fact("#/jadval", "Bu hafta", weekAll ? weekHeld + " / " + weekAll + " soat" : "–", weekAll ? "o'tildi" : "dars yo'q", weekAll ? 100 * weekHeld / weekAll : null, "ink"),
-    fact("#/guruh", "Davomat · " + COURSE.group, attRate !== null ? pct1(attRate) : "–", fin.length ? fin.length + " ta dars" : null, attRate, attRate !== null ? (attRate < 75 ? "low" : attRate < 85 ? "mid" : "ok") : null),
-    fact("#/ustama", "Ustama", bonusNow.known ? hrs(bonusNow.value) + "%" : "–", bonus.count ? bonus.count + " ta band ochiq" : null, bonusNow.known ? bonusNow.value : null, "ok"));
+    fact("#/yuklama", "Semestr", P ? pct1(P.all.pct) : "–", P && P.all.expected !== null ? "kerak ~" + pct1(needPct(P.all)) : null, P ? P.all.pct : null, P && P.all.diff !== null && P.all.diff <= -PARA_SLACK ? "low" : "ok", "chart", "primary"),
+    fact("#/jadval", "Bu hafta", weekAll ? weekHeld + " / " + weekAll + " soat" : "–", weekAll ? "o'tildi" : "dars yo'q", weekAll ? 100 * weekHeld / weekAll : null, "ink", "calendar", "info"),
+    fact("#/guruh", "Davomat · " + COURSE.group, attRate !== null ? pct1(attRate) : "–", fin.length ? fin.length + " ta dars" : null, attRate, attRate !== null ? (attRate < 75 ? "low" : attRate < 85 ? "mid" : "ok") : null, "users", "ok"),
+    fact("#/ustama", "Ustama", bonusNow.known ? hrs(bonusNow.value) + "%" : "–", bonus.count ? bonus.count + " ta band ochiq" : null, bonusNow.known ? bonusNow.value : null, "ok", "award", "warn"));
   const S = Pace.semester(semester.start, semester.weeks, t);
   const semMark = h("div", { class: "sem-mark" },
     h("p", { class: "sem-mark-row" },

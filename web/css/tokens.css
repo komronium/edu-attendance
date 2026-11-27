@@ -1,69 +1,77 @@
-/* Design tokens — Solid Minimalism system (Geist Sans + tabular-nums + crisp monospace accents).
+/* Design tokens — Apple System × Sneat Template (Geist Sans + tabular-nums + crisp monospace accents).
    Light is default; dark lives under data-theme="dark" (set before first paint by theme.js).
    Every text/surface pair passes WCAG AA (>= 4.5:1) and control borders >= 3:1 in both themes. */
 :root {
   color-scheme: light;
 
   /* semantic surfaces (canvas -> sidebar -> surface -> subtle -> hover -> active) */
-  --bg-canvas: #F7F8FA;
-  --bg-sidebar: #F2F4F7;
+  --bg-canvas: #F4F5F9;
+  --bg-sidebar: #FFFFFF;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #EEF0F4;
-  --bg-hover: #E6E9EF;
-  --bg-active: #E8ECF2;
+  --bg-subtle: #F0F2F7;
+  --bg-hover: #E7EBF3;
+  --bg-active: #ECEEFF;
   --bg-raise: #FFFFFF;
 
   /* borders */
-  --border-subtle: #E4E7EC;
-  --border-strong: #CDD3DC;
-  --border-control: #98A2B3;
-  --select: rgb(17 19 24 / .06);
+  --border-subtle: #E6E9F0;
+  --border-strong: #CFD6E4;
+  --border-control: #98A4BC;
+  --select: rgb(75 77 226 / .07);
 
   /* text */
-  --text-primary: #111318;
-  --text-secondary: #3F4654;
-  --text-muted: #57606F;
+  --text-primary: #1D212F;
+  --text-secondary: #475166;
+  --text-muted: #59647A;
 
-  /* primary action (high-contrast neutral ink) + brand accent */
-  --ink: #16181D;
+  /* primary action (Sneat Indigo refined for AA contrast) + brand accent */
+  --ink: #4B4DE2;
   --ink-text: #FFFFFF;
-  --ink-hover: #2A2E37;
-  --accent: #1D4ED8;
+  --ink-hover: #3F41D1;
+  --accent: #4B4DE2;
   --accent-text: #FFFFFF;
-  --accent-soft: #EFF6FF;
-  --accent-border: #BFDBFE;
-  --accent-hover: #1E40AF;
-  --ring: rgb(29 78 216 / .2);
+  --accent-soft: #ECEEFF;
+  --accent-border: #C7C9FF;
+  --accent-hover: #3F41D1;
+  --ring: rgb(75 77 226 / .2);
 
-  /* semantic status */
-  --status-success-fg: #047857;
-  --status-success-bg: #ECFDF5;
-  --status-success-border: #A7F3D0;
-  --status-success-bar: #10B981;
+  /* semantic status (Sneat bg-label pastels × Apple clarity) */
+  --status-success-fg: #0B703D;
+  --status-success-bg: #E6F8EE;
+  --status-success-border: #BDECD2;
+  --status-success-bar: #16B364;
 
-  --status-warning-fg: #9A4706;
-  --status-warning-bg: #FEF5E7;
-  --status-warning-border: #FCD9A4;
-  --status-warning-bar: #D97706;
+  --status-warning-fg: #9A4D00;
+  --status-warning-bg: #FFF4DE;
+  --status-warning-border: #FDE0A6;
+  --status-warning-bar: #F59E0B;
 
-  --status-danger-fg: #B91C1C;
-  --status-danger-fg-soft: #B91C1C;
-  --status-danger-bg: #FEF2F2;
-  --status-danger-border: #FECACA;
+  --status-danger-fg: #C4221F;
+  --status-danger-fg-soft: #C4221F;
+  --status-danger-bg: #FFECEC;
+  --status-danger-border: #FFC9C7;
   --status-danger-solid: #DC2626;
 
-  --status-info-fg: #1D4ED8;
-  --status-info-bg: #EFF6FF;
-  --status-info-border: #BFDBFE;
+  --status-info-fg: #0064A6;
+  --status-info-bg: #E6F4FF;
+  --status-info-border: #B8E0FF;
 
-  /* overlays only — cards & surfaces stay flat with crisp 1px borders */
-  --shadow-overlay: 0 16px 40px -12px rgb(17 19 24 / .18), 0 2px 6px rgb(17 19 24 / .06);
-  --scrim: rgb(17 19 24 / .44);
-  --toast-accent: #93C5FD;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2357606F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  /* Apple × Sneat layered elevation */
+  --shadow-card: 0 2px 10px -2px rgb(34 48 62 / .065), 0 1px 3px 0 rgb(34 48 62 / .04), 0 0 0 1px rgb(34 48 62 / .045);
+  --shadow-card-hover: 0 8px 22px -6px rgb(34 48 62 / .11), 0 2px 6px -1px rgb(34 48 62 / .05), 0 0 0 1px rgb(75 77 226 / .18);
+  --shadow-side: 1px 0 14px 0 rgb(34 48 62 / .045);
+  --shadow-btn: inset 0 1px 0 rgb(255 255 255 / .22), 0 2px 7px -1px rgb(75 77 226 / .34);
+  --shadow-btn-hover: inset 0 1px 0 rgb(255 255 255 / .24), 0 4px 12px -2px rgb(75 77 226 / .44);
+  --shadow-pill: 0 1px 3px 0 rgb(34 48 62 / .09), 0 0 0 1px rgb(34 48 62 / .04);
+  --shadow-overlay: 0 20px 50px -12px rgb(22 28 45 / .24), 0 4px 12px -2px rgb(22 28 45 / .08), 0 0 0 1px rgb(22 28 45 / .06);
+  --scrim: rgb(19 22 36 / .42);
+  --toast-bg: #1D212F;
+  --toast-fg: #FFFFFF;
+  --toast-accent: #A5A8FF;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2359647A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
   /* subject palette (strictly for Jadval & Yuklama) */
-  --c1: #2563EB;
+  --c1: #4B4DE2;
   --c2: #EA580C;
   --c3: #059669;
   --c4: #7C3AED;
@@ -87,25 +95,25 @@
 
   /* spacing: 4px grid */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s7: 32px; --s8: 48px;
-  --pad: 20px;
+  --pad: 22px;
 
-  /* unified geometry & control heights */
-  --r-sm: 4px;
-  --r-md: 6px;
-  --r-lg: 10px;
-  --r-xl: 12px;
+  /* unified Apple × Sneat geometry & control heights */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 18px;
   --r-full: 999px;
 
-  --h-sm: 30px;
-  --h-md: 36px;
-  --h-lg: 40px;
+  --h-sm: 32px;
+  --h-md: 38px;
+  --h-lg: 42px;
 
   /* motion */
-  --ease-out: cubic-bezier(.2, .7, .2, 1);
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
 
   /* desktop frame */
-  --sidebar: 244px;
-  --rail: 360px;
+  --sidebar: 252px;
+  --rail: 364px;
 
   /* semantic aliases for gradual component compatibility */
   --bg: var(--bg-canvas);
@@ -132,9 +140,9 @@
   --bad-solid: var(--status-danger-solid);
   --hero: var(--bg-surface);
   --hero-line: var(--border-subtle);
-  --shadow: none;
-  --shadow-raise: none;
-  --shadow-lift: none;
+  --shadow: var(--shadow-card);
+  --shadow-raise: var(--shadow-card);
+  --shadow-lift: var(--shadow-card-hover);
   --shadow-float: var(--shadow-overlay);
   --shadow-lg: var(--shadow-overlay);
   --t-xs: var(--t-label);
@@ -150,64 +158,72 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --bg-canvas: #0B0C0E;
-  --bg-sidebar: #0E1014;
-  --bg-surface: #111317;
-  --bg-subtle: #181B20;
-  --bg-hover: #20242C;
-  --bg-active: #1D2129;
-  --bg-raise: #181B20;
+  --bg-canvas: #13141F;
+  --bg-sidebar: #191B29;
+  --bg-surface: #1E2030;
+  --bg-subtle: #26293D;
+  --bg-hover: #2E324A;
+  --bg-active: #252847;
+  --bg-raise: #24273B;
 
-  --border-subtle: #22262E;
-  --border-strong: #323844;
-  --border-control: #4B5364;
-  --select: rgb(255 255 255 / .06);
+  --border-subtle: #2B2F45;
+  --border-strong: #3A3F5B;
+  --border-control: #52597A;
+  --select: rgb(145 149 255 / .1);
 
-  --text-primary: #ECEEF2;
-  --text-secondary: #B8C0CE;
-  --text-muted: #8E96A6;
+  --text-primary: #F1F3FA;
+  --text-secondary: #C1C7DB;
+  --text-muted: #9AA3BC;
 
-  --ink: #ECEEF2;
-  --ink-text: #0B0C0E;
-  --ink-hover: #FFFFFF;
-  --accent: #60A5FA;
-  --accent-text: #0B1220;
-  --accent-soft: #13223D;
-  --accent-border: #1E3A6A;
-  --accent-hover: #93C5FD;
-  --ring: rgb(96 165 250 / .24);
+  --ink: #5255E0;
+  --ink-text: #FFFFFF;
+  --ink-hover: #6063EB;
+  --accent: #9195FF;
+  --accent-text: #FFFFFF;
+  --accent-soft: #252847;
+  --accent-border: #3D4275;
+  --accent-hover: #ABB0FF;
+  --ring: rgb(145 149 255 / .26);
 
-  --status-success-fg: #34D399;
-  --status-success-bg: #0D261F;
-  --status-success-border: #184637;
-  --status-success-bar: #10B981;
+  --status-success-fg: #4ADE80;
+  --status-success-bg: #143025;
+  --status-success-border: #1F4E3C;
+  --status-success-bar: #22C55E;
 
   --status-warning-fg: #FBBF24;
-  --status-warning-bg: #291F0E;
-  --status-warning-border: #4C3716;
+  --status-warning-bg: #332613;
+  --status-warning-border: #523C1B;
   --status-warning-bar: #F59E0B;
 
-  --status-danger-fg: #F87171;
+  --status-danger-fg: #FB7185;
   --status-danger-fg-soft: #FCA5A5;
-  --status-danger-bg: #2B1416;
-  --status-danger-border: #532327;
+  --status-danger-bg: #361922;
+  --status-danger-border: #5C2634;
   --status-danger-solid: #C81E1E;
 
-  --status-info-fg: #93C5FD;
-  --status-info-bg: #13223D;
-  --status-info-border: #1E3A6A;
+  --status-info-fg: #7DD3FC;
+  --status-info-bg: #142D3D;
+  --status-info-border: #1E4861;
 
-  --shadow-overlay: 0 20px 48px -12px rgb(0 0 0 / .72), 0 0 0 1px rgb(255 255 255 / .05);
-  --scrim: rgb(0 0 0 / .72);
-  --toast-accent: #1D4ED8;
-  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238E96A6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / .055), 0 4px 18px -4px rgb(0 0 0 / .44), 0 0 0 1px rgb(255 255 255 / .055);
+  --shadow-card-hover: inset 0 1px 0 rgb(255 255 255 / .08), 0 10px 26px -6px rgb(0 0 0 / .56), 0 0 0 1px rgb(145 149 255 / .28);
+  --shadow-side: 1px 0 0 0 rgb(255 255 255 / .06);
+  --shadow-btn: inset 0 1px 0 rgb(255 255 255 / .2), 0 3px 12px -2px rgb(82 85 224 / .48);
+  --shadow-btn-hover: inset 0 1px 0 rgb(255 255 255 / .24), 0 5px 16px -2px rgb(82 85 224 / .6);
+  --shadow-pill: inset 0 1px 0 rgb(255 255 255 / .08), 0 2px 6px rgb(0 0 0 / .36);
+  --shadow-overlay: inset 0 1px 0 rgb(255 255 255 / .07), 0 24px 56px -12px rgb(0 0 0 / .75), 0 0 0 1px rgb(255 255 255 / .08);
+  --scrim: rgb(7 8 15 / .68);
+  --toast-bg: #26293D;
+  --toast-fg: #F1F3FA;
+  --toast-accent: #9195FF;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239AA3BC' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
-  --c1: #60A5FA;
+  --c1: #9195FF;
   --c2: #FB923C;
   --c3: #34D399;
   --c4: #A78BFA;
   --c5: #F472B6;
   --c6: #2DD4BF;
   --c7: #FACC15;
-  --c8: #F87171;
+  --c8: #FB7185;
 }
