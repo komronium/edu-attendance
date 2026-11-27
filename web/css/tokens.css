@@ -76,17 +76,18 @@
   --font: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
 
-  --t-metric: 2.125rem;   /* 34px */
-  --t-title: 1.375rem;    /* 22px */
-  --t-stat: 1.25rem;      /* 20px */
-  --t-head: .9375rem;     /* 15px */
-  --t-body: .875rem;      /* 14px */
-  --t-small: .8125rem;    /* 13px */
-  --t-micro: .75rem;      /* 12px — strict minimum */
+  --t-metric: 2.5rem;     /* 40px — hero KPI numbers */
+  --t-title: 1.75rem;     /* 28px — page h1 */
+  --t-stat: 1.5rem;       /* 24px — KPI stat numbers */
+  --t-head: 1.125rem;     /* 18px — section / card / dialog h2 */
+  --t-body: 1rem;         /* 16px — primary body & table cells */
+  --t-small: .9375rem;    /* 15px — nav, buttons, inputs, subtitles, secondary text */
+  --t-label: .875rem;     /* 14px — table headers, labels, KPI notes, chips, steppers */
+  --t-micro: .8125rem;    /* 13px — compact badges, kbd, timetable cell metadata */
 
   /* spacing: 4px grid */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s7: 32px; --s8: 48px;
-  --pad: 18px;
+  --pad: 20px;
 
   /* unified geometry & control heights */
   --r-sm: 4px;
@@ -95,16 +96,16 @@
   --r-xl: 12px;
   --r-full: 999px;
 
-  --h-sm: 28px;
-  --h-md: 32px;
-  --h-lg: 36px;
+  --h-sm: 30px;
+  --h-md: 36px;
+  --h-lg: 40px;
 
   /* motion */
   --ease-out: cubic-bezier(.2, .7, .2, 1);
 
   /* desktop frame */
-  --sidebar: 228px;
-  --rail: 344px;
+  --sidebar: 244px;
+  --rail: 360px;
 
   /* semantic aliases for gradual component compatibility */
   --bg: var(--bg-canvas);
@@ -136,7 +137,7 @@
   --shadow-lift: none;
   --shadow-float: var(--shadow-overlay);
   --shadow-lg: var(--shadow-overlay);
-  --t-xs: var(--t-micro);
+  --t-xs: var(--t-label);
   --t-sm: var(--t-small);
   --t-md: var(--t-body);
   --t-lg: var(--t-head);
