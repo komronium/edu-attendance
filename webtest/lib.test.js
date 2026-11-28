@@ -45,6 +45,8 @@ test("a lesson notice lists its lessons, in both the new and the old body format
   assert.deepEqual(Format.noteLessons({ body: "Oddiy matn" }).list, []);
   assert.equal(Format.h1(-12.04), "−12");
   assert.equal(Format.pct1(55.25), "55.3%");
+  assert.equal(Format.cleanText("Ma`lumotlar tuzilmasi"), "Ma'lumotlar tuzilmasi");
+  assert.equal(Format.cleanText(null), "");
 });
 
 const week = ["2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-14", "2026-11-15"];

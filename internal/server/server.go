@@ -33,7 +33,8 @@ const csp = "default-src 'none'; script-src 'self'; style-src 'self'; font-src '
 
 const loginPage = `<!doctype html>
 <html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#E9EDF5"><title>attendance · Kirish</title>
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#EEF1F5"><title>attendance · Kirish</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><script src="/theme.js"></script><link rel="stylesheet" href="/css/tokens.css"><link rel="stylesheet" href="/app.css"></head>
 <body class="login"><div class="login-shell">
 <section class="login-hero" aria-label="attendance haqida">
@@ -50,9 +51,9 @@ const loginPage = `<!doctype html>
 <h2>Tizimga kirish</h2>
 <p class="sub">Davom etish uchun shaxsiy parolni kiriting.</p>
 <label for="password">Parol</label>
-<input id="password" name="password" type="password" autocomplete="current-password" autofocus required>
+<input id="password" name="password" type="password" autocomplete="current-password" autofocus required aria-describedby="login-error">
 <button type="submit" class="primary">Kirish</button>
-<p class="login-error" role="alert">%s</p>
+<p id="login-error" class="login-error" role="alert">%s</p>
 </form></main></div></body></html>`
 
 const (

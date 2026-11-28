@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>attendance</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#E9EDF5">
+<meta name="theme-color" content="#EEF1F5">
 <script src="/theme.js"></script>
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/tokens.css">
@@ -106,6 +106,8 @@
   </div>
 </div>
 <p id="msg" class="toast" role="alert" hidden></p>
+<div id="sr-announce" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+<div id="sr-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 <dialog id="confirm" aria-labelledby="confirm-text">
   <form method="dialog">
     <p id="confirm-text"></p>
@@ -118,18 +120,18 @@
 <dialog id="palette" aria-label="Qidirish">
   <div class="palette-head">
     <svg class="icon muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16z"/><path d="m21 21-4.3-4.3"/></svg>
-    <input id="palette-input" type="search" placeholder="Sahifa, talaba yoki amal…" autocomplete="off" aria-label="Sahifa yoki talaba qidirish">
+    <input id="palette-input" type="search" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" placeholder="Sahifa, talaba yoki amal…" autocomplete="off" aria-label="Sahifa yoki talaba qidirish">
     <kbd class="kbd-sm">Esc</kbd>
   </div>
-  <ul id="palette-list" class="plain"></ul>
+  <ul id="palette-list" class="plain" role="listbox" aria-label="Qidiruv natijalari"></ul>
   <p class="palette-hint"><kbd class="kbd-sm">↑</kbd> <kbd class="kbd-sm">↓</kbd> tanlash · <kbd class="kbd-sm">Enter</kbd> ochish · <kbd class="kbd-sm">Esc</kbd> yopish</p>
 </dialog>
 <dialog id="relogin" aria-labelledby="relogin-title">
   <form class="stack">
     <h2 id="relogin-title">Sessiya tugadi</h2>
     <p class="sub">Parolni kiriting: sahifa va yozganlaringiz joyida qoladi.</p>
-    <input name="password" type="password" autocomplete="current-password" required aria-label="Parol">
-    <p class="login-error" role="alert"></p>
+    <label class="field"><span>Parol</span><input id="relogin-password" name="password" type="password" autocomplete="current-password" required aria-describedby="relogin-error"></label>
+    <p id="relogin-error" class="login-error" role="alert"></p>
     <div class="dialog-actions"><a class="button quiet push-left" href="/login">Kirish sahifasi</a><button type="submit" class="primary">Kirish</button></div>
   </form>
 </dialog>

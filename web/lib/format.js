@@ -35,6 +35,8 @@
     return { list, more };
   }
 
-  const Format = { fmtNum, pct, hrs, h1, pct1, signed, noteLessons };
+  const cleanText = (s) => String(s || "").replace(/`/g, "'");
+
+  const Format = { fmtNum, pct, hrs, h1, pct1, signed, noteLessons, cleanText };
   if (typeof module !== "undefined" && module.exports) module.exports = Format; else root.Format = Format;
 })(typeof self !== "undefined" ? self : this);

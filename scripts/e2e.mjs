@@ -82,7 +82,7 @@ const PAGE_CHECKS = `(() => {
   const parse = (s) => { const m = /rgba?\\(([^)]+)\\)/.exec(s); if (!m) return null; const p = m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number); return { rgb: p.slice(0, 3), a: p[3] === undefined ? 1 : p[3] }; };
   const bgOf = (el) => { for (let n = el; n; n = n.parentElement) { const cs = getComputedStyle(n); if (cs.backgroundImage !== "none") return null; const c = parse(cs.backgroundColor); if (c && c.a > 0) return c.a < 1 ? null : c.rgb; } return [255, 255, 255]; };
   const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden" && !el.closest("[hidden], .sr-only, dialog:not([open])"); };
-  const out = { contrast: [], small: [], unlabeled: [] };
+  const out = { contrast: [], small: [], unlabeled: [], targets: [] };
   const de = document.documentElement;
   out.overflow = de.scrollWidth > innerWidth ? [de.scrollWidth + " > " + innerWidth] : [];
   const h1s = [...document.querySelectorAll("h1")].filter(visible);
@@ -102,6 +102,13 @@ const PAGE_CHECKS = `(() => {
     if (!visible(el) && !(el.tagName === "INPUT" && el.getAttribute("tabindex") !== "-1" && el.offsetParent)) continue;
     const name = el.getAttribute("aria-label") || el.textContent.trim() || el.title || el.labels?.length || el.getAttribute("aria-labelledby") || el.placeholder;
     if (!name) out.unlabeled.push(el.tagName.toLowerCase() + "." + el.className);
+  }
+  for (const el of document.querySelectorAll("button, input:not([type=hidden]), select, textarea, summary")) {
+    if (!visible(el) || el.tabIndex < 0) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 23.5 || r.height < 23.5) {
+      out.targets.push(Math.round(r.width) + "x" + Math.round(r.height) + " " + el.tagName.toLowerCase() + "." + (el.className || "").toString());
+    }
   }
   for (const k of Object.keys(out)) out[k] = [...new Set(out[k])];
   return out;
@@ -133,7 +140,7 @@ for (const hash of ROUTES) {
       await open(hash, { w, h, dark });
       const r = await evaluate(PAGE_CHECKS);
       report("console", where, [...pageErrors]);
-      for (const k of ["overflow", "h1", "small", "contrast", "unlabeled"]) report(k, where, r[k]);
+      for (const k of ["overflow", "h1", "small", "contrast", "unlabeled", "targets"]) report(k, where, r[k]);
       const title = await evaluate("document.title");
       if (!/· attendance$|^attendance$/.test(title)) report("title", where, [title]);
       await shot((hash.replace(/[#/]+/g, "-").replace(/^-|-$/g, "") || "home") + `-${w}${dark ? "-dark" : ""}`);
@@ -436,6 +443,27 @@ const FLOWS = {
     await sleep(600);
     const restored = await evaluate(`({ text: document.querySelector("tr.q-subrow .q-box")?.textContent || "", oral: document.querySelectorAll("tr.q-subrow .q-oral").length, tasks: document.querySelectorAll("tr.q-subrow .q-task").length })`);
     if (restored.text.includes("Maxsus test savoli?") || !restored.oral || !restored.tasks) out.push("defaults did not restore cleanly: " + JSON.stringify(restored));
+    return out;
+  },
+  // UX-17: pressing Enter in Mavzu saves the topic in place without finalizing or leaving the lesson
+  async "topic enter does not finish lesson"() {
+    const id = await evaluate(`(async () => {
+      const r = await fetch("/api/sessions", { method: "POST", headers: { "X-Requested-With": "attendance", "Content-Type": "application/json" }, body: JSON.stringify({ date: "2030-01-08", para: 1 }) });
+      return (await r.json()).id; })()`);
+    await open("#/dars/" + id);
+    const out = [];
+    await evaluate(`(() => {
+      const i = document.querySelector('input[name="topic"]');
+      i.value = "Rekursiya asoslari";
+      i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    })()`);
+    await sleep(450);
+    const hash = await evaluate(`location.hash`);
+    if (hash !== "#/dars/" + id) out.push("Enter in topic navigated away to " + hash);
+    const s = await evaluate(`fetch("/api/sessions/${id}").then((r) => r.json())`);
+    if (s.topic !== "Rekursiya asoslari") out.push("topic was not saved: " + JSON.stringify(s.topic));
+    if (s.finished_at) out.push("Enter in topic accidentally finished the session");
+    await evaluate(`fetch("/api/sessions/${id}", { method: "DELETE", headers: { "X-Requested-With": "attendance" } })`);
     return out;
   },
 };

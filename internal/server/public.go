@@ -45,6 +45,7 @@ type publicPage struct {
 
 var publicTmpl = template.Must(template.New("public").Parse(`<!doctype html>
 <html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#EEF1F5">
 <meta name="robots" content="noindex, nofollow"><title>Qayta topshirish{{if .Title}} · {{.Title}}{{end}}</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><script src="/theme.js"></script><link rel="stylesheet" href="/css/tokens.css"><link rel="stylesheet" href="/app.css"></head>
 <body class="public"><main class="public-page">
@@ -57,7 +58,7 @@ var publicTmpl = template.Must(template.New("public").Parse(`<!doctype html>
 </div>
 <p class="sub">Qoldirilgan har bir darsning mavzusini o'qituvchiga qayta topshirasiz. Topshirilgan dars bu ro'yxatdan o'zi chiqib ketadi.</p>
 {{if .Students}}<p id="public-find" class="public-find" hidden><input type="search" placeholder="Ismingizni yozing" autocomplete="off" aria-label="Ism bo'yicha qidirish"></p>
-<p id="public-none" class="card empty" hidden>Bunday talaba ro'yxatda yo'q.</p>
+<p id="public-none" class="card empty" role="status" aria-live="polite" hidden>Bunday talaba ro'yxatda yo'q.</p>
 <div class="public-list">{{range .Students}}
 <section class="card">
 <h2><span>{{.Name}}</span><span class="badge">{{len .Lessons}}</span></h2>
@@ -68,6 +69,7 @@ var publicTmpl = template.Must(template.New("public").Parse(`<!doctype html>
 
 const publicGone = `<!doctype html>
 <html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#EEF1F5">
 <meta name="robots" content="noindex, nofollow"><title>Havola ishlamaydi</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><script src="/theme.js"></script><link rel="stylesheet" href="/css/tokens.css"><link rel="stylesheet" href="/app.css"></head>
 <body class="public"><main class="public-page"><p class="card empty">Bu havola eskirgan yoki noto'g'ri. Yangi havolani o'qituvchidan so'rang.</p></main></body></html>`
