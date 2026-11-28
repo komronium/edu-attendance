@@ -933,6 +933,31 @@ func (s *Server) routes() {
 		rt, err := db.Retakes()
 		return 200, rt, err
 	})
+	s.handle("GET /api/retake-questions", func(r *http.Request) (int, any, error) {
+		qs, err := db.TopicQuestions()
+		return 200, map[string]any{"questions": qs}, err
+	})
+	s.handle("PUT /api/retake-questions", func(r *http.Request) (int, any, error) {
+		b, err := body(r)
+		if err != nil {
+			return 0, nil, err
+		}
+		var oral []any
+		if v, ok := b["oral"]; ok && v != nil {
+			var isArr bool
+			if oral, isArr = v.([]any); !isArr {
+				return 0, nil, &store.ValidationError{Msg: "savollar ro'yxat bo'lishi kerak"}
+			}
+		}
+		var tasks []any
+		if v, ok := b["tasks"]; ok && v != nil {
+			var isArr bool
+			if tasks, isArr = v.([]any); !isArr {
+				return 0, nil, &store.ValidationError{Msg: "masalalar ro'yxat bo'lishi kerak"}
+			}
+		}
+		return 200, okBody, db.SetTopicQuestions(b["key"], oral, tasks)
+	})
 	s.handle("GET /api/retake-share", func(r *http.Request) (int, any, error) {
 		sh, err := db.RetakeShare()
 		return 200, map[string]any{"share": sh}, err

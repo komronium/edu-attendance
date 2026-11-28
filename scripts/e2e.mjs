@@ -390,6 +390,54 @@ const FLOWS = {
       return out;
     })()`);
   },
+  // FEAT-02: unpaid debts show inline oral questions + practical exercises, shuffle in place, and save custom overrides
+  async "retake questions"() {
+    await open("#/guruh/qarzlar");
+    const out = [];
+    const first = await evaluate(`(() => {
+      const box = document.querySelector(".q-box");
+      if (!box) return null;
+      const tr = box.closest("tr");
+      return {
+        oral: box.querySelectorAll(".q-oral").length,
+        tasks: box.querySelectorAll(".q-task").length,
+        texts: [...box.querySelectorAll(".q-text")].map((x) => x.textContent),
+        studentHref: tr.querySelector("a.person")?.getAttribute("href") || "",
+      };
+    })()`);
+    if (!first || !first.oral || !first.tasks) return ["missing inline questions on unpaid debts: " + JSON.stringify(first)];
+
+    await evaluate(`document.querySelector('.q-box .q-act[data-act="shuffle"]').click()`);
+    const shuffled = await evaluate(`[...document.querySelector(".q-box").querySelectorAll(".q-text")].map((x) => x.textContent)`);
+    if (JSON.stringify(shuffled) === JSON.stringify(first.texts)) out.push("shuffle did not change displayed questions");
+
+    await evaluate(`document.querySelector('.q-box .q-act[data-act="edit"]').click()`);
+    await sleep(150);
+    const prefilled = await evaluate(`({ open: document.getElementById("sheet").open, oral: document.querySelector('#sheet textarea[name="oral"]')?.value.trim() || "", tasks: document.querySelector('#sheet textarea[name="tasks"]')?.value.trim() || "" })`);
+    if (!prefilled.open || !prefilled.oral || !prefilled.tasks) return [...out, "edit sheet did not open with prefilled lists: " + JSON.stringify(prefilled)];
+
+    await evaluate(`(() => {
+      document.querySelector('#sheet textarea[name="oral"]').value = "Maxsus test savoli?";
+      document.querySelector('#sheet textarea[name="tasks"]').value = "Maxsus amaliy masala.";
+      document.querySelector("#sheet form").requestSubmit();
+    })()`);
+    await sleep(600);
+    const saved = await evaluate(`document.querySelector(".q-box")?.textContent || ""`);
+    if (!saved.includes("Maxsus test savoli?") || !saved.includes("Maxsus amaliy masala.")) out.push("saved custom questions missing on qarzlar: " + saved);
+
+    if (!first.studentHref) return [...out, "missing student href on debt row"];
+    await open(first.studentHref);
+    const onStudent = await evaluate(`document.querySelector("tr.q-subrow .q-box")?.textContent || ""`);
+    if (!onStudent.includes("Maxsus test savoli?") || !onStudent.includes("Maxsus amaliy masala.")) out.push("custom questions missing on student profile: " + onStudent);
+
+    await evaluate(`document.querySelector('tr.q-subrow .q-box .q-act[data-act="edit"]').click()`);
+    await sleep(150);
+    await evaluate(`[...document.querySelectorAll("#sheet button")].find((b) => b.textContent === "Standartga qaytarish").click()`);
+    await sleep(600);
+    const restored = await evaluate(`({ text: document.querySelector("tr.q-subrow .q-box")?.textContent || "", oral: document.querySelectorAll("tr.q-subrow .q-oral").length, tasks: document.querySelectorAll("tr.q-subrow .q-task").length })`);
+    if (restored.text.includes("Maxsus test savoli?") || !restored.oral || !restored.tasks) out.push("defaults did not restore cleanly: " + JSON.stringify(restored));
+    return out;
+  },
 };
 // the new-semester flow archives every student and moves the semester: it runs after all the others
 { const last = FLOWS["zz new semester"]; delete FLOWS["zz new semester"]; FLOWS["zz new semester"] = last; }

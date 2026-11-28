@@ -1070,6 +1070,34 @@
   .card.today > a.button { width: 100%; margin-top: var(--s3); }
   .card.today > a.button + button { margin-top: var(--s2); }
 
+  /* ------------------------------------------------------------ retake inline oral questions & tasks */
+  .seg.q-toggle { background: var(--bg-subtle); border: 1px solid var(--border-subtle); }
+  .seg.q-toggle[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); box-shadow: none; }
+  tr.has-q > td { vertical-align: top; padding-top: 14px; padding-bottom: 14px; }
+  tr.has-q > td.right { padding-top: 13px; }
+  td.debt-topic { width: 100%; min-width: 300px; white-space: normal; }
+  .debt-topic-title { font-weight: var(--fw-semibold); color: var(--text-primary); font-size: var(--t-sm); line-height: 1.35; }
+  .debt-topic-title.muted { font-weight: var(--fw-regular); color: var(--text-muted); }
+  .q-box { margin-top: 8px; padding: 10px 12px; border-radius: var(--r-md); background: var(--bg-subtle); border: 1px solid var(--border-subtle); display: grid; gap: 8px; }
+  .q-list { display: grid; gap: 6px; }
+  .q-item { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 8px; font-size: var(--t-xs); line-height: 1.42; color: var(--text-primary); }
+  .q-text { overflow-wrap: anywhere; }
+  .q-tag { display: inline-flex; align-items: center; justify-content: center; min-width: 62px; padding: 1px 7px; border-radius: var(--r-full); font-size: var(--t-micro); font-weight: var(--fw-semibold); line-height: 1.35; white-space: nowrap; }
+  .q-tag.q-oral { background: var(--status-info-bg); color: var(--status-info-fg); border: 1px solid var(--status-info-border); }
+  .q-tag.q-task { background: var(--status-warning-bg); color: var(--status-warning-fg); border: 1px solid var(--status-warning-border); }
+  .q-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid var(--border-subtle); }
+  .q-meta { font-size: var(--t-micro); color: var(--text-muted); }
+  .q-acts { display: inline-flex; align-items: center; gap: 4px; }
+  .q-act { min-height: 26px; padding: 2px 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--text-secondary); font-size: var(--t-micro); font-weight: var(--fw-medium); gap: 5px; }
+  .q-act:hover { background: var(--bg-surface); border-color: var(--border-subtle); color: var(--text-primary); }
+  .q-act .icon { width: 13px; height: 13px; }
+  tr.has-subrow > td { padding-bottom: 6px; }
+  tr.q-subrow > td { border-top: 0; padding-top: 0; padding-bottom: 14px; height: auto; }
+  tr.q-subrow .q-box { margin-top: 0; }
+  .q-sheet-fold { border: 1px solid var(--border-subtle); border-radius: var(--r-md); padding: 8px 10px; background: var(--bg-subtle); }
+  .q-sheet-fold summary { cursor: pointer; font-size: var(--t-xs); font-weight: var(--fw-medium); color: var(--text-primary); }
+  .q-sheet-fold .q-box { margin-top: 8px; padding: 0; border: 0; background: transparent; }
+
   /* ------------------------------------------------------------ public + V2 split-screen login */
   .public-page { max-width: 760px; margin: 0 auto; padding: var(--s6) var(--s4) 48px; display: grid; gap: var(--s4); }
   .public-list { display: grid; gap: var(--s3); }

@@ -7,6 +7,7 @@ const { PARA_SLACK, needPct, total, sessionWindows, groupByPeriod } = Load;
 const { ustamaFigure } = Ustama;
 const { planStage } = Plans;
 const { fmtNum, pct, hrs, h1, pct1, signed, noteLessons } = Format;
+const { resolve: resolveQuestions, pick: pickQuestions } = Questions;
 function dayText(iso) { return Dates.dayText(iso, today()); }
 function relDay(iso) { return Dates.relDay(iso, today()); }
 function parseDay(text) { return Dates.parseDay(text, today()); }
@@ -70,6 +71,7 @@ const ICONS = {
   book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20", "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"],
   bell: ["M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.94 1.94 0 0 0 3.4 0"],
   sync: ["M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16", "M16 16h5v5"],
+  edit: ["M12 20h9", "M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"],
 };
 function icon(name) {
   const NS = "http://www.w3.org/2000/svg";
@@ -229,7 +231,7 @@ function dateField(name, value) {
 }
 function field(label, control, cls) { return h("label", { class: "field" + (cls ? " " + cls : "") }, h("span", { text: label }), control); }
 function linkRow(href, cells, cls) {   // a table row that opens a page; the first link stays the keyboard target
-  return h("tr", { class: "link" + (cls ? " " + cls : ""), onclick: (e) => { if (!e.target.closest("a, button, input")) location.hash = href; } }, cells);
+  return h("tr", { class: "link" + (cls ? " " + cls : ""), onclick: (e) => { if (!e.target.closest("a, button, input, .q-box")) location.hash = href; } }, cells);
 }
 
 /* ------------------------------------------------------------ data */
@@ -955,7 +957,60 @@ async function studentsView() {
     students.length ? [table, nothing] : emptyState("users", "Talabalar ro'yxati bo'sh", "«Talaba qo'shish» tugmasi bilan guruh ro'yxatini kiriting.", h("button", { type: "button", class: "primary", onclick: addStudents }, icon("plus"), "Talaba qo'shish"), "primary"));
 }
 
-function openRetakeSheet(x, rooms, onDone) {
+function openQuestionsSheet(x, customMap, onSaved) {
+  const pool = resolveQuestions(x.topic, x.session_id, customMap);
+  const oralIn = h("textarea", { name: "oral", rows: "5", spellcheck: "false", placeholder: "Har qatorda bitta og'zaki savol" });
+  oralIn.value = pool.oral.join("\n");
+  const tasksIn = h("textarea", { name: "tasks", rows: "4", spellcheck: "false", placeholder: "Har qatorda bitta amaliy masala" });
+  tasksIn.value = pool.tasks.join("\n");
+  const lines = (el) => el.value.split("\n").map((s) => s.trim()).filter(Boolean);
+  const form = h("form", { class: "stack", onsubmit: async (e) => {
+      e.preventDefault();
+      if (await act(() => api("PUT", "/api/retake-questions", { key: pool.key, oral: lines(oralIn), tasks: lines(tasksIn) }))) {
+        sheetBox.close();
+        say("Savollar saqlandi", true);
+        if (onSaved) onSaved();
+      }
+    } },
+    h("p", { class: "sub", text: "Har bir topshirilmagan qarz yonida 2 ta og'zaki savol va 2 ta masala ko'rinadi. «Boshqa» tugmasi qolganlariga almashtiradi." }),
+    field("Og'zaki savollar (har qatorda bitta)", oralIn),
+    field("Amaliy masalalar (har qatorda bitta)", tasksIn),
+    h("div", { class: "dialog-actions" },
+      pool.custom ? h("button", { type: "button", class: "quiet push-left", text: "Standartga qaytarish", onclick: async () => {
+        if (await act(() => api("PUT", "/api/retake-questions", { key: pool.key, oral: [], tasks: [] }))) {
+          sheetBox.close();
+          say("Standart savollar tiklandi", true);
+          if (onSaved) onSaved();
+        }
+      } }) : null,
+      h("button", { type: "button", text: "Yopish", onclick: () => sheetBox.close() }),
+      h("button", { type: "submit", class: "primary", text: "Saqlash" })));
+  openSheet((x.topic ? x.topic : "Mavzu yozilmagan") + " · savollar", form);
+}
+
+function debtQuestionsBox(x, customMap, onEdited, opts = {}) {
+  const pool = resolveQuestions(x.topic, x.session_id, customMap);
+  const seed = (Number(x.session_id) || 0) * 31 + (Number(x.student_id) || 0) * 7;
+  let offset = 0;
+  const box = h("div", { class: "q-box", onclick: (e) => e.stopPropagation() });
+  const paint = () => {
+    const shown = pickQuestions(pool, seed, offset, 2, 2);
+    const meta = pool.custom ? "Shaxsiy savollar" : pool.empty ? "Mavzu yozilmagan · umumiy" : shown.oral.length + "/" + shown.totalOral + " og'zaki · " + shown.tasks.length + "/" + shown.totalTasks + " masala";
+    box.replaceChildren(
+      h("ul", { class: "plain q-list" },
+        shown.oral.map((t) => h("li", { class: "q-item" }, h("span", { class: "q-tag q-oral", text: "Og'zaki" }), h("span", { class: "q-text", text: t }))),
+        shown.tasks.map((t) => h("li", { class: "q-item" }, h("span", { class: "q-tag q-task", text: "Masala" }), h("span", { class: "q-text", text: t })))),
+      h("div", { class: "q-foot" },
+        h("span", { class: "q-meta", text: meta }),
+        h("span", { class: "q-acts" },
+          shown.hasMore ? h("button", { type: "button", class: "q-act", "data-act": "shuffle", title: "Boshqa savollarni ko'rsatish", onclick: () => { offset++; paint(); } }, icon("sync"), "Boshqa") : null,
+          !opts.readOnly ? h("button", { type: "button", class: "q-act", "data-act": "edit", title: "Mavzu savollarini tahrirlash", onclick: () => openQuestionsSheet(x, customMap, onEdited) }, icon("edit"), "Tahrirlash") : null)));
+  };
+  paint();
+  return box;
+}
+
+function openRetakeSheet(x, rooms, onDone, customQuestions) {
   const roomIn = h("input", { name: "room", list: "rooms", value: rooms[0] || "", maxlength: "60", required: true, autocomplete: "off" });
   const quickRooms = rooms.length > 1 ? h("div", { class: "quick-chips" }, rooms.slice(0, 5).map((rm) => h("button", { type: "button", class: "quick-chip", text: rm, onclick: () => { roomIn.value = rm; roomIn.focus(); } }))) : null;
   const f = h("form", { class: "stack", onsubmit: async (e) => {
@@ -965,6 +1020,7 @@ function openRetakeSheet(x, rooms, onDone) {
       if (ok) { sheetBox.close(); say(x.name + ": qabul qilindi", true); onDone(); refreshBadge(); }
     } },
     h("p", { class: "muted", text: dayText(x.date) + ", " + paraText(x.para) + (x.topic ? ": " + x.topic : "") }),
+    h("details", { class: "q-sheet-fold" }, h("summary", { text: "Og'zaki savollar va masalalar" }), debtQuestionsBox(x, customQuestions || {}, null, { readOnly: true })),
     h("div", { class: "pair" }, field("Topshirgan kuni", dateField("date", today())),
       field("Vaqti", h("input", { name: "time", type: "text", inputmode: "numeric", value: nowTime(), placeholder: "14:30", maxlength: "5", pattern: "([01]\\d|2[0-3]):[0-5]\\d", title: "Vaqtni 24 soatlik ko'rinishda yozing, masalan 14:30", autocomplete: "off", required: true }))),
     field("Joyi", roomIn), quickRooms,
@@ -975,10 +1031,11 @@ function openRetakeSheet(x, rooms, onDone) {
 
 async function studentView(id) {
   const show = painter(studentView, id);   // paints only while this is still the page
-  const [s, { rooms }] = await Promise.all([api("GET", "/api/students/" + id), api("GET", "/api/rooms")]);
+  const [s, { rooms }, { questions: customQ }] = await Promise.all([api("GET", "/api/students/" + id), api("GET", "/api/rooms"), api("GET", "/api/retake-questions")]);
   const nameInput = h("input", { name: "name", value: s.name, maxlength: "120", required: true });
   // a column of dashes says nothing: grades and retake dates appear once there is one
   const graded = s.history.some((r) => r.grade !== null), hasRetakeCol = s.history.some((r) => !r.present);
+  const colCount = 4 + (graded ? 1 : 0) + (hasRetakeCol ? 1 : 0);
   const stateOf = (r) => r.present ? h("span", { class: "muted", text: "Keldi" }) : r.retake_at ? chip("Topshirdi", "ok", "check") : chip("Qarz", "bad", "x");
 
   const stTone = !s.lessons ? "primary" : s.rate < 75 ? "bad" : s.rate < 85 ? "warn" : "ok";
@@ -1002,15 +1059,22 @@ async function studentView(id) {
       h("div", {}, s.history.length ? h("div", { class: "card flush" }, h("table", {},
         h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Sana" }), h("th", { scope: "col", text: "Para" }), h("th", { scope: "col", text: "Mavzu" }), h("th", { scope: "col", text: "Holat" }),
           graded ? h("th", { scope: "col", class: "num", text: "Baho" }) : null, hasRetakeCol ? h("th", { scope: "col", class: "right", text: "Qayta topshirish" }) : null)),
-        h("tbody", {}, s.history.map((r) => linkRow("#/dars/" + r.session_id, [
-          h("td", { class: "nowrap" }, h("a", { class: "strong", href: "#/dars/" + r.session_id, text: dayText(r.date) })),
-          h("td", { class: "nowrap muted mono", text: paraText(r.para) }),
-          h("td", { class: "clip" + (r.topic ? "" : " muted"), text: r.topic || "Mavzu yozilmagan" }),
-          h("td", {}, stateOf(r)),
-          graded ? h("td", { class: "num" + (r.grade === null ? " muted" : ""), text: r.grade === null ? "–" : fmtNum(r.grade) }) : null,
-          hasRetakeCol ? h("td", { class: "right nowrap" }, r.present ? h("span", { class: "muted", text: "–" })
-            : r.retake_at ? h("span", { class: "muted", text: retakeText(r) })
-            : h("button", { type: "button", class: "small", text: "Qabul qilish", onclick: () => openRetakeSheet({ session_id: r.session_id, student_id: id, name: s.name, date: r.date, para: r.para, topic: r.topic }, rooms, () => studentView(id)) })) : null].filter(Boolean))))))
+        h("tbody", {}, s.history.map((r) => {
+          const isOwed = !r.present && !r.retake_at;
+          const row = linkRow("#/dars/" + r.session_id, [
+            h("td", { class: "nowrap" }, h("a", { class: "strong", href: "#/dars/" + r.session_id, text: dayText(r.date) })),
+            h("td", { class: "nowrap muted mono", text: paraText(r.para) }),
+            h("td", { class: "clip" + (r.topic ? "" : " muted"), text: r.topic || "Mavzu yozilmagan" }),
+            h("td", {}, stateOf(r)),
+            graded ? h("td", { class: "num" + (r.grade === null ? " muted" : ""), text: r.grade === null ? "–" : fmtNum(r.grade) }) : null,
+            hasRetakeCol ? h("td", { class: "right nowrap" }, r.present ? h("span", { class: "muted", text: "–" })
+              : r.retake_at ? h("span", { class: "muted", text: retakeText(r) })
+              : h("button", { type: "button", class: "small", text: "Qabul qilish", onclick: () => openRetakeSheet({ session_id: r.session_id, student_id: id, name: s.name, date: r.date, para: r.para, topic: r.topic }, rooms, () => studentView(id), customQ) })) : null].filter(Boolean),
+            isOwed ? "has-subrow" : null);
+          return isOwed
+            ? [row, h("tr", { class: "q-subrow" }, h("td", { colspan: String(colCount) }, debtQuestionsBox({ session_id: r.session_id, student_id: id, topic: r.topic }, customQ, () => studentView(id))))]
+            : row;
+        }))))
         : emptyState("calendar", "Hali darsda qatnashmagan", "Talaba biror darsda qatnashganidan so'ng davomat tarixi shu yerda chiqadi.", null, "muted")),
       h("aside", { class: "rail sticky" },
         h("section", { class: "card", "aria-labelledby": "edit-h" }, h("h2", { id: "edit-h", text: "Tahrirlash" }),
@@ -1027,10 +1091,10 @@ async function studentView(id) {
 }
 
 /* ------------------------------------------------------------ retakes (debts) */
-const rf = { status: "owed", day: "", student: "", older: false };
+const rf = { status: "owed", day: "", student: "", older: false, showQ: true };
 async function retakesView() {
   const show = painter(retakesView, null);   // paints only while this is still the page
-  const [all, { rooms }] = await Promise.all([api("GET", "/api/retakes"), api("GET", "/api/rooms")]);
+  const [all, { rooms }, { questions: customQ }] = await Promise.all([api("GET", "/api/retakes"), api("GET", "/api/rooms"), api("GET", "/api/retake-questions")]);
   const current = thisSemester(all), r = rf.older ? all : current;
   const days = [...new Set(r.items.map((x) => x.date))].sort().reverse();
   const items = r.items.filter((x) =>
@@ -1040,24 +1104,33 @@ async function retakesView() {
   if (rf.status === "owed") items.sort((a, b) => a.date.localeCompare(b.date) || a.para - b.para || a.name.localeCompare(b.name));
   const ageOf = (d) => Math.round((Date.parse(today()) - Date.parse(d)) / 864e5);
 
-  const accept = (x) => openRetakeSheet(x, rooms, retakesView);
+  const accept = (x) => openRetakeSheet(x, rooms, retakesView, customQ);
 
   const seg = (key, text, n) => h("button", { type: "button", class: "seg", "aria-pressed": String(rf.status === key), onclick: () => { rf.status = key; retakesView(); } }, text, h("span", { class: "seg-n", text: String(n) }));
+  const qToggle = h("button", { type: "button", class: "seg q-toggle", "aria-pressed": String(rf.showQ), onclick: () => { rf.showQ = !rf.showQ; retakesView(); } }, "Savollar");
   const daySel = h("select", { "aria-label": "Qoldirilgan sana", onchange: (e) => { rf.day = e.target.value; retakesView(); } },
     h("option", { value: "", text: "Hamma sanalar" }), days.map((d) => h("option", { value: d, selected: d === rf.day, text: dayText(d) + " " + weekday(d).slice(0, 3) })));
 
-  const rows = items.map((x) => h("tr", { class: x.active ? null : "off" },
-    h("td", {}, h("span", { class: "person-cell" }, studentAvatar(x.name, "sm"), h("a", { class: "strong person", href: "#/talaba/" + x.student_id, text: x.name }))),
-    h("td", { class: "nowrap" }, h("span", { class: "date-cell" }, h("a", { href: "#/dars/" + x.session_id, text: dayText(x.date) }), h("span", { class: "muted mono", text: paraText(x.para) })),
-      !x.retake_at && ageOf(x.date) > 14 ? h("small", { class: "warn-text age", title: "Qoldirilganiga " + ageOf(x.date) + " kun bo'ldi", text: ageOf(x.date) + " kun kutmoqda" }) : null),
-    h("td", { class: "clip muted", text: x.topic || "–" }),
-    x.retake_at
-      ? h("td", { class: "right nowrap" }, h("span", { class: "muted", text: retakeText(x) + "  " }),
-          h("button", { type: "button", class: "quiet", text: "Bekor qilish", "aria-label": x.name + ": qabulni bekor qilish", onclick: async () => {
-            if (!(await ask(x.name + ", " + dayText(x.date) + " " + paraText(x.para) + ": qabul bekor qilinsinmi?", "Qabulni bekor qilish", true))) return;
-            if (await act(() => api("PUT", "/api/retakes/" + x.session_id + "/" + x.student_id, { done: false }))) { retakesView(); refreshBadge(); }
-          } }))
-      : h("td", { class: "right" }, h("button", { type: "button", class: "small", text: "Qabul qilish", onclick: () => accept(x) }))));
+  const rows = items.map((x) => {
+    const withQ = !x.retake_at && rf.showQ;
+    const rowCls = [x.active ? null : "off", withQ ? "has-q" : null].filter(Boolean).join(" ") || null;
+    return h("tr", { class: rowCls },
+      h("td", {}, h("span", { class: "person-cell" }, studentAvatar(x.name, "sm"), h("a", { class: "strong person", href: "#/talaba/" + x.student_id, text: x.name }))),
+      h("td", { class: "nowrap" }, h("span", { class: "date-cell" }, h("a", { href: "#/dars/" + x.session_id, text: dayText(x.date) }), h("span", { class: "muted mono", text: paraText(x.para) })),
+        !x.retake_at && ageOf(x.date) > 14 ? h("small", { class: "warn-text age", title: "Qoldirilganiga " + ageOf(x.date) + " kun bo'ldi", text: ageOf(x.date) + " kun kutmoqda" }) : null),
+      withQ
+        ? h("td", { class: "debt-topic" },
+            h("div", { class: "debt-topic-title" + (x.topic ? "" : " muted"), text: x.topic || "Mavzu yozilmagan" }),
+            debtQuestionsBox(x, customQ, retakesView))
+        : h("td", { class: "clip muted", text: x.topic || "–" }),
+      x.retake_at
+        ? h("td", { class: "right nowrap" }, h("span", { class: "muted", text: retakeText(x) + "  " }),
+            h("button", { type: "button", class: "quiet", text: "Bekor qilish", "aria-label": x.name + ": qabulni bekor qilish", onclick: async () => {
+              if (!(await ask(x.name + ", " + dayText(x.date) + " " + paraText(x.para) + ": qabul bekor qilinsinmi?", "Qabulni bekor qilish", true))) return;
+              if (await act(() => api("PUT", "/api/retakes/" + x.session_id + "/" + x.student_id, { done: false }))) { retakesView(); refreshBadge(); }
+            } }))
+        : h("td", { class: "right" }, h("button", { type: "button", class: "small", text: "Qabul qilish", onclick: () => accept(x) })));
+  });
 
   const rowEls = items.map((x, i) => [plainName(x.name), rows[i]]);
   const shareBtn = h("button", { type: "button", text: "Talabalar uchun havola", onclick: () => shareSheet() });
@@ -1072,9 +1145,10 @@ async function retakesView() {
     h("div", { class: "stack" },
       h("div", { class: "toolbar" }, h("div", { class: "searchbox toolbar-find" }, icon("search"), find),
         h("div", { class: "seg-row", role: "group", "aria-label": "Holat" }, seg("owed", "Qolgan", r.owed), seg("done", "Topshirilgan", r.retaken), seg("all", "Hammasi", r.missed)),
+        qToggle,
         current.older ? h("button", { type: "button", class: "seg older-toggle", "aria-pressed": String(rf.older), title: "Oldingi semestrlarning qarzlari ham", text: "Oldingi semestrlar (" + current.older + ")", onclick: () => { rf.older = !rf.older; retakesView(); } }) : null, daySel),
       rows.length ? h("div", { class: "card flush" }, h("table", {},
-        h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Talaba" }), h("th", { scope: "col", text: "Dars" }), h("th", { scope: "col", text: "Mavzu" }), h("th", { scope: "col", class: "right", text: "Qayta topshirish" }))),
+        h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Talaba" }), h("th", { scope: "col", text: "Dars" }), h("th", { scope: "col", text: rf.showQ && rf.status !== "done" ? "Mavzu va savollar" : "Mavzu" }), h("th", { scope: "col", class: "right", text: "Qayta topshirish" }))),
         h("tbody", {}, rows)))
         : emptyState("check", rf.status === "owed" ? "Qarzlar yo'q" : "Bu tanlovda yozuv yo'q", rf.status === "owed" ? "Tanlangan mezon bo'yicha topshirilmagan qarz topilmadi." : "Boshqa filtrni tanlab ko'ring.", null, rf.status === "owed" ? "ok" : "muted")));
 }

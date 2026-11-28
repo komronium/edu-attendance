@@ -70,6 +70,12 @@ create table if not exists course_topics (subject text primary key, topics text 
 create table if not exists oxu_snapshot (
     id integer primary key check (id = 1), synced_at real not null, data text not null
 );
+create table if not exists topic_questions (
+    topic_key text primary key,
+    oral text not null default '[]',
+    tasks text not null default '[]',
+    updated_at real not null
+);
 `
 
 // Store wraps the database. All access goes through one connection, which also serialises writers:

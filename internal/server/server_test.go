@@ -489,3 +489,44 @@ func TestHealthzChecksTheDatabase(t *testing.T) {
 		t.Fatalf("%s", out)
 	}
 }
+
+func TestRetakeQuestions(t *testing.T) {
+	e := newEnv(t)
+	if res, _ := e.do("GET", "/api/retake-questions", ""); res.StatusCode != 401 {
+		t.Fatalf("want 401 without login, got %d", res.StatusCode)
+	}
+	e.login()
+	st, out := e.api("GET", "/api/retake-questions", "")
+	if st != 200 {
+		t.Fatalf("%d %v", st, out)
+	}
+	qs, ok := out["questions"].(map[string]any)
+	if !ok || len(qs) != 0 {
+		t.Fatalf("want empty questions map, got %v", out["questions"])
+	}
+
+	if st, out = e.api("PUT", "/api/retake-questions", `{"key":"sikllar","oral":"bad"}`); st != 400 {
+		t.Fatalf("want 400 for non-array oral, got %d %v", st, out)
+	}
+	if st, out = e.api("PUT", "/api/retake-questions", `{"key":"sikllar","tasks":"bad"}`); st != 400 {
+		t.Fatalf("want 400 for non-array tasks, got %d %v", st, out)
+	}
+	if st, out = e.api("PUT", "/api/retake-questions", `{"key":"sikllar","oral":["Sikl nima?"],"tasks":["1 dan 10 gacha chiqaring"]}`); st != 200 {
+		t.Fatalf("%d %v", st, out)
+	}
+	st, out = e.api("GET", "/api/retake-questions", "")
+	qs, _ = out["questions"].(map[string]any)
+	entry, ok := qs["sikllar"].(map[string]any)
+	if st != 200 || !ok || len(entry["oral"].([]any)) != 1 || len(entry["tasks"].([]any)) != 1 {
+		t.Fatalf("unexpected get result: %d %v", st, out)
+	}
+
+	// clearing both removes the entry
+	if st, out = e.api("PUT", "/api/retake-questions", `{"key":"sikllar","oral":[],"tasks":[]}`); st != 200 {
+		t.Fatalf("%d %v", st, out)
+	}
+	st, out = e.api("GET", "/api/retake-questions", "")
+	if qs = out["questions"].(map[string]any); st != 200 || len(qs) != 0 {
+		t.Fatalf("expected cleared questions, got %d %v", st, out)
+	}
+}
