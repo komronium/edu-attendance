@@ -6,7 +6,7 @@
     var theme = saved || (dark.matches ? "dark" : "light");
     root.dataset.theme = theme;
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#000000" : "#FAFAFA");
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#0B0B0D" : "#F4F4F6");
   }
   apply();
   // the page's switch (app.js) calls these

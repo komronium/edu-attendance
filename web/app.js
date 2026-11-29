@@ -265,6 +265,7 @@ document.getElementById("relogin").addEventListener("cancel", (e) => e.preventDe
 let oxuCache = null;
 
 async function api(method, url, body) {
+  if (method !== "GET") dayMemo = null;
   if (method === "GET" && url === "/api/oxu") {
     if (oxuCache && oxuCache.value) return oxuCache.value;
     if (oxuCache && oxuCache.pending) return oxuCache.pending;
@@ -413,13 +414,14 @@ document.getElementById("quick-sync")?.addEventListener("click", async (e) => {
 });
 
 /* ------------------------------------------------------------ tab bar */
-const PAGE_TITLES = { home: "Bugun", schedule: "Jadval", load: "Yuklama", kpi: "Ilmiy KPI", months: "Ustama", group: COURSE.group, settings: "Sozlamalar" };
+const PAGE_TITLES = { home: "Bugun", inbox: "Kutayotgan", schedule: "Jadval", load: "Yuklama", kpi: "Ilmiy KPI", months: "Ustama", group: COURSE.group, settings: "Sozlamalar" };
 document.getElementById("course-name").textContent = COURSE.group;   // the tab for the course is named by its group
 
 /* ------------------------------------------------------------ routes */
 // New addresses first; the old ones stay as aliases, so bookmarks, notifications and links inside the app keep working.
 const routes = [
   [/^#?\/?$/, homeView, "home"],
+  [/^#\/kutayotgan$/, inboxView, "inbox"],
   [/^#\/jadval$/, scheduleView, "schedule"],
   [/^#\/(?:reja|jadval\/royxat)$/, plansView, "schedule"],
   [/^#\/yuklama$/, loadView, "load"],
@@ -467,6 +469,7 @@ async function route() {
     });
     document.title = (PAGE_TITLES[nav] ? PAGE_TITLES[nav] + " · " : "") + "attendance";
     refreshBadge();
+    renderList();
     const arg = m[1] ? Number(m[1]) : null;
     const here = () => { const r = routeOf(location.hash); return !!r && r[0] === fn && r[1] === arg; };
     const loading = setTimeout(() => {
@@ -659,10 +662,9 @@ async function lessonView(id) {
   const entry = sessionEntry(s), plan = planOf(entry);
   const rateNow = h("span", { class: "muted small" });
   const big = h("b", { class: "big-count" });
+  const bar = meter(0, "ok");
   const absentList = h("div", { class: "absent-list" });
-  const status = h("div", { role: "status", "aria-live": "polite", class: "stack" },
-    h("div", { class: "roll-ring-meta" }, big, rateNow),
-    absentList);
+  const status = h("div", { role: "status", "aria-live": "polite", class: "roll-count" }, big, bar, rateNow);
   const togglers = new Map();
   let rosterMode = "all";
   const fAll = h("button", { type: "button", class: "seg", "aria-pressed": "true", onclick: () => { rosterMode = "all"; paintFilter(); narrow(); } });
@@ -679,6 +681,7 @@ async function lessonView(id) {
     const pctNow = total ? 100 * came / total : 0;
     rateNow.textContent = (total ? Math.round(pctNow) + "% · " : "") + (s.finished_at ? "davomat saqlangan" : "ro'yxat ochiq");
     big.replaceChildren(String(came), h("span", { class: "muted", text: " / " + total + " keldi" }));
+    bar.querySelector("i").style.setProperty("--v", pctNow);
     fAll.replaceChildren("Hammasi", h("span", { class: "seg-n", text: String(total) }));
     fAbs.replaceChildren("Kelmadi", h("span", { class: "seg-n", text: String(away.length) }));
     fPre.replaceChildren("Keldi", h("span", { class: "seg-n", text: String(came) }));
@@ -783,7 +786,7 @@ async function lessonView(id) {
       if (notify) say("Mavzu saqlandi", true);
     }
   };
-  const finishBtn = h("button", { type: "button", class: "primary wide", text: s.finished_at ? "Saqlash" : "Davomatni tugatish", onclick: async () => {
+  const finishBtn = h("button", { type: "button", class: "primary", text: s.finished_at ? "Saqlash" : "Davomatni tugatish", onclick: async () => {
       finishBtn.disabled = true;
       const ok = await act(() => api("POST", "/api/sessions/" + id + "/finish", { topic: topic.value }));
       finishBtn.disabled = false;
@@ -799,10 +802,12 @@ async function lessonView(id) {
     paints.forEach((p) => p()); updateCount(); refreshBadge();
   };
 
-  const rail = h("aside", { class: "rail sticky" },
-    h("section", { class: "card stack roll-rail", "aria-label": "Davomat holati" }, status, field("Mavzu", topic), finishBtn,
-      s.students.length ? h("div", { class: "rail-links" }, h("button", { type: "button", class: "quiet", text: "Hammasi keldi", onclick: allPresent }), gradeBtn) : null,
-      s.students.length ? h("p", { class: "shortcut-hint" }, h("kbd", { class: "kbd-sm", text: "Ctrl+Enter" }), " saqlash · ", h("kbd", { class: "kbd-sm", text: "↑ ↓" }), " ro'yxat") : null),
+  const rollbar = h("section", { class: "card rollbar", "aria-label": "Davomat holati" },
+    h("div", { class: "rollbar-row" }, status, h("div", { class: "rollbar-act" },
+      s.students.length ? [h("button", { type: "button", class: "quiet", text: "Hammasi keldi", onclick: allPresent }), gradeBtn] : null, finishBtn)),
+    h("div", { class: "rollbar-second" }, field("Mavzu", topic, "rollbar-topic"), absentList));
+  const hint = s.students.length ? h("p", { class: "shortcut-hint" }, h("kbd", { class: "kbd-sm", text: "Ctrl+Enter" }), " saqlash · ", h("kbd", { class: "kbd-sm", text: "↑ ↓" }), " ro'yxat · ism yozing va ", h("kbd", { class: "kbd-sm", text: "Enter" })) : null;
+  const extras = h("div", { class: "lesson-extras" },
     h("section", { class: "card stack plan-card", "aria-labelledby": "plan-h" },
       h("div", { class: "plan-card-head" }, h("h2", { id: "plan-h", text: "Dars rejasi" }), plan && plan.outcome ? chip(OUTCOMES[plan.outcome], plan.outcome === "done" ? "ok" : "warn") : planChip(plan)),
       plan && plan.items.length ? h("ul", { class: "plain plan-list" }, plan.items.map((x) => h("li", { class: x.done ? "done" : null }, icon(x.done ? "check" : "dot"), h("span", { text: x.text })))) : null,
@@ -840,7 +845,7 @@ async function lessonView(id) {
   show(back("#/darslar", "Darslar"),
     pageHead(COURSE.subject + " · " + COURSE.group,
       [capital(longDay(s.date)), paraText(s.para), slotTimes ? slotTimes.join("–") : null, s.room || null, when].filter(Boolean).join(" · "), sessionChip(s)),
-    h("div", { class: "split", onkeydown: (e) => {
+    h("div", { class: "lesson", onkeydown: (e) => {
         if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); finishBtn.click(); return; }
         if ((e.key === "ArrowDown" || e.key === "ArrowUp") && e.target.matches?.("button.state")) {
           e.preventDefault();
@@ -848,7 +853,8 @@ async function lessonView(id) {
           (all[i + (e.key === "ArrowDown" ? 1 : -1)] || e.target).focus();
         }
       } },
-      h("div", {}, s.students.length ? h("div", { class: "roster-find" },
+      rollbar,
+      h("div", { class: "lesson-main" }, s.students.length ? h("div", { class: "roster-find" },
           h("div", { class: "roster-bar" },
             h("div", { class: "searchbox roster-search" }, icon("search"), find),
             h("div", { class: "seg-row", role: "group", "aria-label": "Ro'yxat filtri" }, fAll, fAbs, fPre)),
@@ -857,8 +863,9 @@ async function lessonView(id) {
           rosterTable(rows.slice(0, half), noMatch, 0), half < rows.length ? rosterTable(rows.slice(half), null, 1) : null)
         : emptyState("users", "Ro'yxatda talaba yo'q", "Davomat olish uchun avval guruh talabalarini qo'shing.", h("a", { class: "button primary", href: "#/guruh/talabalar", text: "Talabalarni qo'shing" }), "primary"),
         (s.missing || []).length ? h("p", { class: "roster-missing" }, (s.missing.length === 1 ? s.missing[0].name + " bu dars ro'yxatida yo'q. " : s.missing.length + " ta faol talaba bu dars ro'yxatida yo'q. "),
-          h("button", { type: "button", class: "quiet", text: "Ro'yxatga qo'shish", onclick: () => addLate(id, s.missing) })) : null),
-      rail));
+          h("button", { type: "button", class: "quiet", text: "Ro'yxatga qo'shish", onclick: () => addLate(id, s.missing) })) : null,
+        hint),
+      extras));
 }
 
 // students added (or back from the archive) after the lesson started: put them on its list
@@ -2644,8 +2651,8 @@ async function notesView() {
 
 /* ------------------------------------------------------------ home */
 const DAY_SHORT = ["Yak", "Du", "Se", "Chor", "Pay", "Ju", "Sha"];
-async function homeView() {
-  const show = painter(homeView, null);   // paints only while this is still the page
+// Everything about today: read once, used by Bugun, Kutayotgan and the list pane.
+async function loadDay() {
   const [{ data }, { sessions }, { hours: coursePlan }, { items: cancelledList }, status, notes, debts, { works }, { steps: customSteps, marks, progress }, semester, { students }] = await Promise.all([
     api("GET", "/api/oxu"), api("GET", "/api/sessions"), api("GET", "/api/course-plan"), api("GET", "/api/cancelled"), api("GET", "/api/oxu/status"),
     api("GET", "/api/notifications"), api("GET", "/api/retakes"), api("GET", "/api/kpi-works"), api("GET", "/api/kpi-marks"), api("GET", "/api/semester"), api("GET", "/api/students"), loadPlans()]);
@@ -2660,23 +2667,14 @@ async function homeView() {
   const clashAt = clashMap(entries);
   // clashes from now on, two weeks ahead: each one needs the timetable fixed before the day comes
   const clashesAhead = Timetable.clashes(entriesFor([...Array(14).keys()].map((i) => shiftDay(t, i)), ctx).filter((e) => !paraOver(e, t, now)));
-  const lessonRow = (e) => {
-    const times = PARA_TIMES[e.para], isNow = times && times[0] <= now && now <= times[1], over = paraOver(e, t, now), clash = clashAt.get(Timetable.clashKey(e));
-    const taken = e.kind === "course" ? !!(e.session && e.session.finished_at) : Timetable.siteStatus(e.lesson, ctx, t, now) === "taken";
-    const missing = over && !taken;
-    const isNext = upcoming && e.date === upcoming.date && e.para === upcoming.para && e.kind === upcoming.kind;
-    return h("li", { class: "day-row" + (isNow ? " now" : "") + (over ? " over" : "") + (taken ? " is-taken" : "") + (missing ? " is-missing" : "") + (isNext ? " is-next" : "") + (clash ? " clash" : "") },
-      h("div", { class: "day-time" }, h("b", { class: "mono", text: e.para + "-para" }), times ? h("small", { class: "mono", text: times.join("–") }) : null, clash ? clashBadge(clash) : null),
-      e.kind === "site" ? siteCard(e.lesson, ctx, colorOf(e.lesson.subject), e) : courseCard(e, colorOf(COURSE.subject)));
-  };
   const upcoming = nextEntry(ctx, t, now);
   const P = data && data.load ? loadPace(data, sessions, coursePlan, cancelled, semester) : null;
   const score = ((data && data.kpi && data.kpi.bands) || []).reduce((n, b) => n + (Number(b.score) || 0), 0);
   const bonusNow = ustamaFigure(data, marks, t.slice(0, 7));
-  const stat = (href, label, value, note) => h("a", { class: "tile link", href }, h("span", { class: "label", text: label }), h("b", { text: String(value) }), note ? h("span", { class: "note", text: note }) : null);
 
   const start = (data && data.load && data.load.start) || "";
-  const gaps = (ctx.unsavedList || []).filter((l) => l.date >= start && lessonOver(l) && !cancelled.has(cancelKey(l.date, l.para, l.subject))).length;
+  const siteGaps = (ctx.unsavedList || []).filter((l) => l.date >= start && lessonOver(l) && !cancelled.has(cancelKey(l.date, l.para, l.subject)));
+  const gaps = siteGaps.length;
   const gapList = courseGaps(ctx, t, now), todo = gapList.length;
   const unknownSite = ctx.siteLessons.filter((l) => l.date >= start && !cancelled.has(cancelKey(l.date, l.para, l.subject)) && Timetable.siteStatus(l, ctx, t, now) === "unknown").length;
   // preparation: today's lessons still to come and tomorrow's
@@ -2714,8 +2712,25 @@ async function homeView() {
     ready ? ["#/ilmiy-kpi", "check", ready + " ta ish saytga yuklashga tayyor"] : null,
   ].filter(Boolean);
   const urgent = tasks.filter((x) => x[1] === "alert"), later = tasks.filter((x) => x[1] !== "alert");
-  const taskList = (list) => h("ul", { class: "plain tasks" }, list.map(([href, ic, text]) => h("li", { class: ic === "alert" ? "urgent" : null }, h("a", { href }, h("span", { class: "task-ico " + (ic === "alert" ? "tone-bad" : ic === "check" ? "tone-ok" : "tone-muted") }, icon(ic)), h("span", { text })))));
+  return { t, now, tomorrow, data, sessions, coursePlan, cancelled, status, semester, students, ctx, colorOf, entries, upcoming,
+    gapList, siteGaps, tasks, urgent, later, P, behind, bonus, bonusNow, bonusClosing, score, ready };
+}
+// one read serves the page and the list beside it; any change drops it
+let dayMemo = null;
+function dayModel() {
+  if (!dayMemo || Date.now() - dayMemo.at > 2000) {
+    const p = loadDay();
+    dayMemo = { at: Date.now(), p };
+    p.catch(() => { dayMemo = null; });
+  }
+  return dayMemo.p;
+}
+const taskList = (list) => h("ul", { class: "plain tasks" }, list.map(([href, ic, text]) => h("li", { class: ic === "alert" ? "urgent" : null },
+  h("a", { href }, h("span", { class: "task-ico " + (ic === "alert" ? "tone-bad" : ic === "check" ? "tone-ok" : "tone-muted") }, icon(ic)), h("span", { text })))));
 
+async function homeView() {
+  const show = painter(homeView, null);   // paints only while this is still the page
+  const { t, now, data, sessions, status, semester, ctx, upcoming, gapList, P, behind, bonus, bonusNow, bonusClosing, score, ready } = await dayModel();
   const activeSession = upcoming && upcoming.kind === "course" && upcoming.date === t && upcoming.session && !upcoming.session.finished_at;
   const running = activeSession || (upcoming && upcoming.kind === "course" && upcoming.date === t && now >= PARA_TIMES[upcoming.para][0]);
   const nextAction = !running ? null : upcoming.session ? h("button", { type: "button", class: "primary", text: "Davomatni davom ettirish", onclick: () => { location.hash = "#/dars/" + upcoming.session.id; } })
@@ -2730,20 +2745,10 @@ async function homeView() {
   const siteLink = upcoming && upcoming.kind === "site" && upcoming.date === t && upcoming.lesson.url
     ? h("a", { class: "button primary", href: SITE + upcoming.lesson.url, target: "_blank", rel: "noopener", text: "Saytda ochish" }) : null;
 
-  // ---- the day in one line under the list
-  const lastEnd = entries.length && PARA_TIMES[entries[entries.length - 1].para] ? PARA_TIMES[entries[entries.length - 1].para][1] : "";
-  const next = entriesFor([tomorrow], ctx).sort((a, b) => a.para - b.para);
-  const dayFoot = h("p", { class: "today-foot" },
-    h("span", { text: entries.length ? (lastEnd ? "Oxirgi dars " + lastEnd + " da tugaydi" : "Bugun " + entries.length + " ta dars") : "Bugun dars yo'q" }),
-    h("span", { text: next.length ? "Ertaga " + next.length + " ta dars" + (PARA_TIMES[next[0].para] ? ", birinchisi " + PARA_TIMES[next[0].para][0] + " da" : "") : "Ertaga dars yo'q" }));
-
   const todayCard = h("section", { class: "card today-card" },
     gap ? nextHero(gap, t, now, gapAction, gap.session ? "Dars tugadi, davomat tugatilmagan" : "Dars tugadi, davomat olinmagan")
       : upcoming ? nextHero(upcoming, t, now, nextAction || siteLink)
-      : h("section", { class: "today-top empty" }, h("div", { class: "hero-body" }, h("h2", { text: "Yaqin kunlarda dars yo'q" }), h("p", { class: "hero-meta", text: "Jadval yangilansa, keyingi dars shu yerda chiqadi." }))),
-    entries.length ? h("div", { class: "day-list-head" }, h("span", { text: "Bugungi darslar" }), h("span", { class: "fact-note", text: entries.length + " ta · " + entries.length * HOURS_PER_PARA + " soat" })) : null,
-    entries.length ? h("ul", { class: "plain day-list day-timeline", "aria-label": "Bugungi jadval" }, entries.map(lessonRow)) : null,
-    dayFoot);
+      : h("section", { class: "today-top empty" }, h("div", { class: "hero-body" }, h("h2", { text: "Yaqin kunlarda dars yo'q" }), h("p", { class: "hero-meta", text: "Jadval yangilansa, keyingi dars shu yerda chiqadi." }))));
 
   // ---- this week, day by day
   const monday = shiftDay(t, -((dowOf(t) + 6) % 7));
@@ -2771,15 +2776,19 @@ async function homeView() {
       S.week ? h("span", { class: "mono muted", text: S.day + "/" + S.total + " kun · " + S.left + " qoldi" }) : null));
   const head = pageHead("Bugun", greetingUz() + " · " + capital(longDay(t)), semMark);
   const suppressAge = status.state === "expired" || status.state === "wrong_account";
-  const queueBadge = !tasks.length ? null
-    : urgent.length && later.length ? h("span", { class: "badge", "aria-label": urgent.length + " ta shoshilinch, jami " + tasks.length + " ta", text: urgent.length + " shoshilinch · " + tasks.length })
-    : h("span", { class: "badge" + (urgent.length ? "" : " calm"), text: urgent.length ? urgent.length + " shoshilinch" : tasks.length + " ta" });
+  show(suppressAge ? head : withAge(data, "unsaved", "Shundan keyin o'tgan darslar holati noma'lum.", head), todayCard, facts);
+}
+
+/* ------------------------------------------------------------ Kutayotgan: everything that waits, on one page */
+async function inboxView() {
+  const show = painter(inboxView, null);
+  const { data, status, urgent, later } = await dayModel();
+  const head = pageHead("Kutayotgan", urgent.length ? urgent.length + " ta shoshilinch" + (later.length ? " · " + later.length + " ta keyinroq" : "") : "Shoshilinch ish yo'q");
+  const suppressAge = status.state === "expired" || status.state === "wrong_account";
   show(suppressAge ? head : withAge(data, "unsaved", "Shundan keyin o'tgan darslar holati noma'lum.", head),
-    h("div", { class: "lead" },
-      h("div", { class: "home-main" }, todayCard, facts),
-      h("section", { class: "card attention", "aria-labelledby": "todo-h" }, h("h2", { id: "todo-h" }, "Navbat", queueBadge),
-        !tasks.length ? h("p", { class: "all-clear" }, icon("check"), "Hammasi joyida")
-          : [urgent.length ? taskList(urgent) : null, later.length ? [urgent.length ? h("p", { class: "group-label", text: "Keyinroq" }) : null, taskList(later)] : null])));
+    !urgent.length && !later.length ? h("section", { class: "card" }, h("p", { class: "all-clear" }, icon("check"), "Hammasi joyida"))
+      : [urgent.length ? h("section", { class: "card", "aria-labelledby": "urg-h" }, h("h2", { id: "urg-h", text: "Shoshilinch" }), taskList(urgent)) : null,
+        later.length ? h("section", { class: "card", "aria-labelledby": "later-h" }, h("h2", { id: "later-h", text: "Keyinroq" }), taskList(later)) : null]);
 }
 
 /* ------------------------------------------------------------ theme */

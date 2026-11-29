@@ -8,7 +8,7 @@
 
     /* ---------------- Tier 1: Primitives ---------------- */
     --p-white: #FFFFFF;
-    --p-mist-100: #FAFAFA;
+    --p-mist-100: #F4F4F6;
     --p-paper-50: #FFFFFF;
     --p-paper-100: #F5F5F5;
     --p-paper-200: #EBEBEB;
@@ -22,14 +22,14 @@
     --p-ink-900: #0A0A0A;
     --p-ink-950: #2A2E37;
 
-    --p-obsidian: #000000;
+    --p-obsidian: #0B0B0D;
     --p-graph-950: #0A0A0A;
-    --p-graph-900: #111111;
+    --p-graph-900: #101013;
     --p-graph-850: #161616;
-    --p-graph-750: #1A1A1A;
-    --p-graph-700: #232323;
+    --p-graph-750: #17171B;
+    --p-graph-700: #1F1F25;
     --p-graph-frame: #1F1F1F;
-    --p-graph-line: #262626;
+    --p-graph-line: #212127;
     --p-graph-line-strong: #333333;
     --p-graph-control: #5C5C5C;
     --p-graph-text-100: #EDEDED;
@@ -81,6 +81,8 @@
     --bg-active: var(--p-white);
     --bg-raise: var(--p-white);
     --bg-topbar: rgb(250 250 250 / .82);
+    --bg-list: #FFFFFF;
+    --bg-selected: #E9EAF6;
 
     /* borders */
     --border-frame: var(--p-ink-150);
@@ -95,16 +97,16 @@
     --text-muted: var(--p-ink-550);
 
     /* primary action + editorial cobalt accent */
-    --ink: var(--p-ink-850);
+    --ink: #4B57C8;
     --ink-text: var(--p-white);
-    --ink-hover: #383838;
-    --accent: var(--p-ink-900);         /* selection, active and current: ink, like the primary button */
+    --ink-hover: #3E49B0;
+    --accent: #4B57C8;                  /* selection, active, current and the primary button: indigo */
     --accent-text: var(--p-white);
-    --accent-soft: var(--p-paper-100);
-    --accent-border: var(--p-ink-300);
-    --accent-hover: var(--p-ink-650);
-    --link: var(--p-cobalt-700);        /* the only blue: inline links and keyboard focus */
-    --ring: rgb(10 10 10 / .1);
+    --accent-soft: #ECEEFB;
+    --accent-border: #C6CAF0;
+    --accent-hover: #3E49B0;
+    --link: #3E49B0;
+    --ring: rgb(75 87 200 / .22);
 
     /* semantic status */
     --status-success-fg: var(--p-green-700);
@@ -168,32 +170,34 @@
     --track-body: 0em;
 
     --t-metric: 2.375rem;   /* 38px */
-    --t-title: 2rem;        /* 32px */
+    --t-title: 1.5rem;      /* 24px */
     --t-stat: 1.5rem;       /* 24px */
     --t-head: 1.125rem;     /* 18px */
-    --t-body: .9375rem;     /* 15px: app text runs 13-15px in Linear, Vercel and Stripe */
-    --t-small: .875rem;     /* 14px */
-    --t-label: .875rem;     /* 14px */
-    --t-micro: .8125rem;    /* 13px */
+    --t-body: .875rem;      /* 14px: app text runs 13-15px in Linear, Vercel and Stripe */
+    --t-small: .8125rem;    /* 13px */
+    --t-label: .8125rem;    /* 13px */
+    --t-micro: .75rem;      /* 12px */
 
     /* radii */
     --r-sm: 6px;
     --r-md: 8px;
-    --r-lg: 12px;
-    --r-xl: 16px;
+    --r-lg: 10px;
+    --r-xl: 14px;
     --r-full: 999px;
 
     /* ---------------- Tier 3: Component Tokens ---------------- */
-    --pad: 24px;
+    --pad: 18px;
     --card-r: var(--r-lg);
     --card-pad: var(--pad);
     --h-sm: 32px;
-    --h-md: 38px;
+    --h-md: 34px;
     --h-lg: 42px;
     --page-max: 1360px;
-    --topbar-h: 56px;
+    --side-w: 216px;
+    --list-w: 360px;
+    --topbar-h: 0px;
     --rail: 360px;
-    --table-row-h: 50px;
+    --table-row-h: 42px;
     --measure: 68ch;
 
     /* ---------------- Backwards-compatible aliases ---------------- */
@@ -214,7 +218,9 @@
 
     /* neutral graphite surfaces */
     --bg-shell: var(--p-obsidian);
-    --bg-canvas: var(--p-graph-950);
+    --bg-canvas: #0B0B0D;
+    --bg-list: #101013;
+    --bg-selected: #1D1E2E;
     --bg-sidebar: transparent;
     --bg-surface: var(--p-graph-900);
     --bg-subtle: var(--p-graph-750);
@@ -241,14 +247,14 @@
     --track-body: .006em;
 
     /* brand / accent */
-    --ink: #EDEDED;
-    --ink-text: #0A0A0A;
-    --ink-hover: var(--p-white);
-    --accent: var(--p-graph-text-100);
-    --accent-soft: var(--p-graph-700);
-    --accent-border: var(--p-graph-line-strong);
-    --link: var(--p-cobalt-400);
-    --ring: rgb(255 255 255 / .16);
+    --ink: #5560CF;
+    --ink-text: var(--p-white);
+    --ink-hover: #4953BC;
+    --accent: #8E96F0;
+    --accent-soft: #1D1E2E;
+    --accent-border: #343766;
+    --link: #99A0F5;
+    --ring: rgb(142 150 240 / .3);
 
     /* semantic status */
     --status-success-fg: #4ADE80;
