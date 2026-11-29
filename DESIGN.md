@@ -8,7 +8,7 @@ One thing leads each screen: what to do next. Totals stay quiet. A number or a w
 
 ## Structure
 
-Sidebar, seven items: Bugun · Jadval · (Hisobot) Yuklama, Ustama, Ilmiy KPI · (Kurs) the course group, with its debt count · (Tizim) Sozlamalar. Pages that share one item get a `.subnav` row above the title: Jadval (Setka | Ro'yxat), the course (Darslar | Talabalar | Qarzlar | Mavzular), Sozlamalar (Sayt va semestr | Bildirishnomalar). Old addresses (`#/reja`, `#/darslar`, `#/kabinet`, …) stay as aliases. The theme is chosen in Sozlamalar → Ko'rinish or from Ctrl K.
+One top bar, 56 px and sticky: the brand, then the seven tabs Bugun · Jadval | Yuklama · Ustama · Ilmiy KPI | the course group, with its debt count · Sozlamalar, then search (Ctrl K), the sync status, notifications, theme and logout. There is no sidebar and no breadcrumb: the active tab is underlined, and the page title and subnav say the rest. Under 760 px the tabs drop to their own scrolling row. Pages that share one tab get a `.subnav` row (underline tabs) under the title: Jadval (Setka | Ro'yxat), the course (Darslar | Talabalar | Qarzlar | Mavzular), Sozlamalar (Sayt va semestr | Bildirishnomalar). Old addresses (`#/reja`, `#/darslar`, `#/kabinet`, …) stay as aliases. The theme is chosen in Sozlamalar → Ko'rinish or from Ctrl K.
 
 A page is: title with one context line and at most one primary button; the age line if the site's data is old; the lead (the one next step); the main object; folded detail.
 
@@ -18,7 +18,7 @@ Tokens live in `web/css/tokens.css`, light and dark; the dark values are written
 
 | Token | Job |
 |---|---|
-| `--bg` / `--bg-side` / `--bg-sunk` / `--bg-raise` | page; sidebar; hover, tracks, table header, segments; floating surfaces |
+| `--bg` / `--bg-side` / `--bg-sunk` / `--bg-raise` | page; top bar; hover, tracks, table header, segments; floating surfaces |
 | `--line` / `--line-strong` / `--control` | hairlines; button borders; input and select borders (3:1 or better) |
 | `--text` / `--muted` | text (17.9:1 / 6.0:1 on white) |
 | `--accent` | the one primary action, links, selection, meters |
@@ -29,14 +29,16 @@ Red is only for what can be acted on now. A problem is one `.notice-line` (icon,
 
 ## Type, space, shape
 
-Inter Variable, self-hosted. Sizes in `web/css/tokens.css`: `--t-metric` 38, `--t-title` 28, `--t-stat` 24, `--t-head` 18, `--t-body` 16, `--t-small` and `--t-label` 14, `--t-micro` 13; bold is weight 650. Figures are proportional by default: Inter's `tnum` also widens hyphens (`23 - noyabr`), so tabular digits are set only on numbers that stack or tick (`td.num`, big figures, counters; the list sits under `.mono` in `app.css`). Codes, times and rooms use the UI face, not monospace; `--font-mono` is only for `.kbd-sm`. A 4px grid (`--s1`..`--s8`). Radii 6 / 8 / 14 / 18, and full for pills and counters. Cards keep a 1px hairline plus `--shadow-card` (a 1px whisper, none in dark); segmented controls and the active sidebar item are a raised pill (`--shadow-pill`). Topbar icon buttons are borderless; the search field is a filled field. Notices (`.notice-line`, `.missing`) are surface lines with a coloured icon and lead word, never tinted banners.
+Geist (variable, self-hosted in `web/fonts/geist-variable.woff2`, OFL). Sizes in `web/css/tokens.css`: `--t-metric` 38, `--t-title` 32 at weight 600 and -0.045em, `--t-stat` 24, `--t-head` 18, `--t-body` 16, `--t-small` and `--t-label` 14, `--t-micro` 13; bold is weight 650. Figures are proportional by default (Inter, the previous face, widened hyphens under `tnum`), and tabular digits are set only on numbers that stack or tick (`td.num`, big figures, counters; the list sits under `.mono` in `app.css`). Codes, times and rooms use the UI face, not monospace; `--font-mono` is only for `.kbd-sm`. A 4px grid (`--s1`..`--s8`). Radii 6 / 8 / 12 / 16, and full for pills and counters. Light is a #FAFAFA page with white surfaces and #EAEAEA hairlines; dark is black with #111 surfaces. Cards are flat: a hairline and no shadow. The primary button is black in light and near-white in dark. Notices (`.notice-line`, `.missing`) are surface lines with a coloured icon and lead word, never tinted banners.
+
+The one memorable element is the home lead (`.today-card`): the only dark slab on a light page, with the lesson time at 52 px. It re-points the colour tokens on itself, so its children need no dark-specific rules; in dark mode it is a raised #161616 panel.
 
 ## Components
 
 - `.facts-strip` / `.fact`: totals as one quiet row, each a link to its page. Replaces stat cards and tiles on the home page and the load page.
 - `.month-lead`: the lead of Ustama and Ilmiy KPI: one big figure and one sentence.
 - `.notice-line` (`.bad`, `.warn`): one-line notices. A clash is `Ustma-ust: <when> <what>`; several fold into a list.
-- `.subnav`: the tabs of a shared sidebar item, with a count where one matters.
+- `.subnav`: underline tabs for a shared top-bar tab, with a count pill where one matters.
 - Roll call (`.roster`): a present student is a quiet check; an absent one is red with the word *Kelmadi*; the grade column is drawn only when someone has a grade or the teacher turns it on; two columns from 1200px for groups over 16. Arrows walk rows, Ctrl+Enter finishes.
 - `.today-card` (home lead): the next lesson, today's list as rows with a subject-colour edge, a footer. `.attention` is titled *Navbat*; alerts lead, the rest under *Keyinroq*.
 - `.slot` (timetable card): a 3px subject-colour edge, 10% tint, 22% when taken; status is coloured text, no red ring. `.pace-bar`: a track with a 2px marker where the calendar says the plan should be.

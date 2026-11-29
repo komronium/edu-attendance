@@ -409,20 +409,10 @@ async function refreshBadge() {
   refreshNotes();
   try {
     const { state, last_sync: last, has_cookie: hasCookie, owner } = await api("GET", "/api/oxu/status");
-    const alertBox = document.getElementById("sync-alert"), bar = document.getElementById("sync-bar"), time = document.getElementById("sync-time"), qbtn = document.getElementById("quick-sync");
-    const text = {
-      expired: "Sessiya tugadi · Yangilash",
-      wrong_account: "Boshqa hisob ochiq",
-      none: "Avto-sinxronlash o'chiq",
-      error: "Sinxronlashda xato",
-    }[state];
-    alertBox.textContent = text || "";
-    alertBox.hidden = !text;
-    alertBox.className = "sync-alert" + (state === "none" ? " calm" : state === "error" ? " is-warn" : text ? " is-bad" : "");
+    const qbtn = document.getElementById("quick-sync");
     const canQuick = !!(owner && hasCookie && state !== "expired");
-    time.textContent = last ? "Sinxron: " + (new Date(last * 1000).toLocaleDateString("en-CA", { timeZone: TZ }) === today() ? "bugun " + timeText(last) : stamp(last)) : "";
+    const lastText = last ? (new Date(last * 1000).toLocaleDateString("en-CA", { timeZone: TZ }) === today() ? "bugun " + timeText(last) : stamp(last)) : "";
     if (qbtn) qbtn.hidden = !canQuick;
-    if (bar) bar.hidden = !last && !canQuick;
     const tbSync = document.getElementById("topbar-sync"), tbSyncText = document.getElementById("topbar-sync-text");
     if (tbSync && tbSyncText) {
       const syncMap = {
@@ -433,7 +423,8 @@ async function refreshBadge() {
         none: ["", "Avto-sinxron o'chiq"],
       };
       const [tbKind, tbLabel] = syncMap[state] || ["", ""];
-      tbSyncText.textContent = tbLabel || (last ? stamp(last) : "");
+      tbSyncText.textContent = state === "ok" && lastText ? "Sinxron: " + lastText : tbLabel || lastText;
+      tbSync.title = lastText ? "Oxirgi sinxron: " + lastText : "Sinxronlash sozlamalari";
       tbSync.className = "topbar-pill" + (tbKind ? " is-" + tbKind : "");
       tbSync.hidden = !(tbLabel || last);
     }
@@ -449,9 +440,9 @@ document.getElementById("quick-sync")?.addEventListener("click", async (e) => {
   if (res) { say(res.warnings.length ? "Qisman yangilandi. " + res.warnings.join("; ") : "Ma'lumotlar yangilandi", !res.warnings.length); route(); refreshBadge(); }
 });
 
-/* ------------------------------------------------------------ sidebar */
+/* ------------------------------------------------------------ tab bar */
 const PAGE_TITLES = { home: "Bugun", schedule: "Jadval", load: "Yuklama", kpi: "Ilmiy KPI", months: "Ustama", group: COURSE.group, settings: "Sozlamalar" };
-document.getElementById("course-name").textContent = COURSE.group;   // the sidebar item for the course is named by its group
+document.getElementById("course-name").textContent = COURSE.group;   // the tab for the course is named by its group
 
 /* ------------------------------------------------------------ routes */
 // New addresses first; the old ones stay as aliases, so bookmarks, notifications and links inside the app keep working.
@@ -471,7 +462,7 @@ const routes = [
   [/^#\/(?:sozlamalar|kabinet)$/, cabinetView, "settings"],
   [/^#\/bildirishnomalar$/, notesView, "settings"],
 ];
-// Pages that share one sidebar item render underline tabs directly below <h1>.
+// Pages that share one tab render underline tabs directly below <h1>.
 const SUBNAVS = [
   { items: [["Setka", "#/jadval", /^#\/jadval$/], ["Ro'yxat", "#/reja", /^#\/(?:reja|jadval\/royxat)$/]] },
   { items: [["Darslar", "#/guruh", /^#\/(?:guruh|darslar)$/], ["Talabalar", "#/guruh/talabalar", /^#\/(?:guruh\/talabalar|talabalar)$/], ["Qarzlar", "#/guruh/qarzlar", /^#\/(?:guruh\/qarzlar|qarzlar)$/], ["Mavzular", "#/guruh/mavzular", /^#\/guruh\/mavzular$/]] },
@@ -493,41 +484,12 @@ function subnav(hash) {
     }));
 }
 const navProgress = document.getElementById("nav-progress");
-const CRUMBS = [
-  [/^#?\/?$/, [["Bugun", null]]],
-  [/^#\/jadval$/, [["Jadval", "#/jadval"], ["Setka", null]]],
-  [/^#\/(?:reja|jadval\/royxat)$/, [["Jadval", "#/jadval"], ["Ro'yxat va reja", null]]],
-  [/^#\/yuklama$/, [["Hisobot", "#/yuklama"], ["Yuklama", null]]],
-  [/^#\/(?:ustama|oylik-kpi)$/, [["Hisobot", "#/yuklama"], ["Ustama", null]]],
-  [/^#\/ilmiy-kpi$/, [["Hisobot", "#/yuklama"], ["Ilmiy KPI", null]]],
-  [/^#\/(?:guruh|darslar)$/, [[COURSE.group, "#/guruh"], ["Darslar", null]]],
-  [/^#\/dars\/(\d+)$/, [[COURSE.group, "#/guruh"], ["Dars davomati", null]]],
-  [/^#\/(?:guruh\/talabalar|talabalar)$/, [[COURSE.group, "#/guruh"], ["Talabalar", null]]],
-  [/^#\/talaba\/(\d+)$/, [[COURSE.group, "#/guruh"], ["Talaba profili", null]]],
-  [/^#\/(?:guruh\/qarzlar|qarzlar)$/, [[COURSE.group, "#/guruh"], ["Qarzlar", null]]],
-  [/^#\/guruh\/mavzular$/, [[COURSE.group, "#/guruh"], ["Mavzular", null]]],
-  [/^#\/(?:sozlamalar|kabinet)$/, [["Tizim", "#/sozlamalar"], ["Sozlamalar", null]]],
-  [/^#\/bildirishnomalar$/, [["Tizim", "#/sozlamalar"], ["Bildirishnomalar", null]]],
-];
-function paintBreadcrumb(hash) {
-  const box = document.getElementById("breadcrumb");
-  if (!box) return;
-  const match = CRUMBS.find(([re]) => re.test(hash));
-  const parts = match ? match[1] : [["Sahifa", null]];
-  box.replaceChildren(h("ol", { class: "plain bc-list" }, parts.map(([text, href], i) =>
-    h("li", { class: "bc-item" },
-      i ? h("span", { class: "bc-sep", "aria-hidden": "true", text: "/" }) : null,
-      i === parts.length - 1 ? h("span", { class: "bc-cur", "aria-current": "page", text })
-        : href ? h("a", { class: "bc-parent", href, text })
-        : h("span", { class: "bc-parent", text })))));
-}
 async function route() {
   const hash = location.hash || "#/";
   for (const [re, fn, nav] of routes) {
     const m = re.exec(hash);
     if (!m) continue;
     document.body.dataset.nav = nav;
-    paintBreadcrumb(hash);
     document.querySelectorAll(".tabs a").forEach((a) => {
       if (a.dataset.nav === nav) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
@@ -2931,15 +2893,6 @@ document.getElementById("theme-toggle")?.addEventListener("click", () => {
   paintTheme();
 });
 paintTheme();
-const sideBtn = document.getElementById("side-toggle");
-function syncSideBtn() {
-  if (!sideBtn) return;
-  const mini = document.documentElement.dataset.side === "mini";
-  sideBtn.setAttribute("aria-expanded", String(!mini));
-  sideBtn.setAttribute("aria-label", mini ? "Yon panelni kengaytirish" : "Yon panelni yig'ish");
-}
-sideBtn?.addEventListener("click", () => { if (window.toggleSide) window.toggleSide(); syncSideBtn(); });
-syncSideBtn();
 
 /* ------------------------------------------------------------ search and keyboard */
 const palette = document.getElementById("palette"), paletteInput = document.getElementById("palette-input"), paletteList = document.getElementById("palette-list");
@@ -3001,7 +2954,6 @@ document.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); return; }
   if (e.target.closest?.("input, textarea, select") || document.querySelector("dialog[open]") || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "/") { e.preventDefault(); openPalette(); return; }
-  if (e.key === "[") { e.preventDefault(); sideBtn?.click(); return; }
   // on the roster, typing a name goes straight to the find box
   if (/^\p{L}$/u.test(e.key)) document.getElementById("roster-find")?.focus();
   if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && location.hash === "#/jadval") {

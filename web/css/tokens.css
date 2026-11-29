@@ -8,33 +8,33 @@
 
     /* ---------------- Tier 1: Primitives ---------------- */
     --p-white: #FFFFFF;
-    --p-mist-100: #F1F2F4;
-    --p-paper-50: #FAFAFB;
-    --p-paper-100: #F3F4F6;
-    --p-paper-200: #EAECEF;
-    --p-ink-150: #E1E3E8;
-    --p-ink-200: #E8EAEE;
+    --p-mist-100: #FAFAFA;
+    --p-paper-50: #FFFFFF;
+    --p-paper-100: #F5F5F5;
+    --p-paper-200: #EBEBEB;
+    --p-ink-150: #EAEAEA;
+    --p-ink-200: #EAEAEA;
     --p-ink-300: #D3D7DE;
     --p-ink-400: #8A919E;
-    --p-ink-550: #565D6B;
-    --p-ink-650: #3A404C;
-    --p-ink-850: #14161B;
-    --p-ink-900: #0F1115;
+    --p-ink-550: #5F5F5F;
+    --p-ink-650: #3D3D3D;
+    --p-ink-850: #0A0A0A;
+    --p-ink-900: #0A0A0A;
     --p-ink-950: #2A2E37;
 
-    --p-obsidian: #0B0D11;
-    --p-graph-950: #11141B;
-    --p-graph-900: #161A23;
-    --p-graph-850: #1B202C;
-    --p-graph-750: #1E2330;
-    --p-graph-700: #252B3B;
-    --p-graph-frame: #232938;
-    --p-graph-line: #262C3B;
-    --p-graph-line-strong: #363E52;
-    --p-graph-control: #525C73;
-    --p-graph-text-100: #F1F4F9;
-    --p-graph-text-250: #C4CBD9;
-    --p-graph-text-400: #949EB2;
+    --p-obsidian: #000000;
+    --p-graph-950: #0A0A0A;
+    --p-graph-900: #111111;
+    --p-graph-850: #161616;
+    --p-graph-750: #1A1A1A;
+    --p-graph-700: #232323;
+    --p-graph-frame: #1F1F1F;
+    --p-graph-line: #262626;
+    --p-graph-line-strong: #333333;
+    --p-graph-control: #5C5C5C;
+    --p-graph-text-100: #EDEDED;
+    --p-graph-text-250: #C7C7C7;
+    --p-graph-text-400: #A1A1A1;
 
     --p-cobalt-50: #EFF6FF;
     --p-cobalt-200: #BFDBFE;
@@ -80,7 +80,7 @@
     --bg-hover: var(--p-paper-200);
     --bg-active: var(--p-white);
     --bg-raise: var(--p-white);
-    --bg-topbar: rgb(250 250 251 / .86);
+    --bg-topbar: rgb(250 250 250 / .82);
 
     /* borders */
     --border-frame: var(--p-ink-150);
@@ -97,7 +97,7 @@
     /* primary action + editorial cobalt accent */
     --ink: var(--p-ink-850);
     --ink-text: var(--p-white);
-    --ink-hover: var(--p-ink-950);
+    --ink-hover: #383838;
     --accent: var(--p-cobalt-700);
     --accent-text: var(--p-white);
     --accent-soft: var(--p-cobalt-50);
@@ -136,8 +136,8 @@
 
     /* hairlines carry structure; shadows are a whisper of elevation */
     --shadow-window: 0 1px 2px rgb(15 17 21 / .04), 0 4px 16px -8px rgb(15 17 21 / .06);
-    --shadow-card: 0 1px 2px rgb(15 17 21 / .04);
-    --shadow-card-hover: 0 1px 2px rgb(15 17 21 / .05), 0 6px 16px -10px rgb(15 17 21 / .14);
+    --shadow-card: none;
+    --shadow-card-hover: 0 4px 14px -8px rgb(0 0 0 / .12);
     --shadow-pill: 0 1px 2px rgb(15 17 21 / .07), 0 0 0 1px rgb(15 17 21 / .04);
     --shadow-overlay: 0 24px 56px -16px rgb(15 17 21 / .26), 0 0 0 1px rgb(15 17 21 / .07);
     --scrim: rgb(15 18 28 / .44);
@@ -157,7 +157,7 @@
     --c8: #B91C1C;
 
     /* typography: Inter Variable (wght + opsz) + Zero-CLS Fallback; 2 families total, min body 13px */
-    --font: "Inter", "Inter Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font: "Geist", "Geist Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
 
     --fw-regular: 400;
@@ -167,7 +167,7 @@
     --track-body: 0em;
 
     --t-metric: 2.375rem;   /* 38px */
-    --t-title: 1.75rem;     /* 28px */
+    --t-title: 2rem;        /* 32px */
     --t-stat: 1.5rem;       /* 24px */
     --t-head: 1.125rem;     /* 18px */
     --t-body: 1rem;         /* 16px */
@@ -178,8 +178,8 @@
     /* radii */
     --r-sm: 6px;
     --r-md: 8px;
-    --r-lg: 14px;
-    --r-xl: 18px;
+    --r-lg: 12px;
+    --r-xl: 16px;
     --r-full: 999px;
 
     /* ---------------- Tier 3: Component Tokens ---------------- */
@@ -189,8 +189,7 @@
     --h-sm: 32px;
     --h-md: 38px;
     --h-lg: 42px;
-    --sidebar: 244px;
-    --sidebar-mini: 72px;
+    --page-max: 1360px;
     --topbar-h: 56px;
     --rail: 360px;
     --table-row-h: 50px;
@@ -220,7 +219,7 @@
     --bg-subtle: var(--p-graph-750);
     --bg-hover: var(--p-graph-700);
     --bg-active: var(--p-graph-900);
-    --bg-topbar: rgb(17 20 27 / .88);
+    --bg-topbar: rgb(0 0 0 / .78);
 
     /* borders */
     --border-frame: var(--p-graph-frame);
@@ -241,9 +240,9 @@
     --track-body: .006em;
 
     /* brand / accent */
-    --ink: var(--p-cobalt-500);
-    --ink-text: var(--p-white);
-    --ink-hover: var(--p-cobalt-700);
+    --ink: #EDEDED;
+    --ink-text: #0A0A0A;
+    --ink-hover: var(--p-white);
     --accent: var(--p-cobalt-400);
     --accent-soft: var(--p-cobalt-950);
     --accent-border: var(--p-cobalt-900);
@@ -287,7 +286,7 @@
     --toast-bg: var(--p-graph-750);
     --toast-fg: var(--p-graph-text-100);
     --toast-accent: var(--p-cobalt-400);
-    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23949EB2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A1A1A1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
     /* subject palette (luminous in dark mode; zero purple) */
     --c1: #60A5FA;
