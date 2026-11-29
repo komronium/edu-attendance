@@ -2790,8 +2790,8 @@ async function homeView() {
     // a clash that repeats every week is one item: the weekday and para, then its dates
     ...[...Map.groupBy(clashesAhead, (c) => weekday(c.date) + "|" + c.para).values()].map((list) => ["#/jadval", "alert",
       "Ustma-ust: " + (list.length > 1 ? "har " + weekday(list[0].date) : capital(relDay(list[0].date) || weekday(list[0].date))) + ", " + list[0].para + "-para, " + list[0].entries.length + " ta dars bir vaqtda (" + list.map((c) => shortDate(c.date)).join(", ") + ")"]),
-    todo ? ["#/jadval", "alert", COURSE.group + ": " + todo + " ta darsda davomat olinmagan"] : null,
-    gaps ? ["#/jadval", "alert", "Saytda " + gaps + " ta darsda davomat olinmagan"] : null,
+    // both kinds of missing attendance are one item: the course's own lessons, then the site's
+    (todo || gaps) ? ["#/jadval", "alert", "Davomat olinmagan: " + [todo ? COURSE.group + " · " + todo + " ta dars" : null, gaps ? "saytda · " + gaps + " ta dars" : null].filter(Boolean).join("; ")] : null,
     todayUnplanned.length ? ["#/reja", "alert", "Bugun " + paras(todayUnplanned) + ": reja yo'q"] : null,
     notes.unread ? ["#/bildirishnomalar", "alert", notes.unread + " ta yangi bildirishnoma"] : null,
     bonus.count && bonus.days <= 7 ? ["#/ustama", "alert", "Ustama: " + bonus.count + " ta band ochiq, oy tugashiga " + bonus.days + " kun"] : null,

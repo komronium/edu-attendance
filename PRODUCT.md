@@ -43,7 +43,7 @@ Desktop only. Phone layouts are out of scope by the owner's decision.
 
 ## Brand Commitments
 
-Name: attendance (lowercase), chosen over "davomat". Typeface: Public Sans, chosen by the owner after trying several; it has tabular digits and Uzbek characters. Direction chosen by the owner: refined and calm, simple, clean, solid, modern. Visual references chosen by the owner: Apple Calendar and Reminders, Vercel, Stripe. No metaphors or themed worlds.
+Name: attendance (lowercase), chosen over "davomat". Typeface: Inter Variable, self-hosted. It replaced Public Sans, which the owner had chosen after trying several; Inter also has tabular digits and Uzbek characters. Direction chosen by the owner: refined and calm, simple, clean, solid, modern. Visual references chosen by the owner: Apple Calendar and Reminders, Vercel, Stripe. No metaphors or themed worlds.
 
 ## Evidence on Hand
 
