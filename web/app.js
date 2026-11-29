@@ -458,18 +458,29 @@ function subnav(hash) {
     }));
 }
 const navProgress = document.getElementById("nav-progress");
+const moreMenu = document.getElementById("more-menu");
+document.addEventListener("click", (e) => { if (moreMenu.open && (!moreMenu.contains(e.target) || e.target.closest(".more-panel a, .more-panel button"))) moreMenu.open = false; });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && moreMenu.open) { moreMenu.open = false; moreMenu.querySelector("summary").focus(); } });
+async function inboxBadge() {
+  try {
+    const { urgent } = await dayModel(), badge = document.getElementById("inbox-badge");
+    badge.textContent = String(urgent.length); badge.hidden = !urgent.length;
+  } catch (err) { /* the page itself says what went wrong */ }
+}
 async function route() {
   const hash = location.hash || "#/";
   for (const [re, fn, nav] of routes) {
     const m = re.exec(hash);
     if (!m) continue;
     document.body.dataset.nav = nav;
+    moreMenu.classList.toggle("current", nav === "settings");
     document.querySelectorAll(".tabs a").forEach((a) => {
       if (a.dataset.nav === nav) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     document.title = (PAGE_TITLES[nav] ? PAGE_TITLES[nav] + " · " : "") + "attendance";
     refreshBadge();
-    renderList();
+    inboxBadge();
+    document.getElementById("more-menu").open = false;
     const arg = m[1] ? Number(m[1]) : null;
     const here = () => { const r = routeOf(location.hash); return !!r && r[0] === fn && r[1] === arg; };
     const loading = setTimeout(() => {
@@ -1365,33 +1376,6 @@ async function loadSemester() {
 
 // the site lists a lesson as "unsaved" from the morning of its day; it is only missing once its para has ended
 const lessonOver = (l) => paraOver({ date: l.date, para: Number(l.para) }, today(), nowTime());
-// the home page's lead: the next lesson at a size that reads from across the room, with its action
-// note: replaces the countdown, for a lesson that is over but still needs its attendance finished
-function nextHero(e, t, now, action, note) {
-  const times = PARA_TIMES[e.para], onDay = e.date === t, isNow = onDay && times && times[0] <= now && now <= times[1];
-  const mins = (s) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
-  const span = (n) => [n >= 60 ? Math.floor(n / 60) + " soat" : "", n % 60 ? (n % 60) + " daqiqa" : ""].filter(Boolean).join(" ");
-  const days = Math.round((Date.parse(e.date) - Date.parse(t)) / 864e5);
-  const when = note ? note : isNow ? "Tugashiga " + span(mins(times[1]) - mins(now))
-    : onDay && times ? span(mins(times[0]) - mins(now)) + "dan keyin"
-    : days === 1 ? "Ertaga" : days + " kundan keyin";
-  const [date, weekday] = longDay(e.date).split(", ");   // on another day the date leads, not the hour
-  const site = e.kind === "site", plan = planOf(e);
-  const activeCourse = !note && !site && onDay && e.session && !e.session.finished_at;
-  const label = note ? "Tugatilmagan dars" : activeCourse ? "Davomat olinmoqda" : isNow ? "Hozirgi dars" : "Keyingi dars";
-  return h("section", { class: "today-top" + (isNow || note || activeCourse ? " live" : "") + (onDay ? "" : " later"), "aria-label": label },
-    h("div", { class: "hero-time" },
-      h("b", { class: "mono", text: onDay ? (times ? times[0] : e.para + "-para") : date }),
-      h("span", { class: "mono", text: onDay ? [e.para + "-para", times ? times.join("–") : ""].filter(Boolean).join(" · ") : [capital(weekday), times && times[0], e.para + "-para"].filter(Boolean).join(" · ") })),
-    h("div", { class: "hero-body" },
-      h("h2", { text: cleanText(site ? e.lesson.subject : COURSE.subject) }),
-      h("p", { class: "hero-meta", text: cleanText((site ? [fmtType(e.lesson.type), e.lesson.group, fmtRoom(e.lesson.room)] : [COURSE.type, COURSE.group, COURSE.room]).filter(Boolean).join(" · ")) }),
-      h("p", { class: "hero-line" }, h("span", { class: "hero-when", text: activeCourse ? "Davomat olinmoqda · " + when : when }),
-        note ? null : [planState(plan), plan && plan.topic ? h("span", { class: "hero-topic", text: cleanText(plan.topic) }) : null])),
-    h("div", { class: "hero-act" },
-      action,
-      note ? null : h("button", { type: "button", class: action ? null : "primary", text: plan ? "Rejani ochish" : "Reja tuzish", onclick: () => openPlan(e, homeView) })));
-}
 function nextBand(e, t, now, action) {
   const times = PARA_TIMES[e.para], isNow = e.date === t && times && times[0] <= now && now <= times[1];
   return h("section", { class: "card next", "aria-label": "Keyingi dars" },
@@ -2728,55 +2712,91 @@ function dayModel() {
 const taskList = (list) => h("ul", { class: "plain tasks" }, list.map(([href, ic, text]) => h("li", { class: ic === "alert" ? "urgent" : null },
   h("a", { href }, h("span", { class: "task-ico " + (ic === "alert" ? "tone-bad" : ic === "check" ? "tone-ok" : "tone-muted") }, icon(ic)), h("span", { text })))));
 
+// one lesson of the day as a numbered step: filled when its attendance is taken
+function planStep(m, e, n, live) {
+  const site = e.kind === "site", times = PARA_TIMES[e.para], over = paraOver(e, m.t, m.now), s = e.session;
+  const siteState = site ? Timetable.siteStatus(e.lesson, m.ctx, m.t, m.now) : null;
+  const taken = site ? siteState === "taken" : !!(s && s.finished_at);
+  const missed = !taken && over && (!site || siteState === "missing");
+  const unknown = site && siteState === "unknown";
+  const running = !!times && times[0] <= m.now && m.now <= times[1] && e.date === m.t;
+  const name = cleanText(site ? e.lesson.subject : COURSE.subject);
+  const meta = cleanText([site ? e.lesson.group : COURSE.group, e.para + "-para", site ? fmtRoom(e.lesson.room) : COURSE.room].filter(Boolean).join(" · "));
+  const note = taken ? (s ? "Olingan · " + s.came + "/" + s.total + " keldi" : "Olingan") : s ? "Davomat tugatilmagan" : missed ? "Davomat olinmagan"
+    : unknown ? "Holati noma'lum" : running ? "Hozir o'tilmoqda" : "";
+  const kind = live ? "primary" : "small";
+  let action = null;
+  if (!site && s && !s.finished_at) action = h("a", { class: "button " + kind, href: "#/dars/" + s.id, text: "Davomatni tugatish" });
+  else if (!site && s) action = h("a", { class: "button small", href: "#/dars/" + s.id, text: "Ochish" });
+  else if (!site && (running || over)) action = h("button", { type: "button", class: kind, "data-start": "1", text: "Davomatni boshlash", onclick: () => startCourse(e) });
+  else if (site && e.lesson.url && !taken) action = h("a", { class: "button " + kind, href: SITE + e.lesson.url, target: "_blank", rel: "noopener", text: "Saytda ochish" });
+  else if (!over) action = h("button", { type: "button", class: kind, text: planOf(e) ? "Rejani ochish" : "Reja tuzish", onclick: () => openPlan(e, homeView) });
+  return h("li", { class: "step" + (live ? " live" : "") + (taken ? " done" : "") + (missed ? " missed" : "") },
+    h("span", { class: "bubble num", "aria-hidden": "true", text: String(n) }),
+    h("div", { class: "step-body" }, h("h3", { text: name }), h("p", { text: meta }), note ? h("p", { class: "step-note", text: note }) : null),
+    h("span", { class: "step-time num", text: times ? times[0] : "" }),
+    h("div", { class: "step-act" }, action));
+}
+
 async function homeView() {
   const show = painter(homeView, null);   // paints only while this is still the page
-  const { t, now, data, sessions, status, semester, ctx, upcoming, gapList, P, behind, bonus, bonusNow, bonusClosing, score, ready } = await dayModel();
-  const activeSession = upcoming && upcoming.kind === "course" && upcoming.date === t && upcoming.session && !upcoming.session.finished_at;
-  const running = activeSession || (upcoming && upcoming.kind === "course" && upcoming.date === t && now >= PARA_TIMES[upcoming.para][0]);
-  const nextAction = !running ? null : upcoming.session ? h("button", { type: "button", class: "primary", text: "Davomatni davom ettirish", onclick: () => { location.hash = "#/dars/" + upcoming.session.id; } })
-    : h("button", { type: "button", class: "primary", text: "Davomatni boshlash", onclick: () => startCourse(upcoming) });
+  const m = await dayModel();
+  const { t, now, data, sessions, status, semester, ctx, entries, urgent, later, P, behind, bonus, bonusNow, bonusClosing, score, ready } = m;
+  const taken = (e) => (e.kind === "site" ? Timetable.siteStatus(e.lesson, ctx, t, now) === "taken" : !!(e.session && e.session.finished_at));
 
-  // today's lesson whose para ended with its attendance unfinished leads, unless the next one is about to start
-  const mins = (x) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
-  const startsIn = upcoming && upcoming.date === t && PARA_TIMES[upcoming.para] ? mins(PARA_TIMES[upcoming.para][0]) - mins(now) : Infinity;
-  const gap = !running && startsIn > 30 ? gapList.find((e) => e.date === t) : null;
-  const gapAction = !gap ? null : gap.session ? h("button", { type: "button", class: "primary", text: "Davomatni tugatish", onclick: () => { location.hash = "#/dars/" + gap.session.id; } })
-    : h("button", { type: "button", class: "primary", text: "Davomatni boshlash", onclick: () => startCourse(gap) });
-  const siteLink = upcoming && upcoming.kind === "site" && upcoming.date === t && upcoming.lesson.url
-    ? h("a", { class: "button primary", href: SITE + upcoming.lesson.url, target: "_blank", rel: "noopener", text: "Saytda ochish" }) : null;
+  // today's lessons; on a free day, the next teaching day's, so the page still says what comes
+  let day = entries, dayDate = t;
+  for (let i = 1; !day.length && i <= 7; i++) { dayDate = shiftDay(t, i); day = entriesFor([dayDate], ctx).sort((a, b) => a.para - b.para); }
+  // the live step: the first lesson still waiting for something (attendance now, or the next one)
+  const open = day.find((e) => !taken(e) && !(e.kind === "site" && Timetable.siteStatus(e.lesson, ctx, t, now) === "unknown"));
+  const doneCount = entries.filter(taken).length;
+  const planSheet = h("section", { class: "card flush", "aria-labelledby": "plan-h" },
+    h("div", { class: "card-head" }, h("h2", { id: "plan-h", text: dayDate === t ? "Bugungi reja" : capital(relDay(dayDate) || longDay(dayDate)) + " rejasi" }),
+      h("span", { class: "muted", text: !day.length ? "" : dayDate === t ? doneCount + " / " + entries.length + " davomat olingan" : "Bugun dars yo'q" })),
+    day.length ? h("ol", { class: "plain steps" }, day.map((e, i) => planStep(m, e, i + 1, e === open)))
+      : h("p", { class: "empty-line", text: "Yaqin kunlarda dars yo'q. Jadval yangilansa, shu yerda chiqadi." }));
 
-  const todayCard = h("section", { class: "card today-card" },
-    gap ? nextHero(gap, t, now, gapAction, gap.session ? "Dars tugadi, davomat tugatilmagan" : "Dars tugadi, davomat olinmagan")
-      : upcoming ? nextHero(upcoming, t, now, nextAction || siteLink)
-      : h("section", { class: "today-top empty" }, h("div", { class: "hero-body" }, h("h2", { text: "Yaqin kunlarda dars yo'q" }), h("p", { class: "hero-meta", text: "Jadval yangilansa, keyingi dars shu yerda chiqadi." }))));
+  const queue = h("section", { class: "card flush", "aria-labelledby": "todo-h" },
+    h("div", { class: "card-head" }, h("h2", { id: "todo-h", text: "Navbat" }), urgent.length ? h("span", { class: "badge", text: urgent.length + " shoshilinch" }) : null),
+    h("div", { class: "card-body" }, !urgent.length && !later.length ? h("p", { class: "all-clear" }, icon("check"), "Hammasi joyida")
+      : taskList([...urgent, ...later].slice(0, 5)),
+      urgent.length + later.length > 5 ? h("a", { class: "list-more", href: "#/kutayotgan", text: "Hammasini ko'rish" }) : null));
 
-  // ---- this week, day by day
+  // ---- this week as six answer bubbles: filled when the day's lessons are all taken
   const monday = shiftDay(t, -((dowOf(t) + 6) % 7));
-  const week = [0, 1, 2, 3, 4, 5, 6].map((i) => shiftDay(monday, i)), weekEntries = entriesFor(week, ctx);
+  const week = [0, 1, 2, 3, 4, 5].map((i) => shiftDay(monday, i)), weekEntries = entriesFor(week, ctx);
   const weekHeld = weekEntries.filter((e) => paraOver(e, t, now)).length * HOURS_PER_PARA, weekAll = weekEntries.length * HOURS_PER_PARA;
-  // ---- the course group's attendance
-  const fin = sessions.filter((x) => x.finished_at && x.total > 0).sort((a, b) => b.date.localeCompare(a.date) || b.started_at - a.started_at);
-  const rateOf = (list) => (list.length ? 100 * list.reduce((n, x) => n + x.came / x.total, 0) / list.length : null);
+  const dayBubble = (d) => {
+    const list = weekEntries.filter((e) => e.date === d), past = list.filter((e) => paraOver(e, t, now));
+    const all = list.length && list.every(taken), gap = past.some((e) => !taken(e) && !(e.kind === "site" && Timetable.siteStatus(e.lesson, ctx, t, now) === "unknown"));
+    const word = !list.length ? "dars yo'q" : all ? "davomat olingan" : gap ? "davomat olinmagan" : "kutilmoqda";
+    return h("li", { class: "day" + (all ? " done" : gap ? " missed" : !list.length ? " free" : "") + (d === t ? " today" : ""), title: capital(weekday(d)) + ": " + word },
+      h("span", { class: "bubble", "aria-hidden": "true" }), h("span", { class: "day-letter", "aria-hidden": "true", text: DAY_SHORT[dowOf(d)] }),
+      h("span", { class: "sr-only", text: weekday(d) + ": " + word }));
+  };
+  const weekSheet = h("section", { class: "card flush", "aria-labelledby": "week-h" },
+    h("div", { class: "card-head" }, h("h2", { id: "week-h", text: "Bu hafta" }), h("a", { href: "#/jadval", text: "Jadval" })),
+    h("div", { class: "card-body" },
+      h("p", {}, h("b", { class: "figure num", text: String(weekHeld) }), h("span", { class: "muted", text: " / " + weekAll + " soat o'tildi" })),
+      h("ul", { class: "plain week-bubbles" }, week.map(dayBubble))));
 
-  // ---- totals stay quiet: one row of linked figures, each said in full on its own page
-  const attRate = fin.length ? rateOf(fin) : null;
+  // ---- totals stay quiet: one ruled strip of linked figures, each said in full on its own page
+  const fin = sessions.filter((x) => x.finished_at && x.total > 0);
+  const attRate = fin.length ? 100 * fin.reduce((n, x) => n + x.came / x.total, 0) / fin.length : null;
   const fact = (href, label, value, note, tone) => h("a", { class: "fact" + (tone ? " " + tone : ""), href },
     h("span", { class: "fact-label", text: label }), h("b", { text: value }), note ? h("span", { class: "fact-note", text: note }) : null);
   const facts = h("nav", { class: "facts-strip", "aria-label": "Qisqacha" },
     fact("#/yuklama", "Yuklama", P ? pct1(P.all.pct) : "–", behind ? P.est + h1(behind) + " soat orqada" : P && P.all.expected !== null ? "rejada" : null, behind ? "warn" : null),
-    fact("#/jadval", "Bu hafta", weekAll ? weekHeld + " / " + weekAll + " soat" : "–", weekAll ? "o'tildi / jadvalda" : "dars yo'q"),
     fact("#/guruh", "Davomat", attRate !== null ? pct1(attRate) : "–", fin.length ? COURSE.group + " · " + fin.length + " ta dars" : "hali olinmagan"),
     fact("#/ustama", "Ustama", bonusNow.known ? hrs(bonusNow.value) + "%" : "–", bonus.count ? bonus.count + " ta band ochiq" : null, bonusClosing ? "bad" : null),
     fact("#/ilmiy-kpi", "Ilmiy KPI", score.toFixed(2), ready ? ready + " ta ish tayyor" : null));
 
   const S = Pace.semester(semester.start, semester.weeks, t);
-  const semMark = h("div", { class: "sem-mark" },
-    h("div", { class: "sem-mark-copy" },
-      h("b", { class: "mono", text: S.week ? S.week + "/" + S.weeks + " hafta" : "Semestr boshlanmagan" }),
-      S.week ? h("span", { class: "mono muted", text: S.day + "/" + S.total + " kun · " + S.left + " qoldi" }) : null));
-  const head = pageHead("Bugun", greetingUz() + " · " + capital(longDay(t)), semMark);
+  const head = pageHead("Bugun", [capital(longDay(t)), S.week ? S.week + "/" + S.weeks + "-hafta, " + S.left + " ish kuni qoldi" : "semestr boshlanmagan"].join(". ") + ".");
   const suppressAge = status.state === "expired" || status.state === "wrong_account";
-  show(suppressAge ? head : withAge(data, "unsaved", "Shundan keyin o'tgan darslar holati noma'lum.", head), todayCard, facts);
+  show(suppressAge ? head : withAge(data, "unsaved", "Shundan keyin o'tgan darslar holati noma'lum.", head),
+    h("div", { class: "lead" }, h("div", { class: "stack" }, planSheet), h("div", { class: "stack" }, queue, weekSheet)),
+    facts);
 }
 
 /* ------------------------------------------------------------ Kutayotgan: everything that waits, on one page */

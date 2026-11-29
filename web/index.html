@@ -6,60 +6,46 @@
 <meta name="color-scheme" content="light dark">
 <title>attendance</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#F4F4F6">
+<meta name="theme-color" content="#F6F7F5">
 <script src="/theme.js"></script>
-<link rel="preload" href="/fonts/geist-variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/onest-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
 <a class="skip" href="#view">Asosiy qismga o'tish</a>
 <div id="nav-progress" class="nav-progress" aria-hidden="true"></div>
-<div class="app">
-<header class="side">
-  <a class="brand" href="#/" aria-label="attendance, bosh sahifa">
-    <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-    <b class="brand-text">attendance</b>
-  </a>
-  <button type="button" id="open-palette" class="search-btn" aria-label="Qidirish (Ctrl K)">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM21 21l-4.3-4.3"/></svg>
-    <span class="search-text">Qidirish</span><kbd>Ctrl K</kbd>
-  </button>
-  <nav class="tabs" aria-label="Bo'limlar">
-      <a href="#/kutayotgan" data-nav="inbox" title="Kutayotgan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h5l1.5 3h5L16 13h5M5 5h14l2 8v6H3v-6z"/></svg><span class="nav-text">Kutayotgan</span><b id="inbox-badge" class="count" hidden></b></a>
-      <a href="#/" data-nav="home" title="Bugun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg><span class="nav-text">Bugun</span></a>
-      <a href="#/jadval" data-nav="schedule" title="Jadval"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4"/></svg><span class="nav-text">Jadval</span></a>
-      <p class="nav-label">Guruh</p>
-      <a href="#/guruh" data-nav="group" title="Kurs guruhi davomati"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M21 20v-2a4 4 0 0 0-3-3.9M15.5 3.1a3.5 3.5 0 0 1 0 6.8"/></svg><span class="nav-text"><span id="course-name"></span></span><b id="owed-badge" class="count calm" hidden></b></a>
-      <p class="nav-label">Hisobot</p>
-      <a href="#/yuklama" data-nav="load" title="Yuklama"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg><span class="nav-text">Yuklama</span></a>
-      <a href="#/ustama" data-nav="months" title="Ustama"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span class="nav-text">Ustama</span></a>
-      <a href="#/ilmiy-kpi" data-nav="kpi" title="Ilmiy KPI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4"/></svg><span class="nav-text">Ilmiy KPI</span></a>
-  </nav>
-  <div class="side-foot">
-    <a class="foot-link" href="#/sozlamalar" data-nav="settings" title="Sozlamalar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0M16 4v4M8 10v4M18 16v4"/></svg><span class="nav-text">Sozlamalar</span><b id="note-badge" class="count calm" hidden></b></a>
-    <div class="side-sync">
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="#/" aria-label="attendance, bosh sahifa"><span class="logo" aria-hidden="true"></span><span class="brand-text">attendance</span></a>
+    <nav class="tabs" aria-label="Bo'limlar">
+      <a href="#/" data-nav="home">Bugun</a>
+      <a href="#/kutayotgan" data-nav="inbox">Kutayotgan<b id="inbox-badge" class="count" hidden></b></a>
+      <a href="#/jadval" data-nav="schedule">Jadval</a>
+      <a href="#/guruh" data-nav="group" title="Kurs guruhi davomati"><span id="course-name"></span><b id="owed-badge" class="count calm" hidden></b></a>
+      <span class="nav-sep" aria-hidden="true"></span>
+      <a href="#/yuklama" data-nav="load">Yuklama</a>
+      <a href="#/ustama" data-nav="months">Ustama</a>
+      <a href="#/ilmiy-kpi" data-nav="kpi">Ilmiy KPI</a>
+    </nav>
+    <div class="top-tools">
       <a id="topbar-sync" class="topbar-pill" href="#/sozlamalar" hidden><span class="tb-dot" aria-hidden="true"></span><span id="topbar-sync-text"></span></a>
-      <button type="button" id="quick-sync" class="icon-pill sync-refresh" title="Hozir sinxronlash" aria-label="Hozir sinxronlash" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16M16 16h5v5"/></svg>
-      </button>
-    </div>
-    <div class="side-tools">
-      <a id="topbar-notes" class="icon-pill" href="#/bildirishnomalar" aria-label="Bildirishnomalar" title="Bildirishnomalar">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
-        <span id="topbar-note-dot" class="tb-badge" hidden></span>
-      </a>
-      <button type="button" id="theme-toggle" class="icon-pill" aria-label="Mavzuni almashtirish" title="Mavzuni almashtirish">
-        <svg id="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>
-        <span id="theme-toggle-label" class="sr-only">Tungi rejim</span>
-      </button>
-      <a class="icon-pill" href="/logout" title="Chiqish" aria-label="Chiqish"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></a>
+      <button type="button" id="open-palette" class="cmd-trigger" aria-label="Qidirish (Ctrl K)" title="Qidirish"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM21 21l-4.3-4.3"/></svg><kbd>Ctrl K</kbd></button>
+      <details id="more-menu" class="more-menu">
+        <summary aria-label="Boshqa sahifalar va sozlamalar">Yana<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span id="topbar-note-dot" class="tb-badge" hidden></span></summary>
+        <div class="more-panel">
+          <a id="topbar-notes" href="#/bildirishnomalar"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Bildirishnomalar<b id="note-badge" class="count calm" hidden></b></a>
+          <a href="#/sozlamalar"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M16 4v4M8 10v4M18 16v4"/></svg>Sozlamalar</a>
+          <button type="button" id="quick-sync" class="sync-refresh" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16M16 16h5v5"/></svg>Hozir sinxronlash</button>
+          <hr>
+          <button type="button" id="theme-toggle"><svg id="theme-toggle-icon" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg><span id="theme-toggle-label">Tungi rejim</span></button>
+          <a href="/logout"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Chiqish</a>
+        </div>
+      </details>
     </div>
   </div>
 </header>
-<aside id="list" class="listpane" aria-label="Ro'yxat" hidden></aside>
 <main id="view" tabindex="-1"></main>
-</div>
 <p id="msg" class="toast" role="alert" hidden></p>
 <div id="sr-announce" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="sr-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
@@ -109,7 +95,6 @@
 <script src="/lib/plans.js"></script>
 <script src="/lib/format.js"></script>
 <script src="/lib/questions.js"></script>
-<script src="/list.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

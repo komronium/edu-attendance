@@ -34,11 +34,11 @@ const csp = "default-src 'none'; script-src 'self'; style-src 'self'; font-src '
 const loginPage = `<!doctype html>
 <html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#F4F4F6"><title>attendance · Kirish</title>
+<meta name="theme-color" content="#F6F7F5"><title>attendance · Kirish</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><script src="/theme.js"></script><link rel="stylesheet" href="/css/tokens.css"><link rel="stylesheet" href="/app.css"></head>
 <body class="login"><div class="login-shell">
 <section class="login-hero" aria-label="attendance haqida">
-<div class="login-brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><b>attendance</b></div>
+<div class="login-brand"><span class="logo" aria-hidden="true"></span><b>attendance</b></div>
 <h1>O'qituvchining shaxsiy ish maydoni</h1>
 <p class="login-sub">Kunlik darslar, talaba davomati, yuklama sur'ati va ilmiy ko'rsatkichlar bir joyda.</p>
 <ul class="login-points plain">

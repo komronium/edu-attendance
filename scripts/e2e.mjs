@@ -290,32 +290,34 @@ const FLOWS = {
     if (!debts.items.some((x) => x.name === "Kechikkan Talaba")) out.push("the absence is not a debt");
     return out;
   },
-  // the list pane: a row opens its lesson beside the day, which stays in view
-  async "list opens a lesson beside the day"() {
-    await open("#/");
-    const out = [];
-    if (!(await evaluate(`!!document.querySelector('#list a.row-main[href^="#/dars/"]')`))) return ["no lesson row in the list"];
-    await evaluate(`document.querySelector('#list a.row-main[href^="#/dars/"]').click()`);
-    await sleep(1200);
-    const r = await evaluate(`({ hash: location.hash, shown: !document.getElementById("list").hidden, on: !!document.querySelector("#list .row.on"), roster: !!document.querySelector("#view table.roster") })`);
-    if (!/^#\/dars\/\d+$/.test(r.hash)) out.push("not on the lesson: " + r.hash);
-    if (!r.shown || !r.on) out.push("the list is gone or the row is not marked: " + JSON.stringify(r));
-    if (!r.roster) out.push("no roster beside the list");
-    return out;
-  },
-  // starting attendance takes the labelled button; the row itself starts nothing
-  async "only Boshlash starts attendance"() {
+  // Bugun: attendance starts only from its labelled button, and the step then leads to that lesson
+  async "only the plan button starts attendance"() {
     await open("#/");
     const count = () => evaluate(`fetch("/api/sessions").then((r) => r.json()).then((x) => x.sessions.length)`);
-    if (!(await evaluate(`!!document.querySelector("#list .row-act")`))) return ["no Boshlash button in the list"];
+    if (!(await evaluate(`!!document.querySelector(".steps .step")`))) return ["no plan steps on Bugun"];
     const before = await count(), out = [];
-    await evaluate(`document.querySelector("#list .row-act").closest(".row").querySelector(".row-main").click()`);
-    await sleep(500);
-    if ((await count()) !== before) out.push("clicking the row started a lesson");
-    await evaluate(`(() => { window.ask = async () => true; document.querySelector("#list .row-act").click(); })()`);
+    await evaluate(`document.querySelector(".steps .step .step-body").click()`);
+    await sleep(400);
+    if ((await count()) !== before) out.push("clicking a step started a lesson");
+    const button = await evaluate(`!!document.querySelector(".steps [data-start]")`);
+    if (!button) return out;   // today's lessons are already started in this demo
+    await evaluate(`(() => { window.ask = async () => true; document.querySelector(".steps [data-start]").click(); })()`);
     await sleep(1200);
-    if ((await count()) !== before + 1) out.push("Boshlash did not start a lesson");
+    if ((await count()) !== before + 1) out.push("the button did not start a lesson");
     if (!/^#\/dars\/\d+$/.test(await evaluate(`location.hash`))) out.push("not taken to the new lesson");
+    return out;
+  },
+  // the More menu opens, leads to its page and closes behind itself
+  async "more menu"() {
+    await open("#/");
+    await evaluate(`document.querySelector("#more-menu summary").click()`);
+    await sleep(200);
+    const out = [];
+    if (!(await evaluate(`document.getElementById("more-menu").open`))) return ["the menu did not open"];
+    await evaluate(`document.querySelector('#more-menu a[href="#/sozlamalar"]').click()`);
+    await sleep(900);
+    if ((await evaluate(`location.hash`)) !== "#/sozlamalar") out.push("not on the settings page");
+    if (await evaluate(`document.getElementById("more-menu").open`)) out.push("the menu stayed open");
     return out;
   },
   // FEAT-01: a new semester archives the students and folds the old lessons; run last, it changes the demo
