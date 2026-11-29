@@ -53,6 +53,7 @@ function h(tag, props, ...kids) {
 const ICONS = {
   check: ["M20 6 9 17l-5-5"],
   x: ["M18 6 6 18", "M6 6l12 12"],
+  undo: ["M9 14 4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 0 11H11"],
   back: ["m15 18-6-6 6-6"],
   forward: ["m9 18 6-6-6-6"],
   plus: ["M12 5v14", "M5 12h14"],
@@ -145,43 +146,6 @@ function studentAvatar(name, size = "md") {
   for (let i = 0; i < String(name).length; i++) hash = (hash * 31 + String(name).charCodeAt(i)) | 0;
   const idx = (Math.abs(hash) % 6) + 1;
   return h("span", { class: "avatar avatar-" + size + " av-" + idx, "aria-hidden": "true", text: letters });
-}
-function ringGauge({ pct: val = 0, size = 120, stroke = 10, tone = "primary", secondaryPct = 0, targetPct = null, valueText = "", subText = "" }) {
-  const NS = "http://www.w3.org/2000/svg";
-  const r = (size - stroke) / 2, c = 2 * Math.PI * r, cx = size / 2;
-  const v = Math.max(0, Math.min(100, Number(val) || 0));
-  const sec = Math.max(0, Math.min(100 - v, Number(secondaryPct) || 0));
-  const svg = document.createElementNS(NS, "svg");
-  for (const [k, a] of Object.entries({ viewBox: `0 0 ${size} ${size}`, width: size, height: size, class: "ring-svg", "aria-hidden": "true" })) svg.setAttribute(k, String(a));
-  const circle = (cls, attrs) => {
-    const el = document.createElementNS(NS, "circle");
-    el.setAttribute("class", cls);
-    el.setAttribute("cx", String(cx)); el.setAttribute("cy", String(cx)); el.setAttribute("r", String(r));
-    for (const [k, a] of Object.entries(attrs || {})) el.setAttribute(k, String(a));
-    return el;
-  };
-  svg.append(circle("ring-track", { "stroke-width": stroke }));
-  if (sec > 0.2) {
-    const subOff = c * (1 - (v + sec) / 100);
-    svg.append(circle("ring-arc-sub", { "stroke-width": stroke, "stroke-dasharray": c.toFixed(2), "stroke-dashoffset": subOff.toFixed(2) }));
-  }
-  const off = v > 0 ? c * (1 - v / 100) : c;
-  svg.append(circle("ring-arc tone-" + tone, { "stroke-width": stroke, "stroke-dasharray": c.toFixed(2), "stroke-dashoffset": off.toFixed(2) }));
-  if (targetPct !== null && targetPct !== undefined) {
-    const tVal = Math.max(0, Math.min(100, Number(targetPct) || 0));
-    const rad = ((tVal * 3.6 - 90) * Math.PI) / 180;
-    const tx = cx + r * Math.cos(rad), ty = cx + r * Math.sin(rad);
-    const dot = document.createElementNS(NS, "circle");
-    dot.setAttribute("class", "ring-target");
-    dot.setAttribute("cx", tx.toFixed(2)); dot.setAttribute("cy", ty.toFixed(2)); dot.setAttribute("r", String(Math.max(3, stroke * 0.42)));
-    svg.append(dot);
-  }
-  const wrap = h("div", { class: "ring-wrap" + (valueText === "" && subText === "" ? " compact" : "") }, svg,
-    valueText !== "" || subText !== "" ? h("div", { class: "ring-center" },
-      valueText !== "" ? h("b", { text: String(valueText) }) : null,
-      subText !== "" ? h("small", { text: String(subText) }) : null) : null);
-  wrap.style.setProperty("--ring-sz", size + "px");
-  return wrap;
 }
 function miniColumns(items, opts = {}) {
   const box = h("div", { class: "mini-cols" + (opts.refPct !== undefined ? " has-ref" : "") });
@@ -685,12 +649,11 @@ async function lessonView(id) {
   const show = painter(lessonView, id);   // paints only while this is still the page
   const [s] = await Promise.all([api("GET", "/api/sessions/" + id), loadPlans()]);
   const entry = sessionEntry(s), plan = planOf(entry);
-  const ringHost = h("div", { class: "roll-ring-box" });
+  const rateNow = h("span", { class: "muted small" });
   const big = h("b", { class: "big-count" });
   const absentList = h("div", { class: "absent-list" });
   const status = h("div", { role: "status", "aria-live": "polite", class: "stack" },
-    h("div", { class: "roll-ring-head" }, ringHost,
-      h("div", { class: "roll-ring-meta" }, big, h("span", { class: "muted small", text: s.finished_at ? "Davomat saqlangan" : "Faol ro'yxat" }))),
+    h("div", { class: "roll-ring-meta" }, big, rateNow),
     absentList);
   const togglers = new Map();
   let rosterMode = "all";
@@ -706,15 +669,14 @@ async function lessonView(id) {
     const total = s.students.length, came = s.students.filter((x) => x.present).length;
     const away = s.students.filter((x) => !x.present);
     const pctNow = total ? 100 * came / total : 0;
-    const tone = !total ? "primary" : pctNow < 75 ? "bad" : pctNow < 85 ? "warn" : "ok";
-    ringHost.replaceChildren(ringGauge({ pct: pctNow, size: 84, stroke: 8, tone, valueText: total ? Math.round(pctNow) + "%" : "–", subText: "" }));
+    rateNow.textContent = (total ? Math.round(pctNow) + "% · " : "") + (s.finished_at ? "davomat saqlangan" : "ro'yxat ochiq");
     big.replaceChildren(String(came), h("span", { class: "muted", text: " / " + total + " keldi" }));
     fAll.replaceChildren("Hammasi", h("span", { class: "seg-n", text: String(total) }));
     fAbs.replaceChildren("Kelmadi", h("span", { class: "seg-n", text: String(away.length) }));
     fPre.replaceChildren("Keldi", h("span", { class: "seg-n", text: String(came) }));
     absentList.replaceChildren(...(away.length
-      ? [h("p", { class: "label", text: "Kelmadi: " + away.length + " (qaytarish uchun bosing)" }),
-        h("div", { class: "absent-pills" }, away.map((x) => h("button", { type: "button", class: "absent-pill", title: x.name + ": keldi deb qaytarish", "aria-label": x.name + ": keldi deb qaytarish", onclick: () => togglers.get(x.id)?.() }, h("span", { text: x.name }), icon("check"))))]
+      ? [h("p", { class: "label", text: "Kelmadi: " + away.length }),
+        h("div", { class: "absent-pills" }, away.map((x) => h("button", { type: "button", class: "absent-pill", title: x.name + ": keldi deb qaytarish", "aria-label": x.name + ": keldi deb qaytarish", onclick: () => togglers.get(x.id)?.() }, h("span", { text: x.name }), icon("undo"))))]
       : [h("p", { class: "all-clear small" }, icon("check"), "Hamma talaba keldi")]));
   };
 
@@ -1078,7 +1040,6 @@ async function studentView(id) {
   const colCount = 4 + (graded ? 1 : 0) + (hasRetakeCol ? 1 : 0);
   const stateOf = (r) => r.present ? h("span", { class: "muted", text: "Keldi" }) : r.retake_at ? chip("Topshirdi", "ok", "check") : chip("Qarz", "bad", "x");
 
-  const stTone = !s.lessons ? "primary" : s.rate < 75 ? "bad" : s.rate < 85 ? "warn" : "ok";
   const profileHero = h("section", { class: "card profile-hero", "aria-label": "Talaba ko'rsatkichlari" },
     h("div", { class: "profile-id" },
       studentAvatar(s.name, "lg"),
@@ -1087,8 +1048,8 @@ async function studentView(id) {
           s.owed ? chip(s.owed + " ta qarz", "bad") : chip("Qarz yo'q", "ok", "check")),
         h("p", { class: "sub", text: s.lessons ? s.lessons + " ta darsda qatnashuv statistikasi" : "Hali darslar belgilanmagan" }))),
     h("div", { class: "profile-stats" },
-      ringGauge({ pct: s.rate, size: 86, stroke: 8, tone: stTone, valueText: pct(s.rate), subText: s.came + "/" + s.lessons }),
       h("div", { class: "profile-nums" },
+        tile("Davomat", s.lessons ? pct(s.rate) : "–", s.lessons ? s.came + " / " + s.lessons + " dars" : null),
         tile("Qoldirdi", s.missed), tile("Topshirdi", s.retaken), tile("Qolgan qarz", s.owed),
         s.graded ? tile("O'rtacha baho", fmtNum(s.average), "Jami: " + fmtNum(s.points)) : null)));
 
@@ -1293,7 +1254,7 @@ function courseCard(e, color) {
   const label = shortDate(e.date) + ", " + e.para + "-para";
   if (e.date > t) return h("button", { type: "button", class: "slot " + color, "aria-label": COURSE.subject + ", " + label + ": dars rejasi", onclick: () => openPlan(e, route) }, lines(planStateIfAny(planOf(e))));
   return h("button", { type: "button", class: "slot " + color + (over ? " is-missing" : ""), "aria-label": COURSE.subject + ", " + label + ": davomatni boshlash", onclick: () => startCourse(e) },
-    lines(over ? state("Olinmagan", null, "bad") : state("Davomatni boshlash", null, "active")));
+    lines(over ? state("Olinmagan", "x", "bad") : state("Davomatni boshlash", null, "active")));
 }
 // how far through the para the clock is, drawn across today's cell
 function nowLine(p, now) {
@@ -1308,7 +1269,7 @@ function siteCard(l, ctx, color, e) {
   const st = Timetable.siteStatus(l, ctx, today(), nowTime());
   const taken = st === "taken", coming = e && st === "coming";
   // "Noma'lum": the lesson ended after the site's list was last read, so the app cannot know
-  const status = coming ? planStateIfAny(planOf(e)) : taken ? state("Olingan", "check", "ok") : st === "missing" ? state("Olinmagan", null, "bad") : st === "unknown" ? state("Noma'lum", null, "unknown") : null;
+  const status = coming ? planStateIfAny(planOf(e)) : taken ? state("Olingan", "check", "ok") : st === "missing" ? state("Olinmagan", "x", "bad") : st === "unknown" ? state("Noma'lum", null, "unknown") : null;
   const lines = cardLines(l.subject, fmtType(l.type), l.group, fmtRoom(l.room), status);
   const cls = "slot " + color + (taken ? " taken" : st === "missing" ? " is-missing" : "");
   if (coming) return h("button", { type: "button", class: cls, "aria-label": l.subject + ", " + shortDate(l.date) + ", " + l.para + "-para: dars rejasi", onclick: () => openPlan(e, route) }, lines);
@@ -1408,10 +1369,9 @@ function nextHero(e, t, now, action, note) {
       h("b", { class: "mono", text: onDay ? (times ? times[0] : e.para + "-para") : date }),
       h("span", { class: "mono", text: onDay ? [e.para + "-para", times ? times.join("–") : ""].filter(Boolean).join(" · ") : [capital(weekday), times && times[0], e.para + "-para"].filter(Boolean).join(" · ") })),
     h("div", { class: "hero-body" },
-      (isNow || note || activeCourse) ? h("p", { class: "hero-eyebrow" }, h("span", { text: label })) : null,
       h("h2", { text: cleanText(site ? e.lesson.subject : COURSE.subject) }),
       h("p", { class: "hero-meta", text: cleanText((site ? [fmtType(e.lesson.type), e.lesson.group, fmtRoom(e.lesson.room)] : [COURSE.type, COURSE.group, COURSE.room]).filter(Boolean).join(" · ")) }),
-      h("p", { class: "hero-line" }, h("span", { class: "hero-when", text: when }),
+      h("p", { class: "hero-line" }, h("span", { class: "hero-when", text: activeCourse ? "Davomat olinmoqda · " + when : when }),
         note ? null : [planState(plan), plan && plan.topic ? h("span", { class: "hero-topic", text: cleanText(plan.topic) }) : null])),
     h("div", { class: "hero-act" },
       action,
@@ -1460,9 +1420,12 @@ function clashBadge(c) {
   return h("span", { class: "clash-badge", title: "Bir vaqtda " + c.entries.length + " ta dars: " + clashNames(c).join(" va ") }, icon("alert"), "Ustma-ust");
 }
 // the clashes among the given entries, each one spelled out; null when there are none
-function clashNotice(list, title) {
+// in full on Jadval; elsewhere (href given) one line that links there, so a clash is said once
+function clashNotice(list, title, href) {
   const found = Timetable.clashes(list);
   if (!found.length) return null;
+  if (href) return h("section", { class: "notice-line bad", role: "alert" }, icon("alert"),
+    h("p", {}, h("b", { text: "Ustma-ust: " }), h("span", { text: found.length + " marta ikki dars bir vaqtda · " }), h("a", { href, text: "Jadvalda ko'rish" })));
   const rule = "Bir vaqtda ikki guruhga kira olmaysiz. Jadvalni o'quv bo'limi bilan aniqlang; o'tilmaydigan darsni jadvalda «Dars bo'lmadi» deb belgilang.";
   const one = (c) => [h("b", { text: clashWhen(c) }), " ", h("span", { text: clashNames(c).join(" va ") })];
   return h("section", { class: "notice-line bad", role: "alert", title: rule },
@@ -1757,7 +1720,7 @@ async function plansView(mode) {
   if (topicsOnly) courseSection.querySelectorAll(":scope > h2, :scope > .sub").forEach((x) => x.remove());
   if (topicsOnly) return show(withAge(data, "lessons", "Shundan keyin o'tgan darslar holati noma'lum.", pageHead("Mavzular", "O'tilgan mavzular semestr ro'yxatiga qarab. «Orqada» taxminiy: bir dars kuni bir mavzu deb hisoblanadi.")), courseSection);
   show(withAge(data, "lessons", "Shundan keyin o'tgan darslar holati noma'lum.", pageHead("Dars rejasi", headSub)),
-    clashNotice(coming, ""),
+    clashNotice(coming, "", "#/jadval"),
     h("section", { "aria-labelledby": "next-h", class: "stack" }, strip, dayHead,
       current.length ? dayTable(current) : emptyState("plan", "Keyingi " + PLAN_DAYS + " kunda dars yo'q", "Jadval yangilansa, rejalashtiriladigan darslar shu yerda chiqadi.", null, "primary")));
 }
@@ -2002,42 +1965,21 @@ async function loadView() {
       [["all", "Barcha guruhlar", lines.length], behindCount ? ["behind", "Orqada qolgan", behindCount] : null, noAttCount ? ["noatt", "Davomatsiz", noAttCount] : null].filter(Boolean)
         .map(([k, text, n]) => h("button", { type: "button", class: "seg", "aria-pressed": String(lf.filter === k), onclick: () => { lf.filter = k; loadView(); } }, text, h("span", { class: "seg-n", text: String(n) })))) : null);
 
-  // ---- V2 dual-panel Bento analytics: left ring gauge + overall pacing, right lesson-type breakdown & weekly tempo
+  // ---- the lead answers one question, "am I on pace?": one verdict, one figure, one bar; the rest is in the table
   const need = needPct(all);
   const queuedPct = all.plan ? 100 * sums.queued * HOURS_PER_PARA / all.plan : 0;
   const forecastP = h("p", { class: "forecast" });   // filled once facts are computed below
   const diffTone = verdictClass(all.diff);
-  const verdictBadge = all.diff === null ? null : h("span", { class: "chip " + (diffTone === " neg" ? "bad" : diffTone === " pos" ? "ok" : ""), text: verdictText(all.diff) });
-  const loadRingTone = diffTone === " neg" ? "bad" : diffTone === " pos" ? "ok" : "primary";
-  const ringEl = ringGauge({
-    pct: all.pct,
-    size: 132,
-    stroke: 12,
-    tone: loadRingTone,
-    secondaryPct: queuedPct,
-    targetPct: need,
-    valueText: Pace.fmt1(all.pct) + "%",
-    subText: "bajarildi",
-  });
-  const miniFact = (label, value, note) => h("div", { class: "load-stat" },
-    h("span", { class: "metric-label", text: label }),
-    h("b", { text: value }),
-    note ? h("small", { class: "muted", text: note }) : null);
   const hero = h("section", { class: "card load-gauge-card", "aria-label": "Umumiy yuklama" },
-    h("div", { class: "load-gauge-top" },
-      ringEl,
-      h("div", { class: "load-gauge-copy" },
-        h("div", { class: "pace-headline" }, verdictBadge),
-        all.diff === null ? h("p", { class: "muted", text: "Semestr rejasining bajarilgan qismi." })
-          : h("p", { class: "muted", text: "Shu kungacha " + est + h1(all.expected) + " soat kerak edi, " + h1(all.held) + " soat o'tildi" + (all.ofExpected === null ? "." : " (" + pct1(all.ofExpected) + ").") }),
-        forecastP,
-        h("div", { class: "pace-legend" }, h("span", {}, h("i", { class: "k-done" }), "O'tildi " + pct1(all.pct)),
-          sums.queued ? h("span", {}, h("i", { class: "k-soon" }), "Jadvalda " + hrs(sums.queued * HOURS_PER_PARA) + " soat") : null,
-          need === null ? null : h("span", {}, h("i", { class: "k-need" }), "Bugun kerak " + est + pct1(need))))),
-    h("div", { class: "load-gauge-stats" },
-      miniFact("Jami o'tildi", h1(all.held) + " soat", "reja " + est + h1(all.plan) + " soat"),
-      miniFact("Qoldi", est + h1(all.left) + " soat", sums.queued ? "jadvalda " + hrs(sums.queued * HOURS_PER_PARA) + " soat" : "jadvalda yo'q"),
-      all.expected !== null ? miniFact("Bugungacha kerak", est + h1(all.expected) + " soat", pct1(need) + " · " + (sums.noAtt ? hrs(sums.noAtt) + " davomatsiz" : "rejadan")) : null));
+    h("p", { class: "load-verdict" + diffTone, text: all.diff === null ? pct1(all.pct) + " bajarildi" : verdictText(all.diff) }),
+    h("p", { class: "load-verdict-sub", text: all.expected !== null
+      ? "Bugungacha " + h1(all.held) + " / " + est + h1(all.expected) + " soat o'tildi · semestr " + pct1(all.pct)
+      : h1(all.held) + " / " + est + h1(all.plan) + " soat o'tildi" }),
+    paceBar(all.pct, need, "big", queuedPct),
+    h("div", { class: "pace-legend" }, h("span", {}, h("i", { class: "k-done" }), "O'tildi " + pct1(all.pct)),
+      sums.queued ? h("span", {}, h("i", { class: "k-soon" }), "Jadvalda " + hrs(sums.queued * HOURS_PER_PARA) + " soat") : null,
+      need === null ? null : h("span", {}, h("i", { class: "k-need" }), "Bugun kerak " + est + pct1(need))),
+    forecastP);
 
   const W = P.weekly;
   const typeMixCard = h("section", { class: "card load-mix-card", "aria-label": "Yuklama ko'rsatkichlari" },
@@ -2356,30 +2298,25 @@ async function kpiView() {
   const hasAny = (b) => Number(b.count) > 0 || inBand(b) > 0;
   const row = (b) => h("tr", { class: hasAny(b) ? null : "off" },
     h("td", { class: "strong" }, b.name, b.min ? [" ", chip("Talab: " + b.min, Number(b.count) >= Number(b.min) ? "ok" : null)] : null, inBand(b) ? [" ", chip(inBand(b) + " ta jarayonda", "live")] : null),
-    h("td", { class: "num", text: b.weight }), h("td", { class: "num", text: b.count }), h("td", { class: "num strong", text: b.score }), h("td", { class: "num muted", text: b.limit }));
+    h("td", { class: "num", text: b.weight }), h("td", { class: "num", text: b.count }), h("td", { class: "num strong", text: b.score }), h("td", { class: "w-rate" }, Number(b.limit) > 0
+      ? h("span", { class: "rate" }, meter(100 * (Number(b.score) || 0) / Number(b.limit), Number(b.score) > 0 ? "ok" : null), h("b", { class: "muted", text: b.limit })) : h("span", { class: "muted", text: b.limit || "–" })));
   const others = kpi.papers.filter((p) => !works.some((w) => sameWork(p.title, w.title)));
 
   const worksCard = h("section", { class: "card flush", "aria-labelledby": "works-h" }, h("h2", { id: "works-h", class: "card-title", text: "Ishlarim" }),
     works.length ? h("ul", { class: "plain" }, works.map(workRow))
       : h("p", { class: "empty-line", text: "Hali ish qo'shilmagan. «Yangi ish» bilan boshlang: saytga yuklangunicha bo'lgan jarayonni shu yerda kuzatasiz." }));
   show(withAge(data, "kpi", "Saytdagi keyingi o'zgarishlar bu yerda ko'rinmaydi.", pageHead("Ilmiy KPI", "Ishlaringiz jarayoni va to'plangan ball", h("button", { type: "button", class: "primary", onclick: addWork }, icon("plus"), "Yangi ish"))),
-    // the lead: the score, requirement summary, and compact band breakdown bars
+    // the lead: the score and the requirement summary; each band's share of its cap is a meter in the table
     h("section", { class: "card kpi-hero", "aria-label": "Ball" },
       h("div", { class: "month-lead-top" },
         h("div", { class: "month-score-wrap" }, h("b", { class: "month-big", text: score.toFixed(2) }), h("span", { class: "month-unit", text: "ball" })),
         h("div", {}, h("p", { class: "strong", text: required.length ? (required.every((b) => Number(b.count) >= Number(b.min)) ? "Minimal talablar bajarilgan" : required.filter((b) => Number(b.count) < Number(b.min)).length + " ta minimal talab bajarilmagan") : "To'plangan ball" }),
-          h("p", { class: "muted", text: [approved + " ta ish saytda tasdiqlangan", works.length ? active.length + " ta jarayonda" + (ready.length ? ", " + ready.length + " tasi yuklashga tayyor" : "") : null].filter(Boolean).join(" · ") }))),
-      h("div", { class: "kpi-mini-bars" }, kpi.bands.filter((b) => Number(b.limit) > 0).map((b) => {
-        const s = Number(b.score) || 0, lim = Number(b.limit) || 1;
-        return h("div", { class: "kpi-mini-row" },
-          h("div", { class: "kpi-mini-head" }, h("span", { text: b.name }), h("b", { class: "mono", text: s + " / " + lim })),
-          meter(100 * s / lim, s > 0 ? "ok" : null));
-      }))),
+          h("p", { class: "muted", text: [approved + " ta ish saytda tasdiqlangan", works.length ? active.length + " ta jarayonda" + (ready.length ? ", " + ready.length + " tasi yuklashga tayyor" : "") : null].filter(Boolean).join(" · ") })))),
     works.length ? worksCard : null,
     h("div", { class: "split" },
       h("div", { class: "card flush" }, h("table", {},
         h("caption", { class: "sr-only", text: "Ilmiy KPI bandlari" }),
-        h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Band" }), ["Vazn", "Soni", "Ball", "Cheklov"].map((x) => h("th", { scope: "col", class: "num", text: x })))),
+        h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Band" }), ["Vazn", "Soni", "Ball"].map((x) => h("th", { scope: "col", class: "num", text: x })), h("th", { scope: "col", class: "w-rate", text: "Cheklovdan" }))),
         h("tbody", {}, [...kpi.bands.filter(hasAny), ...kpi.bands.filter((b) => !hasAny(b))].map(row)))),
       h("aside", { class: "rail sticky" },
         h("section", { class: "card", "aria-labelledby": "papers-h" }, h("h2", { id: "papers-h", text: "Saytdagi ishlar" }),
@@ -2557,26 +2494,25 @@ async function monthsView() {
 
   const left = month === thisMonth ? ustamaOpen(data, marks, month, progress) : null;
   // the lead: the confirmed percentage once, and what is still open, in one sentence
-  const openLine = left && left.count ? left.count + " ta band ochiq · " + hrs(left.points) + " ball · oy tugashiga " + left.days + " kun"
+  // when the month is closing, the red line above already says what is open: the lead then says progress only
+  const openLine = left && left.count && left.days <= 3 ? "Bandlarni " + (left.days <= 1 ? "bugun" : left.days + " kun ichida") + " yakunlang"
+    : left && left.count ? left.count + " ta band ochiq · " + hrs(left.points) + " ball · oy tugashiga " + left.days + " kun"
     : doable.length && doneCount === doable.length ? "Mening hamma bandlarim bajarilgan" : doable.length - doneCount + " ta band ochiq";
   const shownScore = onSite ? approved : pending;
   const recentMonths = months.slice(0, 6).reverse();
-  const monthCols = recentMonths.length >= 2 ? miniColumns(recentMonths.map((m, idx) => {
+  const monthCols = recentMonths.length >= 3 ? miniColumns(recentMonths.map((m, idx) => {
     const val = Math.min(100, parseFloat(m.percent) || 0);
     return { label: m.month.slice(0, 3), value: hrs(val) + "%", pct: val, tone: val >= 50 ? "ok" : "primary", active: idx === recentMonths.length - 1, title: m.month + ": " + m.percent };
   })) : null;
-  show(head,
+  // the month closing with open items is where money is lost: said first, in red
+  const closing = left && left.count && left.days <= 3 ? h("section", { class: "notice-line bad", role: "alert" }, icon("alert"),
+    h("p", {}, h("b", { text: "Oy " + (left.days <= 1 ? "ertaga" : left.days + " kundan keyin") + " yopiladi: " }), h("span", { text: left.count + " ta band ochiq, " + hrs(left.points) + " ball" }))) : null;
+  show(head, closing,
     h("section", { class: "card ustama-hero", "aria-label": "Oy natijasi" },
       h("div", { class: "ustama-lead" },
-        ringGauge({
-          pct: shownScore,
-          size: 108,
-          stroke: 10,
-          tone: "ok",
-          secondaryPct: onSite ? pending : 0,
-          valueText: hrs(shownScore) + "%",
-          subText: onSite ? "tasdiqlangan" : "kutilmoqda",
-        }),
+        h("div", { class: "ustama-figure" },
+          h("b", { class: "month-big", text: hrs(shownScore) + "%" }),
+          h("span", { class: "muted", text: onSite ? "tasdiqlangan" : "kutilmoqda" })),
         h("div", { class: "ustama-copy" },
           h("p", { class: "strong", text: openLine }),
           h("p", { class: "muted", text: (onSite ? "Tasdiqlangan ustama" : "Kutilayotgan ustama") + (onSite && pending ? " · +" + hrs(pending) + "% saytda kutilmoqda" : "") + (onSite && pending ? " · jami " + hrs(approved + pending) + "%" : "") }),
@@ -2746,17 +2682,20 @@ async function homeView() {
   // a student who has missed a quarter of the course's lessons is close to losing the subject
   const atRisk = students.filter((x) => x.active && x.lessons >= 4 && x.missed / x.lessons >= .25).length;
   const behind = P && P.all.diff !== null && P.all.diff <= -PARA_SLACK ? -P.all.diff : 0;
+  const bonusClosing = bonus.count && bonus.days <= 3;
   const tasks = [   // [link, icon, text]; the alert ones lead
+    // money is lost when the month closes with open items: that outranks everything else
+    bonusClosing ? ["#/ustama", "alert", "Ustama " + (bonus.days <= 1 ? "ertaga" : bonus.days + " kundan keyin") + " yopiladi: " + bonus.count + " ta band ochiq"] : null,
     // a sync that was never set up is a choice, not an emergency: it waits under "Keyinroq"
     syncText && status.state !== "none" ? ["#/sozlamalar", "alert", syncText] : null,
     // a clash that repeats every week is one item: the weekday and para, then its dates
     ...[...Map.groupBy(clashesAhead, (c) => weekday(c.date) + "|" + c.para).values()].map((list) => ["#/jadval", "alert",
-      "Ustma-ust: " + (list.length > 1 ? "har " + weekday(list[0].date) : capital(relDay(list[0].date) || weekday(list[0].date))) + ", " + list[0].para + "-para, " + list[0].entries.length + " ta dars bir vaqtda (" + list.map((c) => shortDate(c.date)).join(", ") + ")"]),
+      "Ustma-ust: " + (list.length > 1 ? "har " + weekday(list[0].date) : capital(relDay(list[0].date) || weekday(list[0].date))) + ", " + list[0].para + "-para"]),
     // both kinds of missing attendance are one item: the course's own lessons, then the site's
     (todo || gaps) ? ["#/jadval", "alert", "Davomat olinmagan: " + [todo ? COURSE.group + " · " + todo + " ta dars" : null, gaps ? "saytda · " + gaps + " ta dars" : null].filter(Boolean).join("; ")] : null,
     todayUnplanned.length ? ["#/reja", "alert", "Bugun " + paras(todayUnplanned) + ": reja yo'q"] : null,
     notes.unread ? ["#/bildirishnomalar", "alert", notes.unread + " ta yangi bildirishnoma"] : null,
-    bonus.count && bonus.days <= 7 ? ["#/ustama", "alert", "Ustama: " + bonus.count + " ta band ochiq, oy tugashiga " + bonus.days + " kun"] : null,
+    bonus.count && bonus.days > 3 && bonus.days <= 7 ? ["#/ustama", "alert", "Ustama: " + bonus.count + " ta band ochiq, oy tugashiga " + bonus.days + " kun"] : null,
     notReady ? ["#/reja", "clock", "Bugun " + notReady + " ta darsga hali tayyor emassiz"] : null,
     tomorrowUnplanned.length ? ["#/reja", "clock", "Ertangi " + paras(tomorrowUnplanned) + ": reja yo'q"] : null,
     behind ? ["#/yuklama", "clock", "Yuklama rejadan " + P.est + h1(behind) + " soat orqada"] : null,
@@ -2801,55 +2740,24 @@ async function homeView() {
   // ---- this week, day by day
   const monday = shiftDay(t, -((dowOf(t) + 6) % 7));
   const week = [0, 1, 2, 3, 4, 5, 6].map((i) => shiftDay(monday, i)), weekEntries = entriesFor(week, ctx);
-  const perDay = week.map((d) => { const list = weekEntries.filter((e) => e.date === d), held = list.filter((e) => paraOver(e, t, now)).length * HOURS_PER_PARA; return { d, held, soon: list.length * HOURS_PER_PARA - held }; })
-    .filter((x, i) => i < 5 || x.held + x.soon);
-  const weekHeld = perDay.reduce((n, x) => n + x.held, 0), weekAll = perDay.reduce((n, x) => n + x.held + x.soon, 0), top = Math.max(HOURS_PER_PARA, ...perDay.map((x) => x.held + x.soon));
+  const weekHeld = weekEntries.filter((e) => paraOver(e, t, now)).length * HOURS_PER_PARA, weekAll = weekEntries.length * HOURS_PER_PARA;
   // ---- the course group's attendance
   const fin = sessions.filter((x) => x.finished_at && x.total > 0).sort((a, b) => b.date.localeCompare(a.date) || b.started_at - a.started_at);
   const rateOf = (list) => (list.length ? 100 * list.reduce((n, x) => n + x.came / x.total, 0) / list.length : null);
 
-  // ---- V2 4-card Bento analytics row
+  // ---- totals stay quiet: one row of linked figures, each said in full on its own page
   const attRate = fin.length ? rateOf(fin) : null;
-  const recentFin = fin.slice(0, 7).reverse();
-  const loadRingTone = P && P.all.diff !== null && P.all.diff <= -PARA_SLACK ? "bad" : "ok";
-  const semBento = h("a", { class: "bento bento-ring", href: "#/yuklama" },
-    ringGauge({ pct: P ? P.all.pct : 0, size: 70, stroke: 7, tone: loadRingTone, targetPct: P ? needPct(P.all) : null, valueText: P ? Math.round(P.all.pct) + "%" : "–" }),
-    h("div", { class: "bento-meta" },
-      h("span", { class: "fact-label", text: "Semestr yuklama" }),
-      h("b", { text: P ? pct1(P.all.pct) : "–" }),
-      P && P.all.expected !== null ? h("span", { class: "fact-note", text: "kerak ~" + pct1(needPct(P.all)) }) : null));
-  const weekBento = h("a", { class: "bento bento-bars", href: "#/jadval" },
-    h("div", { class: "bento-top" },
-      h("div", {}, h("span", { class: "fact-label", text: "Bu hafta" }), h("b", { text: weekAll ? weekHeld + " / " + weekAll + " soat" : "–" })),
-      h("span", { class: "fact-note", text: weekAll ? "o'tildi / jadvalda" : "dars yo'q" })),
-    miniColumns(perDay.map((x) => ({
-      label: DAY_SHORT[dowOf(x.d)],
-      pct: 100 * x.held / top,
-      subPct: 100 * x.soon / top,
-      tone: x.d === t ? "primary" : "info",
-      active: x.d === t,
-      title: capital(weekday(x.d)) + ": " + x.held + " / " + (x.held + x.soon) + " soat",
-    }))));
-  const attBento = h("a", { class: "bento bento-bars", href: "#/guruh" },
-    h("div", { class: "bento-top" },
-      h("div", {}, h("span", { class: "fact-label", text: "Davomat · " + COURSE.group }), h("b", { text: attRate !== null ? pct1(attRate) : "–" })),
-      fin.length ? h("span", { class: "fact-note", text: fin.length + " ta dars" }) : null),
-    recentFin.length ? miniColumns(recentFin.map((s) => {
-      const r = 100 * s.came / s.total;
-      return { label: String(Number(s.date.slice(8, 10))), pct: r, tone: r < 75 ? "bad" : r < 85 ? "warn" : "ok", title: dayText(s.date) + ": " + s.came + "/" + s.total + " (" + Math.round(r) + "%)" };
-    })) : h("span", { class: "fact-note", text: "Hali davomat olinmagan" }));
-  const bonusSplit = h("div", { class: "bento bento-split" },
-    h("a", { class: "bento-half", href: "#/ustama" },
-      h("div", { class: "bento-half-copy" }, h("span", { class: "fact-label", text: "Ustama" }), h("b", { text: bonusNow.known ? hrs(bonusNow.value) + "%" : "–" })),
-      bonus.count ? h("small", { class: "muted", text: bonus.count + " ochiq" }) : null),
-    h("a", { class: "bento-half", href: "#/ilmiy-kpi" },
-      h("div", { class: "bento-half-copy" }, h("span", { class: "fact-label", text: "Ilmiy KPI" }), h("b", { text: score.toFixed(2) })),
-      ready ? h("small", { class: "muted", text: ready + " tayyor" }) : null));
-  const facts = h("nav", { class: "bento-row", "aria-label": "Qisqacha" }, semBento, weekBento, attBento, bonusSplit);
+  const fact = (href, label, value, note, tone) => h("a", { class: "fact" + (tone ? " " + tone : ""), href },
+    h("span", { class: "fact-label", text: label }), h("b", { text: value }), note ? h("span", { class: "fact-note", text: note }) : null);
+  const facts = h("nav", { class: "facts-strip", "aria-label": "Qisqacha" },
+    fact("#/yuklama", "Yuklama", P ? pct1(P.all.pct) : "–", behind ? P.est + h1(behind) + " soat orqada" : P && P.all.expected !== null ? "rejada" : null, behind ? "warn" : null),
+    fact("#/jadval", "Bu hafta", weekAll ? weekHeld + " / " + weekAll + " soat" : "–", weekAll ? "o'tildi / jadvalda" : "dars yo'q"),
+    fact("#/guruh", "Davomat", attRate !== null ? pct1(attRate) : "–", fin.length ? COURSE.group + " · " + fin.length + " ta dars" : "hali olinmagan"),
+    fact("#/ustama", "Ustama", bonusNow.known ? hrs(bonusNow.value) + "%" : "–", bonus.count ? bonus.count + " ta band ochiq" : null, bonusClosing ? "bad" : null),
+    fact("#/ilmiy-kpi", "Ilmiy KPI", score.toFixed(2), ready ? ready + " ta ish tayyor" : null));
 
   const S = Pace.semester(semester.start, semester.weeks, t);
   const semMark = h("div", { class: "sem-mark" },
-    ringGauge({ pct: 100 * S.frac, size: 38, stroke: 4.5, tone: "primary" }),
     h("div", { class: "sem-mark-copy" },
       h("b", { class: "mono", text: S.week ? S.week + "/" + S.weeks + " hafta" : "Semestr boshlanmagan" }),
       S.week ? h("span", { class: "mono muted", text: S.day + "/" + S.total + " kun · " + S.left + " qoldi" }) : null));

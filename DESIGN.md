@@ -21,7 +21,8 @@ Tokens live in `web/css/tokens.css`, light and dark; the dark values are written
 | `--bg` / `--bg-side` / `--bg-sunk` / `--bg-raise` | page; top bar; hover, tracks, table header, segments; floating surfaces |
 | `--line` / `--line-strong` / `--control` | hairlines; button borders; input and select borders (3:1 or better) |
 | `--text` / `--muted` | text (17.9:1 / 6.0:1 on white) |
-| `--accent` | the one primary action, links, selection, meters |
+| `--accent` | selection, active and current states: ink, the same as the primary button |
+| `--link` | the only blue: inline links and keyboard focus |
 | `--ok` / `--warn` / `--bad` and `*-soft` | taken or confirmed; old or estimated; needs action now |
 | `--c1`..`--c8` | subject colours: only the timetable and the teaching load |
 
@@ -31,15 +32,20 @@ Red is only for what can be acted on now. A problem is one `.notice-line` (icon,
 
 Geist (variable, self-hosted in `web/fonts/geist-variable.woff2`, OFL). Sizes in `web/css/tokens.css`: `--t-metric` 38, `--t-title` 32 at weight 600 and -0.045em, `--t-stat` 24, `--t-head` 18, `--t-body` 16, `--t-small` and `--t-label` 14, `--t-micro` 13; bold is weight 650. Figures are proportional by default (Inter, the previous face, widened hyphens under `tnum`), and tabular digits are set only on numbers that stack or tick (`td.num`, big figures, counters; the list sits under `.mono` in `app.css`). Codes, times and rooms use the UI face, not monospace; `--font-mono` is only for `.kbd-sm`. A 4px grid (`--s1`..`--s8`). Radii 6 / 8 / 12 / 16, and full for pills and counters. Light is a #FAFAFA page with white surfaces and #EAEAEA hairlines; dark is black with #111 surfaces. Cards are flat: a hairline and no shadow. The primary button is black in light and near-white in dark. Notices (`.notice-line`, `.missing`) are surface lines with a coloured icon and lead word, never tinted banners.
 
-The one memorable element is the home lead (`.today-card`): the only dark slab on a light page, with the lesson time at 52 px. It re-points the colour tokens on itself, so its children need no dark-specific rules; in dark mode it is a raised #161616 panel.
+The one memorable element is the home lead (`.today-card`): always the inverse of the page, a black slab in light and a white one in dark, with the lesson time at 52 px in the slab's own text colour (never red; the status line and the button carry the state). It re-points the colour tokens on itself, so its children need no theme-specific rules.
 
 ## Components
 
-- `.facts-strip` / `.fact`: totals as one quiet row, each a link to its page. Replaces stat cards and tiles on the home page and the load page.
+- `.facts-strip` / `.fact`: totals as one quiet row of five linked figures under the home slab (Yuklama, Bu hafta, Davomat, Ustama, Ilmiy KPI). No charts or rings on home; a figure turns amber or red only when its page needs action.
+- No progress rings anywhere: a figure is a number (`.month-big`, `.load-verdict`), a share is a straight bar (`.pace-bar`, `.meter`).
+- Yuklama leads with one verdict (`.load-verdict`: `N soat orqadasiz`), one line of hours, and one pace bar; the per-group numbers live in the table. Ilmiy KPI's share of each cap is a meter in the table's *Cheklovdan* column.
+- Ustama: when the month closes within three days with open items, a red `.notice-line` (`Oy ertaga yopiladi: …`) leads the page, and the same item leads home's Navbat.
+- A clash is written in full only on Jadval; Reja and home say it in one line that links there.
+- Avatars and the Og'zaki / Masala tags are neutral: colour on them read as a status.
 - `.month-lead`: the lead of Ustama and Ilmiy KPI: one big figure and one sentence.
 - `.notice-line` (`.bad`, `.warn`): one-line notices. A clash is `Ustma-ust: <when> <what>`; several fold into a list.
 - `.subnav`: underline tabs for a shared top-bar tab, with a count pill where one matters.
-- Roll call (`.roster`): a present student is a quiet check; an absent one is red with the word *Kelmadi*; the grade column is drawn only when someone has a grade or the teacher turns it on; two columns from 1200px for groups over 16. Arrows walk rows, Ctrl+Enter finishes.
+- Roll call (`.roster`): a present student is a quiet check (green icon, grey word); the absent pill restores with an undo icon; an absent one is red with the word *Kelmadi*; the grade column is drawn only when someone has a grade or the teacher turns it on; two columns from 1200px for groups over 16. Arrows walk rows, Ctrl+Enter finishes.
 - `.today-card` (home lead): the next lesson, today's list as rows with a subject-colour edge, a footer. `.attention` is titled *Navbat*; alerts lead, the rest under *Keyinroq*.
 - `.slot` (timetable card): a 3px subject-colour edge, 10% tint, 22% when taken; status is coloured text, no red ring. `.pace-bar`: a track with a 2px marker where the calendar says the plan should be.
 - `.day-strip` (Ro'yxat): the next seven days with lessons as day buttons; the pressed one opens below.

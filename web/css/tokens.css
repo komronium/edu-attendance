@@ -98,12 +98,13 @@
     --ink: var(--p-ink-850);
     --ink-text: var(--p-white);
     --ink-hover: #383838;
-    --accent: var(--p-cobalt-700);
+    --accent: var(--p-ink-900);         /* selection, active and current: ink, like the primary button */
     --accent-text: var(--p-white);
-    --accent-soft: var(--p-cobalt-50);
-    --accent-border: var(--p-cobalt-200);
-    --accent-hover: var(--p-cobalt-800);
-    --ring: rgb(29 78 216 / .22);
+    --accent-soft: var(--p-paper-100);
+    --accent-border: var(--p-ink-300);
+    --accent-hover: var(--p-ink-650);
+    --link: var(--p-cobalt-700);        /* the only blue: inline links and keyboard focus */
+    --ring: rgb(10 10 10 / .1);
 
     /* semantic status */
     --status-success-fg: var(--p-green-700);
@@ -126,13 +127,13 @@
     --status-info-bg: var(--p-sky-50);
     --status-info-border: var(--p-sky-200);
 
-    /* deterministic student avatar pastels (zero purple, AA >= 4.5:1) */
-    --av1-bg: #EFF6FF; --av1-fg: #1D4ED8;
-    --av2-bg: #ECFDF3; --av2-fg: #0E6E3B;
-    --av3-bg: #FFF7E6; --av3-fg: #9A4D00;
-    --av4-bg: #F0F9FF; --av4-fg: #0369A1;
-    --av5-bg: #FFF1F2; --av5-fg: #BE123C;
-    --av6-bg: #F1F5F9; --av6-fg: #334155;
+    /* student avatars: one neutral pair (colour here read as a status) */
+    --av1-bg: var(--bg-subtle); --av1-fg: var(--text-secondary);
+    --av2-bg: var(--bg-subtle); --av2-fg: var(--text-secondary);
+    --av3-bg: var(--bg-subtle); --av3-fg: var(--text-secondary);
+    --av4-bg: var(--bg-subtle); --av4-fg: var(--text-secondary);
+    --av5-bg: var(--bg-subtle); --av5-fg: var(--text-secondary);
+    --av6-bg: var(--bg-subtle); --av6-fg: var(--text-secondary);
 
     /* hairlines carry structure; shadows are a whisper of elevation */
     --shadow-window: 0 1px 2px rgb(15 17 21 / .04), 0 4px 16px -8px rgb(15 17 21 / .06);
@@ -243,10 +244,11 @@
     --ink: #EDEDED;
     --ink-text: #0A0A0A;
     --ink-hover: var(--p-white);
-    --accent: var(--p-cobalt-400);
-    --accent-soft: var(--p-cobalt-950);
-    --accent-border: var(--p-cobalt-900);
-    --ring: rgb(96 165 250 / .28);
+    --accent: var(--p-graph-text-100);
+    --accent-soft: var(--p-graph-700);
+    --accent-border: var(--p-graph-line-strong);
+    --link: var(--p-cobalt-400);
+    --ring: rgb(255 255 255 / .16);
 
     /* semantic status */
     --status-success-fg: #4ADE80;
@@ -268,13 +270,13 @@
     --status-info-fg: #7DD3FC;
     --status-info-bg: #132A3A;
 
-    /* dark avatar pastels (zero purple, AA >= 4.5:1) */
-    --av1-bg: #15253E; --av1-fg: #93C5FD;
-    --av2-bg: #132B20; --av2-fg: #6EE7B7;
-    --av3-bg: #2F2312; --av3-fg: #FCD34D;
-    --av4-bg: #132A3A; --av4-fg: #7DD3FC;
-    --av5-bg: #361923; --av5-fg: #FDA4AF;
-    --av6-bg: #232938; --av6-fg: #CBD5E1;
+    /* student avatars follow the neutral pair */
+    --av1-bg: var(--bg-subtle); --av1-fg: var(--text-secondary);
+    --av2-bg: var(--bg-subtle); --av2-fg: var(--text-secondary);
+    --av3-bg: var(--bg-subtle); --av3-fg: var(--text-secondary);
+    --av4-bg: var(--bg-subtle); --av4-fg: var(--text-secondary);
+    --av5-bg: var(--bg-subtle); --av5-fg: var(--text-secondary);
+    --av6-bg: var(--bg-subtle); --av6-fg: var(--text-secondary);
 
     /* flat dark surfaces */
     --shadow-window: 0 0 0 1px rgb(255 255 255 / .02);
