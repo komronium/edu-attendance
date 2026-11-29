@@ -290,6 +290,34 @@ const FLOWS = {
     if (!debts.items.some((x) => x.name === "Kechikkan Talaba")) out.push("the absence is not a debt");
     return out;
   },
+  // the list pane: a row opens its lesson beside the day, which stays in view
+  async "list opens a lesson beside the day"() {
+    await open("#/");
+    const out = [];
+    if (!(await evaluate(`!!document.querySelector('#list a.row-main[href^="#/dars/"]')`))) return ["no lesson row in the list"];
+    await evaluate(`document.querySelector('#list a.row-main[href^="#/dars/"]').click()`);
+    await sleep(1200);
+    const r = await evaluate(`({ hash: location.hash, shown: !document.getElementById("list").hidden, on: !!document.querySelector("#list .row.on"), roster: !!document.querySelector("#view table.roster") })`);
+    if (!/^#\/dars\/\d+$/.test(r.hash)) out.push("not on the lesson: " + r.hash);
+    if (!r.shown || !r.on) out.push("the list is gone or the row is not marked: " + JSON.stringify(r));
+    if (!r.roster) out.push("no roster beside the list");
+    return out;
+  },
+  // starting attendance takes the labelled button; the row itself starts nothing
+  async "only Boshlash starts attendance"() {
+    await open("#/");
+    const count = () => evaluate(`fetch("/api/sessions").then((r) => r.json()).then((x) => x.sessions.length)`);
+    if (!(await evaluate(`!!document.querySelector("#list .row-act")`))) return ["no Boshlash button in the list"];
+    const before = await count(), out = [];
+    await evaluate(`document.querySelector("#list .row-act").closest(".row").querySelector(".row-main").click()`);
+    await sleep(500);
+    if ((await count()) !== before) out.push("clicking the row started a lesson");
+    await evaluate(`(() => { window.ask = async () => true; document.querySelector("#list .row-act").click(); })()`);
+    await sleep(1200);
+    if ((await count()) !== before + 1) out.push("Boshlash did not start a lesson");
+    if (!/^#\/dars\/\d+$/.test(await evaluate(`location.hash`))) out.push("not taken to the new lesson");
+    return out;
+  },
   // FEAT-01: a new semester archives the students and folds the old lessons; run last, it changes the demo
   async "zz new semester"() {
     await open("#/kabinet");

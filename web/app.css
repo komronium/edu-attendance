@@ -418,7 +418,7 @@
   .lesson-extras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
   /* beside the list the detail is narrow: a side rail drops under the page's main content */
   main { container: detail / inline-size; }
-  @container detail (max-width: 880px) {
+  @container detail (max-width: 1040px) {
     .split, .split.left { grid-template-columns: minmax(0, 1fr); }
     .rail.sticky { position: static; }
   }
