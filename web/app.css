@@ -472,6 +472,9 @@
   .cal-num.is-today { background: var(--ink); color: var(--ink-text); }
   .timetable th .cal-mon { display: block; color: var(--text-muted); font-size: var(--t-micro); font-weight: var(--fw-medium); margin-top: 2px; }
   .timetable thead th.past { color: var(--text-muted); }
+  /* past days recede (after Notion Calendar): today and what is coming carry the week; a hover brings a card back */
+  .timetable td.past .slot { opacity: .62; transition: opacity .14s var(--ease-out); }
+  .timetable td.past .slot:hover, .timetable td.past .slot:focus-visible, .timetable td.past.clash .slot { opacity: 1; }
   .timetable thead th.today { color: var(--accent); box-shadow: inset 0 2.5px 0 var(--accent); background: color-mix(in srgb, var(--accent-soft) 60%, var(--bg-subtle)); }
   .timetable thead th.today .cal-mon { color: var(--accent); font-weight: var(--fw-semibold); }
   .timetable .para-col { width: 112px; border-left: 0; }
@@ -539,7 +542,7 @@
   .timetable .state-line .full { display: none; }
   .timetable .state-line .short { display: inline; }
   .slot .state-line { line-height: 1.45; }
-  .state-line .icon { width: 13px; height: 13px; stroke-width: 2.6; }
+  .state-line .icon { width: 14px; height: 14px; stroke-width: 2; }
   .state-line.active { color: var(--accent); }
   .state-line.warn { color: var(--status-warning-fg); }
   .state-line.ok { color: var(--status-success-fg); }
@@ -837,7 +840,6 @@
   .day-row .slot-foot .slot-room { grid-area: room; display: inline-flex; align-items: center; padding: 0; border-radius: 0; border: 0; background: transparent; color: var(--text-muted); font-size: var(--t-micro); font-weight: var(--fw-medium); }
   .day-row .slot-foot .state-line { grid-area: act; justify-self: end; min-width: 96px; justify-content: flex-end; font-size: var(--t-xs); }
   .day-row .slot .state-line.active { padding: 0; border-radius: 0; border: 0; background: transparent; color: var(--accent); font-weight: var(--fw-semibold); }
-  .day-row .slot .state-line.active::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 3px; flex: none; }
   .today-foot { display: flex; justify-content: space-between; gap: var(--s4); margin-top: auto; padding: 11px 22px; border-top: 1px solid var(--border-subtle); background: var(--bg-subtle); color: var(--text-muted); font-size: var(--t-xs); font-weight: var(--fw-medium); }
 
   .attention { display: grid; align-content: start; align-self: start; gap: 10px; }

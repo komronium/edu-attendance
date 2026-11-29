@@ -171,7 +171,7 @@
     --t-title: 2rem;        /* 32px */
     --t-stat: 1.5rem;       /* 24px */
     --t-head: 1.125rem;     /* 18px */
-    --t-body: 1rem;         /* 16px */
+    --t-body: .9375rem;     /* 15px: app text runs 13-15px in Linear, Vercel and Stripe */
     --t-small: .875rem;     /* 14px */
     --t-label: .875rem;     /* 14px */
     --t-micro: .8125rem;    /* 13px */

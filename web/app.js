@@ -54,6 +54,12 @@ const ICONS = {
   check: ["M20 6 9 17l-5-5"],
   x: ["M18 6 6 18", "M6 6l12 12"],
   undo: ["M9 14 4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 0 11H11"],
+  // lesson status glyphs, one family (after Linear's issue states): a path starting "F" is filled, "D" is dashed
+  "st-todo": ["M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z"],
+  "st-active": ["M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z", "FM12 7.2a4.8 4.8 0 0 1 0 9.6z"],
+  "st-done": ["M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z", "m8.4 12.3 2.4 2.4 4.8-5"],
+  "st-missed": ["M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z", "M9.6 9.6l4.8 4.8", "M14.4 9.6l-4.8 4.8"],
+  "st-unknown": ["DM12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z"],
   back: ["m15 18-6-6 6-6"],
   forward: ["m9 18 6-6-6-6"],
   plus: ["M12 5v14", "M5 12h14"],
@@ -78,8 +84,10 @@ function icon(name) {
   const NS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(NS, "svg");
   for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", class: "icon" })) svg.setAttribute(k, v);
-  for (const d of ICONS[name]) {
+  for (let d of ICONS[name]) {
     const p = document.createElementNS(NS, "path");
+    if (d[0] === "F") { p.setAttribute("fill", "currentColor"); p.setAttribute("stroke", "none"); d = d.slice(1); }
+    else if (d[0] === "D") { p.setAttribute("stroke-dasharray", "3.2 2.9"); d = d.slice(1); }
     p.setAttribute("d", d);
     svg.append(p);
   }
@@ -1250,11 +1258,11 @@ function courseCard(e, color) {
   const t = today(), s = e.session, over = paraOver(e, t, nowTime());
   const lines = (status) => cardLines(COURSE.subject, COURSE.type, COURSE.group, COURSE.room, status);
   if (s) return h("a", { class: "slot " + color + (s.finished_at ? " taken" : over ? " is-missing" : ""), href: "#/dars/" + s.id },
-    lines(s.finished_at ? state(s.came + "/" + s.total, "check", "ok") : over ? state("Tugatilmagan", null, "bad") : state("Olinmoqda", null, "active")));
+    lines(s.finished_at ? state(s.came + "/" + s.total, "st-done", "ok") : over ? state("Tugatilmagan", "st-active", "bad") : state("Olinmoqda", "st-active", "active")));
   const label = shortDate(e.date) + ", " + e.para + "-para";
   if (e.date > t) return h("button", { type: "button", class: "slot " + color, "aria-label": COURSE.subject + ", " + label + ": dars rejasi", onclick: () => openPlan(e, route) }, lines(planStateIfAny(planOf(e))));
   return h("button", { type: "button", class: "slot " + color + (over ? " is-missing" : ""), "aria-label": COURSE.subject + ", " + label + ": davomatni boshlash", onclick: () => startCourse(e) },
-    lines(over ? state("Olinmagan", "x", "bad") : state("Davomatni boshlash", null, "active")));
+    lines(over ? state("Olinmagan", "st-missed", "bad") : state("Davomatni boshlash", "st-todo", "active")));
 }
 // how far through the para the clock is, drawn across today's cell
 function nowLine(p, now) {
@@ -1269,7 +1277,7 @@ function siteCard(l, ctx, color, e) {
   const st = Timetable.siteStatus(l, ctx, today(), nowTime());
   const taken = st === "taken", coming = e && st === "coming";
   // "Noma'lum": the lesson ended after the site's list was last read, so the app cannot know
-  const status = coming ? planStateIfAny(planOf(e)) : taken ? state("Olingan", "check", "ok") : st === "missing" ? state("Olinmagan", "x", "bad") : st === "unknown" ? state("Noma'lum", null, "unknown") : null;
+  const status = coming ? planStateIfAny(planOf(e)) : taken ? state("Olingan", "st-done", "ok") : st === "missing" ? state("Olinmagan", "st-missed", "bad") : st === "unknown" ? state("Noma'lum", "st-unknown", "unknown") : null;
   const lines = cardLines(l.subject, fmtType(l.type), l.group, fmtRoom(l.room), status);
   const cls = "slot " + color + (taken ? " taken" : st === "missing" ? " is-missing" : "");
   if (coming) return h("button", { type: "button", class: cls, "aria-label": l.subject + ", " + shortDate(l.date) + ", " + l.para + "-para: dars rejasi", onclick: () => openPlan(e, route) }, lines);
@@ -1788,7 +1796,7 @@ async function scheduleView() {
     h("tfoot", {}, h("tr", {}, h("th", { scope: "row", class: "para-col", text: "Jami" }), shownDays.map(dayTotal))),
     h("tbody", {}, rows.map((p) => h("tr", { class: entries.some((e) => e.para === p) ? null : "quiet" },
       h("th", { scope: "row", class: "para-col" }, h("span", { class: "mono", text: p + "-para" }), PARA_TIMES[p] ? h("small", { class: "mono", text: PARA_TIMES[p].join("–") }) : null),
-      shownDays.map((d) => h("td", { class: (d === t ? "today" : "") + (d === t && nowPara(p) ? " now" : "") + (clashAt.has(d + "|" + p) ? " clash" : "") },
+      shownDays.map((d) => h("td", { class: (d === t ? "today" : d < t ? "past" : "") + (d === t && nowPara(p) ? " now" : "") + (clashAt.has(d + "|" + p) ? " clash" : "") },
         d === t && nowPara(p) ? nowLine(p, now) : null,
         clashAt.has(d + "|" + p) ? clashBadge(clashAt.get(d + "|" + p)) : null,
         entries.filter((e) => e.date === d && e.para === p).map((e) => mark(e.kind === "site" ? withCancel(siteCard(e.lesson, ctx, colorOf(e.lesson.subject), e), e) : e.session ? courseCard(e, colorOf(COURSE.subject)) : withCancel(courseCard(e, colorOf(COURSE.subject)), e), e)))))))));

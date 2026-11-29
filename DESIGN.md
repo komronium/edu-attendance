@@ -37,6 +37,9 @@ The one memorable element is the home lead (`.today-card`): always the inverse o
 ## Components
 
 - `.facts-strip` / `.fact`: totals as one quiet row of five linked figures under the home slab (Yuklama, Bu hafta, Davomat, Ustama, Ilmiy KPI). No charts or rings on home; a figure turns amber or red only when its page needs action.
+- Lesson status glyphs (after Linear's issue states), one family in `ICONS` used wherever a lesson's attendance state shows: `st-todo` empty circle, `st-active` half-filled (Olinmoqda, Tugatilmagan), `st-done` circle check (Olingan, N/M), `st-missed` circle cross (Olinmagan), `st-unknown` dashed circle (Noma'lum). The glyph plus the word carry the state; colour only adds to it.
+- Jadval: past days' cards recede to 62% opacity (after Notion Calendar); hover, focus or a clash brings one back. Today and the days ahead carry the week.
+- Text density follows Linear, Vercel and Stripe (13-15 px app text): `--t-body` is 15 px.
 - No progress rings anywhere: a figure is a number (`.month-big`, `.load-verdict`), a share is a straight bar (`.pace-bar`, `.meter`).
 - Yuklama leads with one verdict (`.load-verdict`: `N soat orqadasiz`), one line of hours, and one pace bar; the per-group numbers live in the table. Ilmiy KPI's share of each cap is a meter in the table's *Cheklovdan* column.
 - Ustama: when the month closes within three days with open items, a red `.notice-line` (`Oy ertaga yopiladi: …`) leads the page, and the same item leads home's Navbat.
