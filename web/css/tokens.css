@@ -1,5 +1,4 @@
-/* Design tokens — Academic Editorial Instrument (Light + Dark).
-   Crisp hairline geometry, zero purple/beige clichés, WCAG AA contrast on every pair. */
+/* Design tokens, light and dark. Hairline borders; WCAG AA contrast on every text pair. */
 
 @layer tokens, base, layout, components, views, responsive, accessibility;
 
@@ -9,19 +8,19 @@
 
     /* ---------------- Tier 1: Primitives ---------------- */
     --p-white: #FFFFFF;
-    --p-mist-100: #EEF1F5;
-    --p-paper-50: #F8F9FB;
-    --p-paper-100: #F1F3F7;
-    --p-paper-200: #E7EBF2;
-    --p-ink-150: #DDE2EC;
-    --p-ink-200: #E2E6EE;
-    --p-ink-300: #CBD2DF;
-    --p-ink-400: #8F99AD;
-    --p-ink-550: #525B6E;
-    --p-ink-650: #3B4354;
-    --p-ink-850: #151922;
-    --p-ink-900: #11151F;
-    --p-ink-950: #242A38;
+    --p-mist-100: #F1F2F4;
+    --p-paper-50: #FAFAFB;
+    --p-paper-100: #F3F4F6;
+    --p-paper-200: #EAECEF;
+    --p-ink-150: #E1E3E8;
+    --p-ink-200: #E8EAEE;
+    --p-ink-300: #D3D7DE;
+    --p-ink-400: #8A919E;
+    --p-ink-550: #565D6B;
+    --p-ink-650: #3A404C;
+    --p-ink-850: #14161B;
+    --p-ink-900: #0F1115;
+    --p-ink-950: #2A2E37;
 
     --p-obsidian: #0B0D11;
     --p-graph-950: #11141B;
@@ -81,7 +80,7 @@
     --bg-hover: var(--p-paper-200);
     --bg-active: var(--p-white);
     --bg-raise: var(--p-white);
-    --bg-topbar: rgb(248 249 251 / .9);
+    --bg-topbar: rgb(250 250 251 / .86);
 
     /* borders */
     --border-frame: var(--p-ink-150);
@@ -135,15 +134,12 @@
     --av5-bg: #FFF1F2; --av5-fg: #BE123C;
     --av6-bg: #F1F5F9; --av6-fg: #334155;
 
-    /* flat editorial shadows (hairlines carry hierarchy) */
-    --shadow-window: 0 1px 2px rgb(17 21 31 / .05);
-    --shadow-card: none;
-    --shadow-card-hover: none;
-    --shadow-side: none;
-    --shadow-btn: none;
-    --shadow-btn-hover: none;
-    --shadow-pill: 0 1px 2px rgb(17 21 31 / .06);
-    --shadow-overlay: 0 20px 48px -12px rgb(17 21 31 / .22), 0 0 0 1px rgb(17 21 31 / .08);
+    /* hairlines carry structure; shadows are a whisper of elevation */
+    --shadow-window: 0 1px 2px rgb(15 17 21 / .04), 0 4px 16px -8px rgb(15 17 21 / .06);
+    --shadow-card: 0 1px 2px rgb(15 17 21 / .04);
+    --shadow-card-hover: 0 1px 2px rgb(15 17 21 / .05), 0 6px 16px -10px rgb(15 17 21 / .14);
+    --shadow-pill: 0 1px 2px rgb(15 17 21 / .07), 0 0 0 1px rgb(15 17 21 / .04);
+    --shadow-overlay: 0 24px 56px -16px rgb(15 17 21 / .26), 0 0 0 1px rgb(15 17 21 / .07);
     --scrim: rgb(15 18 28 / .44);
     --toast-bg: var(--p-ink-900);
     --toast-fg: var(--p-white);
@@ -167,11 +163,11 @@
     --fw-regular: 400;
     --fw-medium: 500;
     --fw-semibold: 600;
-    --fw-bold: 700;
+    --fw-bold: 650;
     --track-body: 0em;
 
     --t-metric: 2.375rem;   /* 38px */
-    --t-title: 1.625rem;    /* 26px */
+    --t-title: 1.75rem;     /* 28px */
     --t-stat: 1.5rem;       /* 24px */
     --t-head: 1.125rem;     /* 18px */
     --t-body: 1rem;         /* 16px */
@@ -179,15 +175,15 @@
     --t-label: .875rem;     /* 14px */
     --t-micro: .8125rem;    /* 13px */
 
-    /* concentric radii (crisp editorial corners) */
+    /* radii */
     --r-sm: 6px;
     --r-md: 8px;
-    --r-lg: 12px;
-    --r-xl: 14px;
+    --r-lg: 14px;
+    --r-xl: 18px;
     --r-full: 999px;
 
     /* ---------------- Tier 3: Component Tokens ---------------- */
-    --pad: 22px;
+    --pad: 24px;
     --card-r: var(--r-lg);
     --card-pad: var(--pad);
     --h-sm: 32px;
@@ -201,43 +197,16 @@
     --measure: 68ch;
 
     /* ---------------- Backwards-compatible aliases ---------------- */
-    --bg: var(--bg-canvas);
-    --bg-side: var(--bg-shell);
     --bg-sunk: var(--bg-subtle);
-    --surface: var(--bg-surface);
-    --surface-2: var(--bg-subtle);
-    --surface-3: var(--bg-subtle);
-    --line: var(--border-subtle);
-    --line-strong: var(--border-strong);
-    --control: var(--border-control);
     --text: var(--text-primary);
     --ink-2: var(--text-secondary);
     --muted: var(--text-muted);
-    --faint: var(--text-muted);
     --ok: var(--status-success-fg);
-    --ok-bar: var(--status-success-bar);
-    --ok-soft: var(--status-success-bg);
-    --warn: var(--status-warning-fg);
-    --warn-bar: var(--status-warning-bar);
-    --warn-soft: var(--status-warning-bg);
     --bad: var(--status-danger-fg);
     --bad-soft: var(--status-danger-bg);
-    --bad-solid: var(--status-danger-solid);
-    --hero: var(--bg-surface);
-    --hero-line: var(--border-subtle);
-    --shadow: var(--shadow-card);
-    --shadow-raise: var(--shadow-card);
-    --shadow-lift: var(--shadow-card-hover);
-    --shadow-float: var(--shadow-overlay);
-    --shadow-lg: var(--shadow-overlay);
     --t-xs: var(--t-label);
     --t-sm: var(--t-small);
     --t-md: var(--t-body);
-    --t-lg: var(--t-head);
-    --t-xl: var(--t-title);
-    --r-xs: var(--r-sm);
-    --r-dialog: var(--r-xl);
-    --side: var(--bg-shell);
   }
 
   :root[data-theme="dark"] {
@@ -251,7 +220,6 @@
     --bg-subtle: var(--p-graph-750);
     --bg-hover: var(--p-graph-700);
     --bg-active: var(--p-graph-900);
-    --bg-raise: var(--p-graph-850);
     --bg-topbar: rgb(17 20 27 / .88);
 
     /* borders */
@@ -259,7 +227,6 @@
     --border-subtle: var(--p-graph-line);
     --border-strong: var(--p-graph-line-strong);
     --border-control: var(--p-graph-control);
-    --select: rgb(96 165 250 / .12);
 
     /* text */
     --text-primary: var(--p-graph-text-100);
@@ -270,7 +237,7 @@
     --fw-regular: 390;
     --fw-medium: 475;
     --fw-semibold: 565;
-    --fw-bold: 665;
+    --fw-bold: 620;
     --track-body: .006em;
 
     /* brand / accent */
@@ -278,10 +245,8 @@
     --ink-text: var(--p-white);
     --ink-hover: var(--p-cobalt-700);
     --accent: var(--p-cobalt-400);
-    --accent-text: var(--p-white);
     --accent-soft: var(--p-cobalt-950);
     --accent-border: var(--p-cobalt-900);
-    --accent-hover: var(--p-cobalt-300);
     --ring: rgb(96 165 250 / .28);
 
     /* semantic status */
@@ -303,7 +268,6 @@
 
     --status-info-fg: #7DD3FC;
     --status-info-bg: #132A3A;
-    --status-info-border: #1E4861;
 
     /* dark avatar pastels (zero purple, AA >= 4.5:1) */
     --av1-bg: #15253E; --av1-fg: #93C5FD;
@@ -314,13 +278,10 @@
     --av6-bg: #232938; --av6-fg: #CBD5E1;
 
     /* flat dark surfaces */
-    --shadow-window: none;
+    --shadow-window: 0 0 0 1px rgb(255 255 255 / .02);
     --shadow-card: none;
     --shadow-card-hover: none;
-    --shadow-side: none;
-    --shadow-btn: none;
-    --shadow-btn-hover: none;
-    --shadow-pill: 0 1px 2px rgb(0 0 0 / .32);
+    --shadow-pill: 0 1px 2px rgb(0 0 0 / .4), inset 0 1px 0 rgb(255 255 255 / .04);
     --shadow-overlay: 0 24px 56px -12px rgb(0 0 0 / .72), 0 0 0 1px rgb(255 255 255 / .08);
     --scrim: rgb(7 8 15 / .68);
     --toast-bg: var(--p-graph-750);

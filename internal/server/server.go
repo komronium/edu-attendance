@@ -34,7 +34,7 @@ const csp = "default-src 'none'; script-src 'self'; style-src 'self'; font-src '
 const loginPage = `<!doctype html>
 <html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#EEF1F5"><title>attendance · Kirish</title>
+<meta name="theme-color" content="#F1F2F4"><title>attendance · Kirish</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><script src="/theme.js"></script><link rel="stylesheet" href="/css/tokens.css"><link rel="stylesheet" href="/app.css"></head>
 <body class="login"><div class="login-shell">
 <section class="login-hero" aria-label="attendance haqida">

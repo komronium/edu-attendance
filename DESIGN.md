@@ -29,7 +29,7 @@ Red is only for what can be acted on now. A problem is one `.notice-line` (icon,
 
 ## Type, space, shape
 
-Public Sans, tabular digits, six sizes: `--t-hero` 40, `--t-title` 24, `--t-head` 17, `--t-body` 15, `--t-small` 13, `--t-micro` 12 (table headers, sidebar labels, uppercase). A 4px grid (`--s1`..`--s8`). Radii 6 / 10 / 14. Cards keep a 1px hairline and no shadow; shadow is for floating surfaces only.
+Inter Variable, self-hosted. Sizes in `web/css/tokens.css`: `--t-metric` 38, `--t-title` 28, `--t-stat` 24, `--t-head` 18, `--t-body` 16, `--t-small` and `--t-label` 14, `--t-micro` 13; bold is weight 650. Figures are proportional by default: Inter's `tnum` also widens hyphens (`23 - noyabr`), so tabular digits are set only on numbers that stack or tick (`td.num`, big figures, counters; the list sits under `.mono` in `app.css`). Codes, times and rooms use the UI face, not monospace; `--font-mono` is only for `.kbd-sm`. A 4px grid (`--s1`..`--s8`). Radii 6 / 8 / 14 / 18, and full for pills and counters. Cards keep a 1px hairline plus `--shadow-card` (a 1px whisper, none in dark); segmented controls and the active sidebar item are a raised pill (`--shadow-pill`). Topbar icon buttons are borderless; the search field is a filled field. Notices (`.notice-line`, `.missing`) are surface lines with a coloured icon and lead word, never tinted banners.
 
 ## Components
 
