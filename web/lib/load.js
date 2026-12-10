@@ -36,7 +36,11 @@
     };
   }
 
-  function computeLoad(data, sessions, coursePlan, cancelled, semester, t, now) {
+  // the key of a load line for the teacher's own planned hours (plans: [{ line, hours, mode, note }])
+  const lineKey = (item) => canonSubject(item.subject) + "|" + item.group + "|" + item.type;
+
+  function computeLoad(data, sessions, coursePlan, cancelled, semester, t, now, plans) {
+    const ownPlan = new Map((plans || []).map((p) => [p.line, p]));
     const load = data.load;
     const start = load.start || "";
     const key = (l) => l.date + "|" + Number(l.para);
@@ -48,7 +52,7 @@
     const fetchedAt = (data.fetched && data.fetched.unsaved) || 0, listRead = Array.isArray(data.unsaved);
     const known = (l) => listRead && fetchedAt >= lessonEnd(l);
 
-    const lines = [], independent = {};
+    const lines = [], excludedLines = [], independent = {};
     for (const item of load.items) {
       const subject = canonSubject(item.subject);
       if (/mustaqil/i.test(item.type)) { independent[subject] = (independent[subject] || 0) + Number(item.hours); continue; }
@@ -57,18 +61,36 @@
       const noAtt = held.filter((l) => unsaved.has(key(l))).length * HOURS_PER_PARA;
       const unknown = held.filter((l) => !unsaved.has(key(l)) && !known(l)).length * HOURS_PER_PARA;
       const done = held.length * HOURS_PER_PARA - noAtt - unknown;
+      const heldHours = done + noAtt + unknown;
       // a closed group will not be taught any more, so what it got is its plan; the site's figure stays for the tooltip
-      const sitePlan = Number(item.hours), closed = /yopildi/i.test(item.group), plan = closed ? done + noAtt + unknown : sitePlan;
-      // lessons in the timetable that have not been held yet (the lighter cards)
-      const queued = closed ? 0 : mine.filter((l) => !ended(l)).length;
-      const first = mine.reduce((m, l) => (l.date < m ? l.date : m), "9999-12-31"), last = mine.reduce((m, l) => (l.date > m ? l.date : m), "");
-      const left = Math.max(0, plan - done - noAtt - unknown);
+      // the teacher's own figure, where the site's is wrong or was a substitute slot, comes before both
+      const sitePlan = Number(item.hours), closed = /yopildi/i.test(item.group), line = lineKey(item);
+      const entry = ownPlan.get(line), mode = (entry && entry.mode) || "", note = (entry && entry.note) || "";
       const group = item.group.replace(/_yopildi.*/i, "");
-      lines.push({ subject, type: fmtType(item.type), group, plan, sitePlan, done, noAtt, unknown, closed, queued, left, first, last, sirtqi: isSirtqi(group), finished: !closed && plan > 0 && left === 0 });
+      if (mode === "exclude") {
+        excludedLines.push({ line, own: true, excluded: true, mode: "exclude", note, subject, type: fmtType(item.type), group,
+          plan: closed ? heldHours : sitePlan, sitePlan, done, noAtt, unknown, closed, queued: 0, left: 0, first: "9999-12-31", last: "", sirtqi: isSirtqi(group), finished: false });
+        continue;
+      }
+      const own = entry ? Number(entry.hours) : null;
+      const plan = own !== null ? own : closed ? heldHours : sitePlan;
+      const left = Math.max(0, plan - heldHours);
+      const over = Math.max(0, heldHours - plan);
+      const rawQueued = closed ? 0 : mine.filter((l) => !ended(l)).length;
+      const queued = mode === "sub" && left === 0 ? 0 : rawQueued;
+      const first = mine.reduce((m, l) => (l.date < m ? l.date : m), "9999-12-31"), last = mine.reduce((m, l) => (l.date > m ? l.date : m), "");
+      const row = { line, own: own !== null, subject, type: fmtType(item.type), group, plan, sitePlan, done, noAtt, unknown, closed, queued, left, first, last, sirtqi: isSirtqi(group), finished: !closed && plan > 0 && left === 0 };
+      if (mode === "sub") { row.sub = true; row.mode = "sub"; row.finished = left === 0; }
+      if (over > 0) row.over = over;
+      if (note) row.note = note;
+      lines.push(row);
     }
     // the group taught in this app is not in the site's load: finished lessons here, planned hours entered by hand
+    const courseLine = lineKey({ subject: COURSE.subject, group: COURSE.group, type: COURSE.type });
+    const courseEntry = ownPlan.get(courseLine);
+    const courseMode = (courseEntry && courseEntry.mode) || "", courseNote = (courseEntry && courseEntry.note) || "";
     const courseDone = sessions.filter((s) => s.finished_at && s.date >= start).length * HOURS_PER_PARA;
-    const coursePlanHours = coursePlan ?? COURSE.planHours;
+    const coursePlanHours = coursePlan ?? (courseEntry && courseMode !== "exclude" ? Number(courseEntry.hours) : COURSE.planHours);
     const courseFirst = sessions.map((x) => x.date).filter((d) => d >= start).sort()[0] || "9999-12-31";
     const course = { subject: COURSE.subject, type: COURSE.type, group: COURSE.group, plan: coursePlanHours, done: courseDone, noAtt: 0, unknown: 0, course: true, left: Math.max(0, coursePlanHours - courseDone), first: courseFirst };
     // its timetable is generated week after week: count as far as the site's schedule reaches (at least two weeks), never past the hours left
@@ -78,13 +100,25 @@
     for (let d = t; d <= lastSite && ahead.length < 60; d = shiftDay(d, 1)) ahead.push(d);
     course.queued = Math.min(Math.ceil(course.left / HOURS_PER_PARA),
       entriesFor(ahead, ctx).filter((e) => e.kind === "course" && !paraOver(e, t, now) && !(e.session && e.session.finished_at)).length);
-    lines.unshift(course);
+    if (courseMode === "exclude") {
+      course.line = courseLine; course.own = true; course.excluded = true; course.mode = "exclude";
+      if (courseNote) course.note = courseNote;
+      course.queued = 0; course.left = 0;
+      excludedLines.push(course);
+    } else {
+      if (courseMode === "sub") { course.line = courseLine; course.own = true; course.sub = true; course.mode = "sub"; if (course.left === 0) course.queued = 0; course.finished = course.left === 0; }
+      if (courseDone > coursePlanHours) course.over = courseDone - coursePlanHours;
+      if (courseNote) { course.line = courseLine; course.own = true; course.note = courseNote; }
+      lines.unshift(course);
+    }
     // within a subject: by the month its group started, lectures before practicals, then by the first lesson
     const order = [...new Set(lines.map((l) => l.subject))];
     lines.sort((a, b) => order.indexOf(a.subject) - order.indexOf(b.subject) || a.first.slice(0, 7).localeCompare(b.first.slice(0, 7))
       || lectureFirst(a) - lectureFirst(b) || a.first.localeCompare(b.first) || a.group.localeCompare(b.group));
 
-    return { lines, independent, course, coursePlanHours };
+    const out = { lines, independent, course, coursePlanHours };
+    if (excludedLines.length) out.excludedLines = excludedLines;
+    return out;
   }
 
   const total = (list) => ({
@@ -98,8 +132,8 @@
   const needPct = (sum) => (sum.expected === null || !sum.plan ? null : 100 * sum.expected / sum.plan);
 
   // the teaching load measured against the semester's calendar; the home page shows its summary
-  function loadPace(data, sessions, coursePlan, cancelled, semester, t, now) {
-    const base = computeLoad(data, sessions, coursePlan, cancelled, semester, t, now);
+  function loadPace(data, sessions, coursePlan, cancelled, semester, t, now, plans) {
+    const base = computeLoad(data, sessions, coursePlan, cancelled, semester, t, now, plans);
     const S = Pace.semester(semester.start, semester.weeks, t), day = S.day, frac = S.frac;
     const sessionWindow = sessionWindows(base.lines);
     for (const l of base.lines) {   // a part-time group is measured on its own session
@@ -184,6 +218,6 @@
     return out;
   }
 
-  const Load = { SESSION_MIN_DAYS, sessionWindows, computeLoad, total, PARA_SLACK, needPct, loadPace, groupByPeriod };
+  const Load = { SESSION_MIN_DAYS, sessionWindows, lineKey, computeLoad, total, PARA_SLACK, needPct, loadPace, groupByPeriod };
   if (typeof module !== "undefined" && module.exports) module.exports = Load; else root.Load = Load;
 })(typeof self !== "undefined" ? self : this);

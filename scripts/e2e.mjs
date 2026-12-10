@@ -18,7 +18,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Remove an entry when its task is done; the script says so when one starts passing.
 const EXPECTED = {};
 
-const ROUTES = ["#/", "#/kutayotgan", "#/jadval", "#/reja", "#/yuklama", "#/ilmiy-kpi", "#/ustama", "#/guruh", "#/dars/8", "#/guruh/talabalar", "#/talaba/1", "#/guruh/qarzlar", "#/guruh/mavzular", "#/bildirishnomalar", "#/sozlamalar", "#/darslar", "#/talabalar", "#/qarzlar", "#/kabinet"];
+const ROUTES = ["#/", "#/kutayotgan", "#/jadval", "#/reja", "#/yuklama", "#/ilmiy-kpi", "#/lms", "#/ustama", "#/guruh", "#/dars/8", "#/guruh/talabalar", "#/talaba/1", "#/guruh/qarzlar", "#/guruh/mavzular", "#/bildirishnomalar", "#/sozlamalar", "#/darslar", "#/talabalar", "#/qarzlar", "#/kabinet"];
 const SIZES = [[1280, 720], [1440, 900]];
 const TIMETABLE_WIDTHS = [1024, 1280, 1366, 1440, 1920];
 
@@ -142,7 +142,7 @@ for (const hash of ROUTES) {
       report("console", where, [...pageErrors]);
       for (const k of ["overflow", "h1", "small", "contrast", "unlabeled", "targets"]) report(k, where, r[k]);
       const title = await evaluate("document.title");
-      if (!/· attendance$|^attendance$/.test(title)) report("title", where, [title]);
+      if (!/· ustoz$|^ustoz$/.test(title)) report("title", where, [title]);
       await shot((hash.replace(/[#/]+/g, "-").replace(/^-|-$/g, "") || "home") + `-${w}${dark ? "-dark" : ""}`);
     }
   }
@@ -307,17 +307,25 @@ const FLOWS = {
     if (!/^#\/dars\/\d+$/.test(await evaluate(`location.hash`))) out.push("not taken to the new lesson");
     return out;
   },
-  // the More menu opens, leads to its page and closes behind itself
-  async "more menu"() {
+  // the sidebar and context bar links navigate cleanly, update the breadcrumb, mark active state, and toggle theme
+  async "sidebar navigation"() {
     await open("#/");
-    await evaluate(`document.querySelector("#more-menu summary").click()`);
-    await sleep(200);
     const out = [];
-    if (!(await evaluate(`document.getElementById("more-menu").open`))) return ["the menu did not open"];
-    await evaluate(`document.querySelector('#more-menu a[href="#/sozlamalar"]').click()`);
-    await sleep(900);
+    await evaluate(`document.querySelector('.side-sys a[href="#/sozlamalar"]').click()`);
+    await sleep(600);
     if ((await evaluate(`location.hash`)) !== "#/sozlamalar") out.push("not on the settings page");
-    if (await evaluate(`document.getElementById("more-menu").open`)) out.push("the menu stayed open");
+    if ((await evaluate(`document.querySelector('.side-sys a[href="#/sozlamalar"]').getAttribute("aria-current")`)) !== "page") out.push("settings link not marked current");
+    if ((await evaluate(`document.getElementById("ctx-page")?.textContent`)) !== "Sozlamalar") out.push("breadcrumb did not update to Sozlamalar");
+    await evaluate(`document.getElementById("topbar-notes").click()`);
+    await sleep(600);
+    if ((await evaluate(`location.hash`)) !== "#/bildirishnomalar") out.push("not on the notifications page");
+    if ((await evaluate(`document.getElementById("topbar-notes").getAttribute("aria-current")`)) !== "page") out.push("notifications icon not marked current");
+    if ((await evaluate(`document.getElementById("ctx-page")?.textContent`)) !== "Bildirishnomalar") out.push("breadcrumb did not update to Bildirishnomalar");
+    const themeBefore = await evaluate(`document.documentElement.dataset.theme`);
+    await evaluate(`document.getElementById("theme-toggle").click()`);
+    const themeAfter = await evaluate(`document.documentElement.dataset.theme`);
+    if (themeBefore === themeAfter) out.push("theme toggle did not switch data-theme");
+    await evaluate(`setTheme("light"); paintTheme();`);
     return out;
   },
   // FEAT-01: a new semester archives the students and folds the old lessons; run last, it changes the demo
@@ -494,6 +502,53 @@ const FLOWS = {
     if (s.topic !== "Rekursiya asoslari") out.push("topic was not saved: " + JSON.stringify(s.topic));
     if (s.finished_at) out.push("Enter in topic accidentally finished the session");
     await evaluate(`fetch("/api/sessions/${id}", { method: "DELETE", headers: { "X-Requested-With": "attendance" } })`);
+    return out;
+  },
+  async "load override and substitute"() {
+    await open("#/yuklama");
+    const out = [];
+    const kpiCount = await evaluate(`document.querySelectorAll(".load-kpis .load-kpi").length`);
+    if (kpiCount !== 4) out.push("want 4 load KPI cells, got " + kpiCount);
+    await evaluate(`(() => {
+      const row = [...document.querySelectorAll("table.load tr.line")].find((tr) => tr.textContent.includes("14-OHI-26"));
+      row.querySelector("button.plan-edit").click();
+    })()`);
+    await sleep(150);
+    await evaluate(`(() => {
+      [...document.querySelectorAll("#sheet button")].find((b) => b.textContent === "O'rniga kirilgan").click();
+      const inp = document.getElementById("load-edit-hours");
+      inp.value = "2";
+      document.getElementById("load-edit-note").value = "1 marta o'rniga kirdim";
+      document.querySelector("#sheet form").requestSubmit();
+    })()`);
+    await sleep(600);
+    const subRow = await evaluate(`(() => {
+      const row = [...document.querySelectorAll("table.load tr.line")].find((tr) => tr.textContent.includes("14-OHI-26"));
+      return { text: row?.textContent || "", plan: row?.querySelector("button.plan-edit")?.textContent || "", orig: row?.querySelector(".plan-orig")?.textContent || "" };
+    })()`);
+    if (!subRow.text.includes("O'rniga") || subRow.plan !== "2" || subRow.orig !== "30") out.push("substitute edit mismatch: " + JSON.stringify(subRow));
+    await evaluate(`(() => {
+      const row = [...document.querySelectorAll("table.load tr.line")].find((tr) => tr.textContent.includes("14-OHI-26"));
+      row.querySelector("button.load-edit-btn").click();
+    })()`);
+    await sleep(150);
+    await evaluate(`(() => {
+      [...document.querySelectorAll("#sheet button")].find((b) => b.textContent === "Hisobdan chiqarish").click();
+      document.querySelector("#sheet form").requestSubmit();
+    })()`);
+    await sleep(600);
+    const excluded = await evaluate(`({
+      inTable: [...document.querySelectorAll("table.load tr.line")].some((tr) => tr.textContent.includes("14-OHI-26")),
+      exText: document.querySelector(".load-excluded")?.textContent || "",
+    })`);
+    if (excluded.inTable || !excluded.exText.includes("14-OHI-26")) out.push("exclude failed: " + JSON.stringify(excluded));
+    await evaluate(`[...document.querySelectorAll(".load-excluded button")].find((b) => b.textContent === "Qaytarish").click()`);
+    await sleep(600);
+    const restored = await evaluate(`(() => {
+      const row = [...document.querySelectorAll("table.load tr.line")].find((tr) => tr.textContent.includes("14-OHI-26"));
+      return { plan: row?.querySelector("button.plan-edit")?.textContent || "", hasEx: !!document.querySelector(".load-excluded") };
+    })()`);
+    if (restored.plan !== "30" || restored.hasEx) out.push("restore failed: " + JSON.stringify(restored));
     return out;
   },
 };

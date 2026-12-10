@@ -271,3 +271,47 @@ test("groupByPeriod organizes full semester, chronological sirtqi waves, and uns
   ], sem, "2026-11-25");
   assert.equal(pastUnfinished[0].state, "past");
 });
+
+test("load: the teacher's own planned hours replace the site's, closed groups included", () => {
+  const data = { lessons: [], unsaved: [], load: { start: "2026-08-15", items: [
+    { group: "S1-KT-22", subject: "Fan", type: "Amaliy", hours: "2" },
+    { group: "A1_yopildi_20.09.2026", subject: "Fan", type: "Amaliy", hours: "16" },
+  ] } };
+  const plans = [{ line: "Fan|S1-KT-22|Amaliy", hours: 8 }, { line: "Fan|A1_yopildi_20.09.2026|Amaliy", hours: 4 }];
+  const L = Load.computeLoad(data, [], null, new Set(), sem, "2026-11-11", "12:00", plans);
+  const s1 = L.lines.find((l) => l.group === "S1-KT-22"), a1 = L.lines.find((l) => l.closed);
+  assert.deepEqual([s1.plan, s1.sitePlan, s1.own, s1.left, s1.line], [8, 2, true, 8, "Fan|S1-KT-22|Amaliy"]);
+  assert.deepEqual([a1.plan, a1.own], [4, true]);
+  const plain = Load.computeLoad(data, [], null, new Set(), sem, "2026-11-11", "12:00");
+  assert.equal(plain.lines.find((l) => l.group === "S1-KT-22").plan, 2);
+});
+
+test("load modes: substitute (sub) and exclude handle over-taught and skipped groups", () => {
+  const ls = (date, group) => ({ date, para: "6", subject: "Fan", type: "Amaliy", group });
+  const data = {
+    lessons: [ls("2026-11-02", "G1"), ls("2026-11-05", "G1"), ls("2026-11-18", "G1"), ls("2026-11-03", "G2")],
+    unsaved: [],
+    fetched: { unsaved: 4e9 },
+    load: {
+      start: "2026-08-15",
+      items: [
+        { group: "G1", subject: "Fan", type: "Amaliy", hours: "30" },
+        { group: "G2", subject: "Fan", type: "Amaliy", hours: "30" },
+      ],
+    },
+  };
+  const plans = [
+    { line: "Fan|G1|Amaliy", hours: 2, mode: "sub", note: "1 marta o'rniga kirdim" },
+    { line: "Fan|G2|Amaliy", hours: 0, mode: "exclude", note: "xato yuklama" },
+  ];
+  const P = Load.loadPace(data, [], 0, new Set(), sem, "2026-11-11", "12:00", plans);
+  const g1 = P.lines.find((l) => l.group === "G1");
+  assert.equal(P.lines.some((l) => l.group === "G2"), false);
+  assert.equal(P.excludedLines.length, 1);
+  assert.equal(P.excludedLines[0].group, "G2");
+  assert.equal(P.excludedLines[0].note, "xato yuklama");
+  assert.deepEqual([g1.plan, g1.done, g1.left, g1.over, g1.queued, g1.sub, g1.finished, g1.note], [2, 4, 0, 2, 0, true, true, "1 marta o'rniga kirdim"]);
+  assert.equal(P.all.plan, 2);
+  assert.equal(P.all.held, 4);
+  assert.equal(P.all.left, 0);
+});

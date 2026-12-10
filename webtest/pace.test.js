@@ -88,3 +88,15 @@ test("one decimal with a point", () => {
   assert.equal(Pace.fmt1(100), "100.0");
   assert.equal(Pace.fmt1(-0.04), "0.0");
 });
+
+test("summary keeps per-line left when another line exceeded max, and sub rows stay neutral for pace", () => {
+  const s = Pace.summary([
+    { plan: 2, done: 6, noAtt: 0, sub: true },
+    { plan: 20, done: 10, noAtt: 0 },
+  ], 0.5);
+  assert.equal(s.plan, 22);
+  assert.equal(s.held, 16);
+  assert.equal(s.left, 10);
+  assert.equal(s.expected, 12);
+  assert.equal(s.diff, 4);
+});

@@ -56,6 +56,13 @@ create table if not exists notifications (
 create table if not exists cancelled_lessons (
     date text not null, para integer not null, subject text not null, primary key (date, para, subject)
 );
+create table if not exists load_plans (
+    line text primary key, hours real not null, mode text not null default '', note text not null default '', updated_at real not null
+);
+create table if not exists lms_videos (
+    module text not null, topic text not null, state text not null, updated_at real not null,
+    primary key (module, topic)
+);
 create table if not exists kpi_works (
     id integer primary key, title text not null, band text not null default '', step integer not null default 0, created_at real not null
 );
@@ -92,6 +99,7 @@ const liveIDs = "(select id from sessions where deleted_at is null)"
 var columnsAdded = map[string][]string{
 	"sessions":   {"finished_at", "para", "deleted_at"},
 	"attendance": {"retake_time", "retake_room", "grade", "retake_session_id"},
+	"load_plans": {"mode", "note"},
 }
 
 // BackupDir is where the automatic copies of the database at path go.
@@ -315,6 +323,20 @@ func (s *Store) migrate() error {
 			}
 		}
 	}
+	lpcols, err := columns(s.db, "load_plans")
+	if err != nil {
+		return err
+	}
+	for _, add := range []struct{ col, ddl string }{
+		{"mode", "mode text not null default ''"},
+		{"note", "note text not null default ''"},
+	} {
+		if !lpcols[add.col] {
+			if _, err := s.db.Exec("alter table load_plans add column " + add.ddl); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 
@@ -358,6 +380,49 @@ func setKPIMark(q querier, p, title string, done bool) error {
 		" on conflict (period, item) do update set done = 1, updated_at = excluded.updated_at", p, title, now())
 	return err
 }
+
+// ---------------------------------------------------------------- LMS videos
+
+// LMSVideo is the teacher's own plan for a topic's video, while the site shows none: to record it
+// ("yozish", the default, kept as no row), recorded and waiting to be uploaded ("yozildi"), or to be
+// taken from the same topic of an extramural (sirtqi) module ("sirtqi").
+type LMSVideo struct {
+	Module string `json:"module"` // modul_id on the site
+	Topic  string `json:"topic"`  // the topic's number in the module
+	State  string `json:"state"`
+}
+
+var lmsVideoStates = map[string]bool{"yozish": true, "yozildi": true, "sirtqi": true}
+
+func (s *Store) LMSVideos() ([]LMSVideo, error) {
+	return list(s.db, "select module, topic, state from lms_videos order by module, topic", nil, func(r *sql.Rows) (LMSVideo, error) {
+		var v LMSVideo
+		err := r.Scan(&v.Module, &v.Topic, &v.State)
+		return v, err
+	})
+}
+
+// SetLMSVideo records a topic's video plan; "yozish" removes the row, as that is the default.
+func (s *Store) SetLMSVideo(module, topic, state any) error {
+	m, _ := module.(string)
+	t, _ := topic.(string)
+	st, _ := state.(string)
+	if !digitsRe.MatchString(m) || !digitsRe.MatchString(t) {
+		return invalid("modul yoki mavzu noto'g'ri")
+	}
+	if !lmsVideoStates[st] {
+		return invalid("video holati noto'g'ri")
+	}
+	if st == "yozish" {
+		_, err := s.db.Exec("delete from lms_videos where module=? and topic=?", m, t)
+		return err
+	}
+	_, err := s.db.Exec("insert into lms_videos (module, topic, state, updated_at) values (?, ?, ?, ?)"+
+		" on conflict (module, topic) do update set state = excluded.state, updated_at = excluded.updated_at", m, t, st, now())
+	return err
+}
+
+var digitsRe = regexp.MustCompile(`^\d{1,9}$`)
 
 // Notification is a notice shown in the app and through the browser.
 type Notification struct {
@@ -668,6 +733,71 @@ func (s *Store) SetCoursePlanHours(hours any) error {
 	}
 	_, err = s.db.Exec("insert into settings (key, value) values ('course_plan_hours', ?)"+
 		" on conflict (key) do update set value = excluded.value", strconv.FormatFloat(v, 'f', -1, 64))
+	return err
+}
+
+// LoadPlan is the teacher's own planned hours or status for one line of teaching load.
+// line is "subject|group|type"; mode is "" (custom hours), "sub" (substitute / o'rniga), or "exclude".
+type LoadPlan struct {
+	Line  string  `json:"line"`
+	Hours float64 `json:"hours"`
+	Mode  string  `json:"mode,omitempty"`
+	Note  string  `json:"note,omitempty"`
+}
+
+func (s *Store) LoadPlans() ([]LoadPlan, error) {
+	return list(s.db, "select line, hours, mode, note from load_plans order by line", nil, func(r *sql.Rows) (LoadPlan, error) {
+		var p LoadPlan
+		err := r.Scan(&p.Line, &p.Hours, &p.Mode, &p.Note)
+		return p, err
+	})
+}
+
+// SetLoadPlan saves a line's planned hours; null or an empty value goes back to the site's figure.
+func (s *Store) SetLoadPlan(line, hours any) error {
+	return s.SetLoadPlanEntry(line, hours, "", "")
+}
+
+// SetLoadPlanEntry saves a load line's custom hours, mode ("", "sub", "exclude") and note.
+// Clearing hours, mode and note together removes the override row.
+func (s *Store) SetLoadPlanEntry(line, hours, mode, note any) error {
+	l, err := cleanText(line, "yuklama qatori", 300, true)
+	if err != nil {
+		return err
+	}
+	if strings.Count(l, "|") != 2 {
+		return invalid("yuklama qatori noto'g'ri")
+	}
+	var m string
+	if mode != nil {
+		s, ok := mode.(string)
+		if !ok {
+			return invalid("yuklama holati noto'g'ri")
+		}
+		m = strings.TrimSpace(s)
+	}
+	if m != "" && m != "sub" && m != "exclude" {
+		return invalid("yuklama holati noto'g'ri")
+	}
+	nt, err := cleanText(note, "izoh", 200, false)
+	if err != nil {
+		return err
+	}
+	if (hours == nil || hours == "") && m == "" && nt == "" {
+		_, err := s.db.Exec("delete from load_plans where line = ?", l)
+		return err
+	}
+	var v float64
+	if m == "exclude" && (hours == nil || hours == "") {
+		v = 0
+	} else {
+		v, err = cleanHours(hours)
+		if err != nil {
+			return err
+		}
+	}
+	_, err = s.db.Exec("insert into load_plans (line, hours, mode, note, updated_at) values (?, ?, ?, ?, ?)"+
+		" on conflict (line) do update set hours = excluded.hours, mode = excluded.mode, note = excluded.note, updated_at = excluded.updated_at", l, v, m, nt, now())
 	return err
 }
 

@@ -496,3 +496,82 @@ func TestOldReadNoticesArePrunedUnreadOnesStay(t *testing.T) {
 	}
 	check(s.Ping())
 }
+
+func TestLMSVideos(t *testing.T) {
+	s := open(t)
+	if err := s.SetLMSVideo("1552", "3", "sirtqi"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetLMSVideo("1552", "3", "yozildi"); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(s.LMSVideos()); len(got) != 1 || got[0].State != "yozildi" {
+		t.Fatalf("%+v", got)
+	}
+	if err := s.SetLMSVideo("1552", "3", "yozish"); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(s.LMSVideos()); len(got) != 0 {
+		t.Fatalf("the default kept a row: %+v", got)
+	}
+	for _, bad := range [][3]any{{"x", "1", "sirtqi"}, {"1", "1", "boshqa"}, {1552, "1", "sirtqi"}} {
+		if err := s.SetLMSVideo(bad[0], bad[1], bad[2]); err == nil {
+			t.Fatalf("accepted %v", bad)
+		}
+	}
+}
+
+func TestLoadPlans(t *testing.T) {
+	s := open(t)
+	if err := s.SetLoadPlan("Informatika|S1-KT-22|Amaliyot", "4"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetLoadPlan("Informatika|S1-KT-22|Amaliyot", 6.0); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(s.LoadPlans()); len(got) != 1 || got[0].Hours != 6 {
+		t.Fatalf("%+v", got)
+	}
+	if err := s.SetLoadPlan("Informatika|S1-KT-22|Amaliyot", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(s.LoadPlans()); len(got) != 0 {
+		t.Fatalf("clearing kept %+v", got)
+	}
+	for _, bad := range [][2]any{{"no pipes", "4"}, {"a|b|c", "-1"}, {"a|b|c", "x"}} {
+		if err := s.SetLoadPlan(bad[0], bad[1]); err == nil {
+			t.Fatalf("accepted %v", bad)
+		}
+	}
+}
+
+func TestLoadPlanModesAndNotes(t *testing.T) {
+	s := open(t)
+	if err := s.SetLoadPlanEntry("Fan|14-OHI-26|Amaliy", 2.0, "sub", "1 marta o'rniga kirdim"); err != nil {
+		t.Fatal(err)
+	}
+	got := must(s.LoadPlans())
+	if len(got) != 1 || got[0].Hours != 2 || got[0].Mode != "sub" || got[0].Note != "1 marta o'rniga kirdim" {
+		t.Fatalf("%+v", got)
+	}
+	if err := s.SetLoadPlanEntry("Fan|14-OHI-26|Amaliy", "", "exclude", "xato kiritilgan"); err != nil {
+		t.Fatal(err)
+	}
+	got = must(s.LoadPlans())
+	if len(got) != 1 || got[0].Hours != 0 || got[0].Mode != "exclude" || got[0].Note != "xato kiritilgan" {
+		t.Fatalf("%+v", got)
+	}
+	if err := s.SetLoadPlanEntry("Fan|14-OHI-26|Amaliy", "", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(s.LoadPlans()); len(got) != 0 {
+		t.Fatalf("clearing kept %+v", got)
+	}
+	wantInvalid(t, s.SetLoadPlanEntry("Fan|14-OHI-26|Amaliy", 2.0, "other", ""), "yuklama holati noto'g'ri")
+	wantInvalid(t, s.SetLoadPlanEntry("Fan|14-OHI-26|Amaliy", 2.0, 123, ""), "yuklama holati noto'g'ri")
+	longNote := ""
+	for i := 0; i < 201; i++ {
+		longNote += "a"
+	}
+	wantInvalid(t, s.SetLoadPlanEntry("Fan|14-OHI-26|Amaliy", 2.0, "sub", longNote), "izoh 200 belgidan oshmasin")
+}

@@ -14,6 +14,9 @@ const cases = require("./golden/expected.json");
 input.data.fetched = { unsaved: 4e9 };
 const roundtrip = (v) => JSON.parse(JSON.stringify(v, (k, x) => {
   if (k === "unknown") { assert.equal(x, 0); return undefined; }
+  // so do the key for the teacher's own planned hours and whether one is set, which none is here
+  if (k === "own") { assert.equal(x, false); return undefined; }
+  if (k === "line" && typeof x === "string") return undefined;
   return x;
 }));
 for (const c of cases) {

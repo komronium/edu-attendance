@@ -88,6 +88,9 @@ type KPIBand struct {
 	Score  string `json:"score"`
 	Limit  string `json:"limit"`
 	Min    string `json:"min,omitempty"` // required count, when the item has one
+	// Str is how the site counts the band: A capped and personal, B strategic and personal (no cap),
+	// C and D the department's (not in the teacher's K).
+	Str string `json:"str,omitempty"`
 }
 
 // Paper is one uploaded scientific work.
@@ -102,6 +105,13 @@ type Paper struct {
 type KPI struct {
 	Bands  []KPIBand `json:"bands"`
 	Papers []Paper   `json:"papers"`
+	// what the cabinet says about the whole: the efficiency K, the category (A, B, C), the green
+	// threshold, and the anonymous place among all teachers. Empty when the page does not say.
+	K         string `json:"k,omitempty"`
+	Category  string `json:"category,omitempty"`
+	Threshold string `json:"threshold,omitempty"`
+	Rank      string `json:"rank,omitempty"`
+	Of        string `json:"of,omitempty"`
 }
 
 // Month is one line of the monthly staff KPI, without any money column.
@@ -139,11 +149,17 @@ type Data struct {
 	KPI     *KPI     `json:"kpi"`
 	Months  []Month  `json:"months"`
 
-	Periods []KPIPeriod `json:"periods"`
+	Periods  []KPIPeriod     `json:"periods"`
+	LMS      *LMS            `json:"lms,omitempty"`
+	Plan     *WorkPlan       `json:"plan,omitempty"`
+	Open     []OpenLesson    `json:"open_lessons,omitempty"`
+	Extra    *ExtraLoad      `json:"extra_load,omitempty"`
+	Subjects []Subject       `json:"subjects,omitempty"`
+	Topics   []SubjectTopics `json:"subject_topics,omitempty"`
 
 	// Fetched is when each section was last read successfully (unix seconds), by section: lessons,
-	// unsaved, load, kpi, periods, months. A section that failed keeps its old value and its old time,
-	// so the page can tell how old each part is; the snapshot's own time only says when a sync ran.
+	// unsaved, load, kpi, periods, months, lms, plan, open, extra, subjects, topics. A section that failed
+	// keeps its old value and its old time, so the page can tell how old each part is; the snapshot's own time only says when a sync ran.
 	Fetched map[string]float64 `json:"fetched,omitempty"`
 	// Warnings are the sections that failed in the sync that wrote this data.
 	Warnings []string `json:"warnings,omitempty"`
@@ -314,6 +330,48 @@ func (c *Client) Sync(ctx context.Context, owner string, prev *Data) (*Data, []s
 			v, err := c.months(ctx)
 			if err == nil {
 				out.Months = v
+			}
+			return err
+		}},
+		{"ish rejasi", "plan", func() error {
+			v, err := c.workPlan(ctx)
+			if err == nil {
+				out.Plan = v
+			}
+			return err
+		}},
+		{"ochiq darslar", "open", func() error {
+			v, err := c.openLessons(ctx)
+			if err == nil {
+				out.Open = v
+			}
+			return err
+		}},
+		{"qo'shimcha yuklama", "extra", func() error {
+			v, err := c.extraLoad(ctx)
+			if err == nil {
+				out.Extra = v
+			}
+			return err
+		}},
+		{"pedagog fanlari", "subjects", func() error {
+			v, err := c.subjects(ctx)
+			if err == nil {
+				out.Subjects = v
+			}
+			return err
+		}},
+		{"fan mavzulari", "topics", func() error {
+			v, err := c.subjectTopics(ctx)
+			if err == nil {
+				out.Topics = v
+			}
+			return err
+		}},
+		{"LMS", "lms", func() error {
+			v, err := c.lms(ctx)
+			if err == nil {
+				out.LMS = v
 			}
 			return err
 		}},
@@ -582,6 +640,7 @@ func (c *Client) kpi(ctx context.Context) (*KPI, error) {
 		return nil, err
 	}
 	k := &KPI{Bands: parseBands(cabinet), Papers: parsePapers(results)}
+	parseKPISummary(cabinet, k)
 	if len(k.Bands) == 0 {
 		return nil, errors.New("KPI jadvali topilmadi")
 	}
@@ -599,6 +658,9 @@ func parseBands(doc *html.Node) []KPIBand {
 		for _, r := range t[1:] {
 			if len(r) >= 6 {
 				band := KPIBand{Name: minTalab.ReplaceAllString(r[0], ""), Weight: r[2], Count: r[3], Score: r[4], Limit: r[5]}
+				if t[0][1] == "Str." {
+					band.Str = r[1]
+				}
 				if m := minTalab.FindStringSubmatch(r[0]); m != nil {
 					band.Min = m[1]
 				}
@@ -607,6 +669,26 @@ func parseBands(doc *html.Node) []KPIBand {
 		}
 	}
 	return out
+}
+
+var (
+	kpiKRe        = regexp.MustCompile(`K — Samaradorlik\s*([\d.]+)`)
+	kpiCategoryRe = regexp.MustCompile(`Toifa\s*([ABC])\b`)
+	kpiThreshRe   = regexp.MustCompile(`chegara:\s*([\d.]+)`)
+	kpiRankRe     = regexp.MustCompile(`Siz (\d+)-o.rindasiz`)
+	kpiOfRe       = regexp.MustCompile(`Jami (\d+) ta professor`)
+)
+
+// parseKPISummary reads the cabinet's head figures from its text; one it cannot find stays empty.
+func parseKPISummary(doc *html.Node, k *KPI) {
+	all := text(doc)
+	find := func(re *regexp.Regexp) string {
+		if m := re.FindStringSubmatch(all); m != nil {
+			return m[1]
+		}
+		return ""
+	}
+	k.K, k.Category, k.Threshold, k.Rank, k.Of = find(kpiKRe), find(kpiCategoryRe), find(kpiThreshRe), find(kpiRankRe), find(kpiOfRe)
 }
 
 func parsePapers(doc *html.Node) []Paper {

@@ -120,7 +120,46 @@ func Snapshot(start, today time.Time) *oxu.Data {
 			item("Darsga kechikish", "0", "-5", "", 0),
 		}},
 	}
-	return &oxu.Data{Account: Owner, Lessons: lessons, Unsaved: unsaved, Load: load, KPI: kpi, Periods: periods,
+	topic := func(n, title, state string, res int, video bool) oxu.LMSTopic {
+		return oxu.LMSTopic{N: n, Title: title, State: state, Resources: res, Video: video, Ready: video}
+	}
+	lms := &oxu.LMS{Pending: "2", Unread: "0", Requests: "0", Progress: "64%", Modules: []oxu.LMSModule{
+		{ID: "101", Title: "Kiberxavfsizlik asoslari (S1-ATT-24) (5-semestr)", Subject: "Kiberxavfsizlik asoslari · Aniq fanlar va raqamli texnologiyalar kafedrasi",
+			Status: "Faol", State: "faol", Open: "4", Topics: "6", Credits: "6", Hours: "180", Students: "24", Plan: "8",
+			TopicList: []oxu.LMSTopic{
+				topic("1", "1-mavzu. Kiberxavfsizlikning asosiy tushunchalari", "approved", 5, true),
+				topic("2", "2-mavzu. Axborotning kriptografik himoyasi", "approved", 5, true),
+				topic("3", "3-mavzu. Foydalanishni nazoratlash", "approved", 4, false),
+				topic("4", "4-mavzu. Tarmoq xavfsizligi asoslari", "approved", 4, false),
+				topic("5", "5-mavzu. Dasturiy vositalar xavfsizligi", "returned", 3, false),
+				topic("6", "6-mavzu. Axborot xavfsizligi siyosati", "review", 3, false),
+			}},
+		{ID: "102", Title: "Kiberxavfsizlik asoslari (kechki) K1-ATT-25 4-semestr", Subject: "Kiberxavfsizlik asoslari · Aniq fanlar va raqamli texnologiyalar kafedrasi",
+			Status: "Qoralama", State: "draft", Open: "0", Topics: "1", Credits: "6", Hours: "180", Students: "0",
+			Notes: []string{"1 qoralama"}, Warning: "mavzular soni belgilanmagan",
+			TopicList: []oxu.LMSTopic{topic("1", "1-mavzu. Kirish", "draft", 0, false)}},
+	}}
+	return &oxu.Data{Account: Owner, Lessons: lessons, Unsaved: unsaved, Load: load, KPI: kpi, Periods: periods, LMS: lms,
+		Open: []oxu.OpenLesson{
+			{Code: "1001", Type: "Ochiq dars", Date: today.AddDate(0, 0, -9).Format("2006-01-02"), Para: "3", Subject: "Algoritmlash", Group: "2-ATT-25", Topic: "Saralash", Room: "K4 / 309", Status: "Tasdiqlangan"},
+			{Code: "1002", Type: "Ochiq dars", Date: today.AddDate(0, 0, 3).Format("2006-01-02"), Para: "4", Subject: "Algoritmlash", Group: "2-ATT-25", Topic: "Qidiruv", Room: "K4 / 309", Status: "Tasdiqlangan"},
+		},
+		Extra: &oxu.ExtraLoad{Works: []oxu.ExtraWork{}, Bands: []oxu.ExtraBand{
+			{Name: "Ilmiy maqolalar, tezislar va konferensiya materiallarini tayyorlash", Limit: "100 soatgacha", Approved: "0 soat"},
+			{Name: "LMS elektron kontenti, videodarslar va raqamli resurslar", Limit: "100 soatgacha", Approved: "0 soat"},
+			{Name: "O'quv qo'llanma tayyorlash va nashr ettirish", Limit: "50 soatgacha", Approved: "0 soat"},
+			{Name: "Scopus bazasidagi ilmiy maqolalarga iqtiboslar sonini oshirish", Limit: "limitsiz", Approved: "0 soat"},
+		}},
+		Subjects: []oxu.Subject{
+			{ID: "121", Name: "Bulutli texnologiyalar va taqsimlangan tizimlar", Resources: "8", Plans: "1", Programme: "0", Syllabus: "0", Topics: "16", TopicResources: "0"},
+			{ID: "448", Name: "Ma'lumotlar tuzilmasi va algoritmlar", Resources: "8", Plans: "1", Programme: "1", Syllabus: "0", Topics: "24", TopicResources: "0"},
+		},
+		Topics: []oxu.SubjectTopics{{Subject: "Bulutli texnologiyalar va taqsimlangan tizimlar", Plan: "60610100 - Kompyuter ilmlari", Topics: []oxu.SiteTopic{
+			{N: "1", Title: "Infratuzilma xizmat sifatida - IaaS", Type: "Ma'ruza", Resource: true},
+			{N: "2", Title: "Platforma xizmat sifatida - PaaS", Type: "Ma'ruza", Resource: true},
+			{N: "3", Title: "Bulutdagi obyektlar va ma'lumotlarni tekshirish", Type: "Amaliyot"},
+		}}},
+		Plan: &oxu.WorkPlan{Year: "2026-2027", Heading: "Bu o'quv yili uchun reja hali yaratilmagan"},
 		Months: []oxu.Month{
 			{Month: months[prev.Month()-1], Result: "35", Percent: "35%", Status: "Hisoblangan"},
 			{Month: months[prev.AddDate(0, -1, 0).Month()-1], Result: "20", Percent: "20%", Status: "Hisoblangan"},

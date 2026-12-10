@@ -1,1 +1,146 @@
-{"source":"web/css/tokens.css","font":"Onest","colors":{"light":{"bg":"#F6F7F5","surface":"#FFFFFF","side":"#F6F7F5","text":"#1E2227","muted":"#58606A","ink":"#1E2227","accent":"#3E6B98","bad":"#B8292D","ok":"#0B5E40","warn":"#94570A"},"dark":{"bg":"#14171A","surface":"#1B1F23","side":"#14171A","text":"#E9EBEE","muted":"#A9B0B8","ink":"#E9EBEE","accent":"#8DB3DA","bad":"#F2827F","ok":"#7FD8B2","warn":"#E4A852"}},"radius":{"card":"6px","control":"4px","dialog":"6px"}}
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T18:25:00Z",
+  "title": "Design System: ustoz",
+  "extensions": {
+    "colorMeta": {
+      "architectural-zinc-shell": {
+        "role": "neutral",
+        "displayName": "Architectural Zinc Shell",
+        "canonical": "#F2F3F5",
+        "tonalRamp": ["#111215", "#272A33", "#3F424D", "#5C606E", "#9EA2B0", "#DCDDE3", "#F2F3F5", "#FFFFFF"]
+      },
+      "pure-canvas": {
+        "role": "neutral",
+        "displayName": "Pure Inset Canvas",
+        "canonical": "#FFFFFF",
+        "tonalRamp": ["#09090B", "#111215", "#1E2028", "#E9EAEF", "#F1F2F4", "#F8F8FA", "#FFFFFF", "#FFFFFF"]
+      },
+      "obsidian-spotlight": {
+        "role": "neutral",
+        "displayName": "Solid Obsidian Spotlight",
+        "canonical": "#141519",
+        "tonalRamp": ["#09090B", "#111215", "#141519", "#181B23", "#202229", "#2A2D36", "#B4B8C5", "#FFFFFF"]
+      },
+      "sapphire-accent": {
+        "role": "primary",
+        "displayName": "Sapphire Interactive Accent",
+        "canonical": "#254EDA",
+        "tonalRamp": ["#171E36", "#1D3FB8", "#254EDA", "#2F5BF0", "#6382FF", "#819BFF", "#C7D2FE", "#EEF2FF"]
+      },
+      "emerald-ok": {
+        "role": "semantic",
+        "displayName": "Verified Emerald",
+        "canonical": "#046C4E",
+        "tonalRamp": ["#03382A", "#046C4E", "#10B981", "#34D399", "#6EE7B7", "#A7F3D0", "#D1FAE5", "#ECFDF5"]
+      },
+      "crimson-bad": {
+        "role": "semantic",
+        "displayName": "Action Crimson",
+        "canonical": "#B91C1C",
+        "tonalRamp": ["#450A0A", "#991B1B", "#B91C1C", "#C81E1E", "#EF4444", "#FCA5A5", "#FECACA", "#FEF2F2"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display Hero Figure", "purpose": "Summary percentages and balance figures on Yuklama, Ustama, and Ilmiy KPI." },
+      "headline": { "displayName": "Page Title (h1)", "purpose": "Single top-of-page heading below the 52px context bar." },
+      "title": { "displayName": "Section Title (h2)", "purpose": "Card headings and dialog headers." },
+      "body": { "displayName": "Body Copy", "purpose": "Table cells, student names, lesson topics, and guidance copy." },
+      "label": { "displayName": "UI Control & Meta Label", "purpose": "Nav links, breadcrumbs, field labels, status badges, and numeric headers." }
+    },
+    "shadows": [
+      { "name": "inset-window", "value": "0 1px 3px rgb(9 9 11 / .05)", "purpose": "Subtle seating halo under the 14px rounded inset workspace window." },
+      { "name": "active-pill", "value": "0 1px 2px rgb(9 9 11 / .07)", "purpose": "Lifts active rail navigation link and segmented tab controls." },
+      { "name": "overlay-surface", "value": "0 22px 48px -12px rgb(9 9 11 / .24), 0 0 0 1px rgb(9 9 11 / .06)", "purpose": "Modal dialogs, command palette, and slide-in toasts without outer borders." }
+    ],
+    "motion": [
+      { "name": "ease-out", "value": "cubic-bezier(.2, .8, .2, 1)", "purpose": "Default easing curve across 110ms-240ms control, hover, and height states." },
+      { "name": "starting-overlay", "value": "opacity 0 -> 1, translateY(4px-6px) over 150ms", "purpose": "Staged CSS @starting-style entrance for dialogs and toasts." }
+    ],
+    "breakpoints": [
+      { "name": "compact-desktop", "value": "max-width: 1340px (sidebar shrinks 224px -> 208px)" },
+      { "name": "detail-rail-stack", "value": "@container detail (max-width: 1040px)" },
+      { "name": "rail-collapse", "value": "max-width: 860px (sidebar 60px icon rail / mobile collapse)" },
+      { "name": "roster-stack", "value": "@container lesson (max-width: 760px)" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-contrast solid obsidian primary action used at most once per primary screen context.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\">Saqlash</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--ink, #111215); border-radius: var(--r-sm, 8px); background: var(--ink, #111215); color: var(--ink-text, #FFFFFF); font-family: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background-color .14s cubic-bezier(.2,.8,.2,1), transform .11s cubic-bezier(.2,.8,.2,1); } .ds-btn-primary:hover { background: var(--ink-hover, #24262D); } .ds-btn-primary:active { transform: scale(.985); } .ds-btn-primary:focus-visible { outline: 2px solid var(--brand-fill, #2F5BF0); outline-offset: 2px; }"
+    },
+    {
+      "name": "Solid Obsidian Focus Deck",
+      "kind": "custom",
+      "refersTo": "focus-deck",
+      "description": "Signature spotlight lesson banner anchoring Bugun with high-contrast white CTA.",
+      "html": "<section class=\"ds-focus-deck\"><div class=\"ds-focus-top\"><span class=\"ds-spot-badge\">Davomat tugatilmagan</span><span class=\"ds-focus-when\">Bugun · 3-para · 11:30–12:50</span><span class=\"ds-focus-room\">K4 / 309</span></div><div class=\"ds-focus-main\"><div><h2 class=\"ds-focus-title\">Algoritmlash</h2><p class=\"ds-focus-meta\">2-ATT-25 · Amaliy</p></div><button type=\"button\" class=\"ds-focus-cta\">Davomatni tugatish</button></div></section>",
+      "css": ".ds-focus-deck { display: grid; gap: 14px; padding: 20px 22px; background: var(--spot-bg, #141519); color: var(--spot-fg, #FFFFFF); border: 1px solid var(--spot-border, #2A2D36); border-radius: var(--r-lg, 12px); } .ds-focus-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.875rem; color: var(--spot-muted, #B4B8C5); } .ds-spot-badge { padding: 2px 9px; border-radius: 999px; background: #2E2311; color: #FDE68A; font-size: 0.75rem; font-weight: 600; } .ds-focus-room { margin-left: auto; font-size: 0.75rem; } .ds-focus-main { display: flex; align-items: center; justify-content: space-between; gap: 16px; } .ds-focus-title { margin: 0 0 4px; font-size: 1.375rem; font-weight: 700; letter-spacing: -.02em; color: #FFFFFF; } .ds-focus-meta { margin: 0; font-size: 0.875rem; color: var(--spot-muted, #B4B8C5); } .ds-focus-cta { min-height: 36px; padding: 6px 14px; border: 0; border-radius: var(--r-sm, 8px); background: var(--spot-cta-bg, #FFFFFF); color: var(--spot-cta-fg, #111215); font-size: 0.875rem; font-weight: 600; cursor: pointer; } .ds-focus-cta:hover { background: var(--spot-cta-hover, #E8EAEF); }"
+    },
+    {
+      "name": "Surface Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Flat 1px hairline container hosting workspace sections and triage lists.",
+      "html": "<section class=\"ds-card\"><h2 class=\"ds-card-title\">Bu hafta</h2><p class=\"ds-card-sub\">28 / 32 soat o'tildi</p></section>",
+      "css": ".ds-card { background: var(--bg-surface, #FFFFFF); border: 1px solid var(--border-subtle, #E6E7EB); border-radius: var(--r-lg, 12px); padding: 18px; color: var(--text-primary, #111215); } .ds-card-title { margin: 0 0 8px; font-size: 1rem; font-weight: 600; letter-spacing: -.015em; } .ds-card-sub { margin: 0; font-size: 0.875rem; color: var(--text-muted, #5C606E); }"
+    },
+    {
+      "name": "Sidebar Rail Link",
+      "kind": "nav",
+      "refersTo": "card",
+      "description": "Inset shell rail link with raised pure-white active state pill and sapphire icon accent.",
+      "html": "<a href=\"#/\" class=\"ds-nav-link\" aria-current=\"page\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><path d=\"m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z\"/></svg><span>Bugun</span></a>",
+      "css": ".ds-nav-link { display: flex; align-items: center; gap: 9px; height: 34px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--r-sm, 8px); color: var(--text-secondary, #3F424D); font-size: 0.875rem; font-weight: 500; text-decoration: none; transition: background-color .13s cubic-bezier(.2,.8,.2,1), border-color .13s, color .13s; } .ds-nav-link:hover { background: var(--bg-hover, #E9EAEF); color: var(--text-primary, #111215); } .ds-nav-link[aria-current=\"page\"] { background: var(--bg-selected, #FFFFFF); border-color: var(--border-frame, #DCDDE3); box-shadow: var(--shadow-pill, 0 1px 2px rgb(9 9 11 / .07)); color: var(--text-primary, #111215); font-weight: 600; } .ds-nav-link[aria-current=\"page\"] svg { color: var(--accent, #254EDA); }"
+    },
+    {
+      "name": "Mercury Metric Cell",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "Linked metric tile inside the unified 4-column summary strip.",
+      "html": "<a href=\"#/yuklama\" class=\"ds-fact\"><div class=\"ds-fact-top\"><span>Yuklama</span><span>&#8250;</span></div><b>33.1%</b><span class=\"ds-fact-note\">~154.7 soat orqada</span></a>",
+      "css": ".ds-fact { display: grid; gap: 7px; padding: 15px 18px; background: var(--bg-surface, #FFFFFF); border: 1px solid var(--border-subtle, #E6E7EB); border-radius: var(--r-lg, 12px); color: var(--text-primary, #111215); text-decoration: none; font-variant-numeric: tabular-nums; transition: background-color .14s cubic-bezier(.2,.8,.2,1); } .ds-fact:hover { background: var(--bg-subtle, #F8F8FA); } .ds-fact-top { display: flex; justify-content: space-between; font-size: 0.8125rem; font-weight: 600; color: var(--text-muted, #5C606E); } .ds-fact b { font-size: 1.375rem; font-weight: 700; letter-spacing: -.02em; } .ds-fact-note { font-size: 0.75rem; color: var(--status-warning-fg, #92400E); }"
+    },
+    {
+      "name": "Text Input Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Standard form input with crisp 1px control border and sapphire focus outline.",
+      "html": "<input type=\"text\" class=\"ds-input\" placeholder=\"Talabani topish\" />",
+      "css": ".ds-input { width: 100%; min-height: 36px; padding: 6px 12px; border: 1px solid var(--border-strong, #D1D3DB); border-radius: var(--r-sm, 8px); background: var(--bg-surface, #FFFFFF); color: var(--text-primary, #111215); font-size: 0.875rem; transition: border-color .14s cubic-bezier(.2,.8,.2,1); } .ds-input::placeholder { color: var(--text-muted, #5C606E); } .ds-input:hover { border-color: var(--border-control, #9EA2B0); } .ds-input:focus-visible { outline: 2px solid var(--brand-fill, #2F5BF0); outline-offset: -1px; border-color: var(--brand-fill, #2F5BF0); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Architectural Zinc & Obsidian Command",
+    "overview": "`ustoz` is a desktop-first Uzbek university teacher workspace for Osiyo Xalqaro Universiteti (`digital.oxu.uz` data alongside the teacher's own classroom roll calls, plans, LMS video status, scientific KPI, and monthly bonus). The interface uses the Linear / Attio Inset App Shell: an architectural cool-zinc outer rail frames a single crisp, rounded, pure-white inset canvas window rather than full-bleed tinted chrome or boxed sub-cards. Every viewport is governed by quiet clarity and fast triage: Bugun elevates one active or upcoming lesson inside a solid Obsidian Focus Deck with a single high-contrast white CTA, surrounded by calm zinc lists, a neutral 6-day week grid, and a unified 4-column Mercury-style metric strip.",
+    "keyCharacteristics": [
+      "Framed Inset Workspace: a 224px minimal navigation rail rests directly on the zinc outer shell (#F2F3F5 light / #09090B dark), enclosing a 14px-rounded inset workspace window with a sticky 52px context bar.",
+      "Single Obsidian Focal Anchor: one solid dark spotlight card leads Bugun with zero duplicate big primary CTAs in the schedule list beneath it.",
+      "Calm Architectural Hairlines: depth comes from surface value steps and 1px crisp borders rather than heavy drop shadows.",
+      "Honest Tabular Numerals: figures stay crisp in self-hosted Onest with tabular-nums reserved strictly for numeric columns, percentages, counts, and metrics."
+    ],
+    "rules": [
+      { "name": "The One Primary Accent Rule", "body": "Sapphire indigo stays strictly under 10% of any viewport for interactive cues, links, and active states; never tint large navigation blocks or full-card backgrounds in saturated blue.", "section": "colors" },
+      { "name": "The Solid Spotlight Rule", "body": "The Obsidian Focus Deck is strictly flat and opaque dark ink with pure white CTA ink—never use decorative gradients, mesh noise, or blur glow behind primary actions.", "section": "colors" },
+      { "name": "The 12px Floor Rule", "body": "No rendered UI text—badges, shortcut badges, timestamps, or chart labels—drops below 0.75rem (12px).", "section": "typography" },
+      { "name": "The Tabular Figures Rule", "body": "Apply font-variant-numeric: tabular-nums on table .num cells, percentages, hours, and Bugun metric values while keeping prose numbers proportional.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "Rest cards, tables, metric cells, and focus decks carry 0 drop shadow, relying solely on 1px solid borders and value separation.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do keep one unambiguous focal primary CTA per screen (the Focus Deck CTA on Bugun, + Yangi ish on Ilmiy KPI, save/finish inside Dars); secondary schedule steps use .small buttons.",
+      "Do preserve strict AA contrast on all text, borders, breadcrumb separators, and dark-mode surfaces.",
+      "Do pass every external subject/topic string through cleanText() so Uzbek apostrophes normalize reliably without raw backticks.",
+      "Do keep pure inline SVG stroke icons in ICONS and avoid third-party styles or inline style attributes under strict CSP."
+    ],
+    "donts": [
+      "Don't add gradients, glow shadows on dark backgrounds, decorative kickers/eyebrows, or thick coloured left accent bars on rounded cards.",
+      "Don't nest full bordered cards unnecessarily inside cards when 1px dividers suffice.",
+      "Don't place bordered utility icons inside @layer layout before base button rules; keep .ctx-icon, .cmd-trigger, and .sync-pill after base button resets in @layer components.",
+      "Don't invent green status on inferred attendance; preserve honest Noma'lum and Davomatsiz distinctions."
+    ]
+  }
+}

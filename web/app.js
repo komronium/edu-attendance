@@ -3,7 +3,7 @@
 const { TZ, WEEKDAYS, MONTHS, PARA_TIMES, shiftDay, dowOf, weekday, longDay, shortDate, monthTitle, capital, inputDay, periodKey, periodTitle } = Dates;
 const { COURSE, HOURS_PER_PARA, canonSubject, fmtRoom, fmtType, isSirtqi, normTitle, sameWork, plainName, workSteps, defaultSteps, GRADED_BY_OTHERS, SKIPPED } = Rules;
 const { cancelKey, entriesFor, paraOver, courseGaps, nextEntry, entryInfo, sameClass, nextOfClass } = Timetable;
-const { PARA_SLACK, needPct, total, sessionWindows, groupByPeriod } = Load;
+const { PARA_SLACK, needPct, total, lineKey, sessionWindows, groupByPeriod } = Load;
 const { ustamaFigure } = Ustama;
 const { planStage } = Plans;
 const { fmtNum, pct, hrs, h1, pct1, signed, noteLessons, cleanText } = Format;
@@ -19,7 +19,7 @@ function thisSemester(r) {
 }
 const lessonContext = (sessions, data, cancelled, semester = semesterNow) => Timetable.lessonContext(sessions, data, cancelled, semester);
 const computeLoad = (data, sessions, coursePlan, cancelled) => Load.computeLoad(data, sessions, coursePlan, cancelled, semesterNow, today(), nowTime());
-const loadPace = (data, sessions, coursePlan, cancelled, semester) => Load.loadPace(data, sessions, coursePlan, cancelled, semester, today(), nowTime());
+const loadPace = (data, sessions, coursePlan, cancelled, semester, plans) => Load.loadPace(data, sessions, coursePlan, cancelled, semester, today(), nowTime(), plans);
 const ustamaOpen = (data, marks, month, progress) => Ustama.ustamaOpen(data, marks, month, progress, today());
 const planHeld = (p) => Plans.planHeld(p, today(), nowTime());
 const planTaught = (p) => Plans.planTaught(p, today(), nowTime());
@@ -179,7 +179,9 @@ function miniColumns(items, opts = {}) {
 function themeThumb(mode) {
   const pane = (cls) => h("span", { class: "tt-pane " + cls },
     h("i", { class: "tt-side" }),
-    h("span", { class: "tt-body" }, h("i", { class: "tt-bar" }), h("span", { class: "tt-cards" }, h("i"), h("i"))));
+    h("span", { class: "tt-win" },
+      h("i", { class: "tt-ctx" }),
+      h("span", { class: "tt-body" }, h("i", { class: "tt-spot" }), h("span", { class: "tt-cards" }, h("i"), h("i")))));
   return h("span", { class: "theme-thumb is-" + mode, "aria-hidden": "true" },
     mode === "auto" ? [pane("is-light"), pane("is-dark")] : pane("is-" + mode));
 }
@@ -398,7 +400,7 @@ async function refreshBadge() {
       const [tbKind, tbLabel] = syncMap[state] || ["", ""];
       tbSyncText.textContent = state === "ok" && lastText ? "Sinxron: " + lastText : tbLabel || lastText;
       tbSync.title = lastText ? "Oxirgi sinxron: " + lastText : "Sinxronlash sozlamalari";
-      tbSync.className = "topbar-pill" + (tbKind ? " is-" + tbKind : "");
+      tbSync.className = "sync-pill" + (tbKind ? " is-" + tbKind : "");
       tbSync.hidden = !(tbLabel || last);
     }
   } catch (err) { /* keep the last state */ }
@@ -413,9 +415,18 @@ document.getElementById("quick-sync")?.addEventListener("click", async (e) => {
   if (res) { say(res.warnings.length ? "Qisman yangilandi. " + res.warnings.join("; ") : "Ma'lumotlar yangilandi", !res.warnings.length); route(); refreshBadge(); }
 });
 
-/* ------------------------------------------------------------ tab bar */
-const PAGE_TITLES = { home: "Bugun", inbox: "Kutayotgan", schedule: "Jadval", load: "Yuklama", kpi: "Ilmiy KPI", months: "Ustama", group: COURSE.group, settings: "Sozlamalar" };
-document.getElementById("course-name").textContent = COURSE.group;   // the tab for the course is named by its group
+/* ------------------------------------------------------------ sidebar navigation */
+const PAGE_TITLES = { home: "Bugun", inbox: "Kutayotgan", schedule: "Jadval", load: "Yuklama", kpi: "Ilmiy KPI", lms: "LMS", months: "Ustama", group: COURSE.group, notes: "Bildirishnomalar", settings: "Sozlamalar" };
+document.getElementById("course-name").textContent = COURSE.group;   // the nav link for the course is named by its group
+function crumbTitle(hash, nav) {
+  if (/^#\/(?:reja|jadval\/royxat)$/.test(hash)) return "Jadval / Ro'yxat";
+  if (/^#\/(?:guruh\/talabalar|talabalar)$/.test(hash)) return COURSE.group + " / Talabalar";
+  if (/^#\/(?:guruh\/qarzlar|qarzlar)$/.test(hash)) return COURSE.group + " / Qarzlar";
+  if (/^#\/guruh\/mavzular$/.test(hash)) return COURSE.group + " / Mavzular";
+  if (/^#\/dars\/\d+$/.test(hash)) return COURSE.group + " / Davomat";
+  if (/^#\/talaba\/\d+$/.test(hash)) return COURSE.group + " / Talaba";
+  return PAGE_TITLES[nav] || "Sahifa";
+}
 
 /* ------------------------------------------------------------ routes */
 // New addresses first; the old ones stay as aliases, so bookmarks, notifications and links inside the app keep working.
@@ -426,6 +437,7 @@ const routes = [
   [/^#\/(?:reja|jadval\/royxat)$/, plansView, "schedule"],
   [/^#\/yuklama$/, loadView, "load"],
   [/^#\/ilmiy-kpi$/, kpiView, "kpi"],
+  [/^#\/lms$/, lmsView, "lms"],
   [/^#\/(?:ustama|oylik-kpi)$/, monthsView, "months"],
   [/^#\/(?:guruh|darslar)$/, lessonsView, "group"],
   [/^#\/dars\/(\d+)$/, lessonView, "group"],
@@ -434,13 +446,12 @@ const routes = [
   [/^#\/(?:guruh\/qarzlar|qarzlar)$/, retakesView, "group"],
   [/^#\/guruh\/mavzular$/, topicsView, "group"],
   [/^#\/(?:sozlamalar|kabinet)$/, cabinetView, "settings"],
-  [/^#\/bildirishnomalar$/, notesView, "settings"],
+  [/^#\/bildirishnomalar$/, notesView, "notes"],
 ];
-// Pages that share one tab render underline tabs directly below <h1>.
+// Pages that share one nav section render underline tabs directly below <h1>.
 const SUBNAVS = [
   { items: [["Setka", "#/jadval", /^#\/jadval$/], ["Ro'yxat", "#/reja", /^#\/(?:reja|jadval\/royxat)$/]] },
   { items: [["Darslar", "#/guruh", /^#\/(?:guruh|darslar)$/], ["Talabalar", "#/guruh/talabalar", /^#\/(?:guruh\/talabalar|talabalar)$/], ["Qarzlar", "#/guruh/qarzlar", /^#\/(?:guruh\/qarzlar|qarzlar)$/], ["Mavzular", "#/guruh/mavzular", /^#\/guruh\/mavzular$/]] },
-  { items: [["Sayt va semestr", "#/sozlamalar", /^#\/(?:sozlamalar|kabinet)$/], ["Bildirishnomalar", "#/bildirishnomalar", /^#\/bildirishnomalar$/]] },
 ];
 function subnav(hash) {
   const set = SUBNAVS.find((g) => g.items.some((i) => i[2].test(hash)));
@@ -458,9 +469,6 @@ function subnav(hash) {
     }));
 }
 const navProgress = document.getElementById("nav-progress");
-const moreMenu = document.getElementById("more-menu");
-document.addEventListener("click", (e) => { if (moreMenu.open && (!moreMenu.contains(e.target) || e.target.closest(".more-panel a, .more-panel button"))) moreMenu.open = false; });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && moreMenu.open) { moreMenu.open = false; moreMenu.querySelector("summary").focus(); } });
 async function inboxBadge() {
   try {
     const { urgent } = await dayModel(), badge = document.getElementById("inbox-badge");
@@ -473,14 +481,14 @@ async function route() {
     const m = re.exec(hash);
     if (!m) continue;
     document.body.dataset.nav = nav;
-    moreMenu.classList.toggle("current", nav === "settings");
-    document.querySelectorAll(".tabs a").forEach((a) => {
+    document.querySelectorAll(".side-nav a, .side-sys a, .context-bar a[data-nav]").forEach((a) => {
       if (a.dataset.nav === nav) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
-    document.title = (PAGE_TITLES[nav] ? PAGE_TITLES[nav] + " · " : "") + "attendance";
+    const ctxPage = document.getElementById("ctx-page");
+    if (ctxPage) ctxPage.textContent = crumbTitle(hash, nav);
+    document.title = (PAGE_TITLES[nav] ? PAGE_TITLES[nav] + " · " : "") + "ustoz";
     refreshBadge();
     inboxBadge();
-    document.getElementById("more-menu").open = false;
     const arg = m[1] ? Number(m[1]) : null;
     const here = () => { const r = routeOf(location.hash); return !!r && r[0] === fn && r[1] === arg; };
     const loading = setTimeout(() => {
@@ -501,7 +509,7 @@ async function route() {
     return;
   }
   document.body.dataset.nav = "";
-  document.title = "Sahifa topilmadi · attendance";
+  document.title = "Sahifa topilmadi · ustoz";
   show(pageHead("Sahifa topilmadi"), emptyState("search", "Sahifa topilmadi", "Bunday manzil mavjud emas.", h("a", { class: "button primary", href: "#/", text: "Bosh sahifa" }), "primary"));
 }
 function skeleton(nav) {
@@ -1859,74 +1867,185 @@ function paceBar(pct, need, cls, soon) {
 const lf = { filter: "all", group: "period" };   // group: "period" | "subject"
 async function loadView() {
   const show = painter(loadView, null);   // paints only while this is still the page
-  const [{ data }, { sessions }, { hours: coursePlan }, { items: cancelledList }, semester] = await Promise.all([api("GET", "/api/oxu"), api("GET", "/api/sessions"), api("GET", "/api/course-plan"), api("GET", "/api/cancelled"), api("GET", "/api/semester")]);
+  const [{ data }, { sessions }, { hours: coursePlan }, { items: cancelledList }, semester, { plans: ownPlans }] = await Promise.all([api("GET", "/api/oxu"), api("GET", "/api/sessions"), api("GET", "/api/course-plan"), api("GET", "/api/cancelled"), api("GET", "/api/semester"), api("GET", "/api/load-plans")]);
   const cancelled = new Set(cancelledList.map((c) => cancelKey(c.date, c.para, c.subject)));
   const load = data && data.load;
   if (!load) return show(pageHead("Yuklama"), emptyState("chart", "Yuklama hali sinxronlanmagan", "Semestr rejasi, o'tilgan va qolgan soatlar har fan bo'yicha shu yerda ko'rinadi. " + COURSE.group + " kursi soatlari sinxronlashsiz ham hisoblanadi.", h("a", { class: "button primary", href: "#/sozlamalar", text: "Sozlamalarda sinxronlash" }), "primary"));
 
-  const P = loadPace(data, sessions, coursePlan, cancelled, semester);
-  const { lines, independent, course, coursePlanHours, frac, all, est } = P;
-  const site = total(lines.filter((l) => !l.course)), sums = total(lines);
+  const P = loadPace(data, sessions, coursePlan, cancelled, semester, ownPlans);
+  const { lines, independent, coursePlanHours, frac, all, est } = P;
+  const excludedLines = P.excludedLines || [];
+  const sums = total(lines);
   const colorOf = subjectColors(data);
   const quiet = (v) => (v ? "" : " muted");
-  const settled = (l) => l.finished || l.closed;   // a group whose plan is done: its row shows no difference
+  const heldOf = (l) => (l.done || 0) + (l.noAtt || 0) + (l.unknown || 0);
+  const settled = (l) => l.finished || l.closed || l.sub;   // settled, closed or substitute slot: row shows no lag diff
+  const rowLineOf = (l) => l.line || lineKey({ subject: l.course ? COURSE.subject : l.subject, group: l.course ? COURSE.group : l.group, type: l.type });
+  const isCustomized = (l) => l.course ? (coursePlan !== null && coursePlan !== COURSE.planHours) || l.own : l.own;
+
+  function openLoadEdit(l) {
+    const held = heldOf(l), rowLine = rowLineOf(l);
+    let mode = l.mode || "";
+    const infoLine = [cleanText(l.subject), "O'tilgan: " + hrs(held) + " soat (" + Math.round(held / HOURS_PER_PARA) + " ta dars)", !l.course ? "Saytda: " + hrs(l.sitePlan) + " soat" : null].filter(Boolean).join(" · ");
+    const hoursInput = h("input", { id: "load-edit-hours", name: "hours", type: "text", inputmode: "numeric", value: String(l.plan), autocomplete: "off" });
+    const hoursField = h("label", { class: "field" }, h("span", { text: "Reja (max soat)" }), hoursInput);
+    const presetRow = h("div", { class: "load-presets" });
+    const helpP = h("p", { class: "load-sheet-help" });
+    const noteInput = h("input", { id: "load-edit-note", name: "note", type: "text", maxlength: "200", value: l.note || "", placeholder: "Masalan: 1 marta o'rniga kirdim" });
+    const modeBtns = [];
+    const MODES = [
+      ["", "Oddiy", "Reja (max soat) saytdagi xatoni tuzatish uchun qo'lda belgilanadi."],
+      ["sub", "O'rniga kirilgan", "Boshqa o'qituvchi o'rniga kirilgan dars: haqiqiy max soatni yozing — ortiqcha soatlar qarz bo'lmaydi va sur'atni tushirmaydi."],
+      ["exclude", "Hisobdan chiqarish", "Qator jami O'tilgan, O'tishim kerak va Jami reja hisobidan chiqariladi; istalgan vaqt pastdan qaytarish mumkin."],
+    ];
+    const preset = (label, val) => h("button", { type: "button", class: "small quiet load-preset-btn", text: label, onclick: () => {
+      hoursInput.value = String(val);
+      hoursInput.focus();
+      hoursInput.select();
+    } });
+    presetRow.append(
+      preset("2 soat (1 dars)", HOURS_PER_PARA),
+      held > 0 ? preset("O'tilganicha (" + hrs(held) + " s)", held) : null,
+      preset(l.course ? "Standart (" + COURSE.planHours + " s)" : "Saytda (" + hrs(l.sitePlan) + " s)", l.course ? COURSE.planHours : l.sitePlan),
+    );
+    const paintMode = (next) => {
+      if (next === "sub" && mode !== "sub") hoursInput.value = String(held > 0 ? held : HOURS_PER_PARA);
+      mode = next;
+      for (const [k, btn] of modeBtns) btn.setAttribute("aria-pressed", String(k === mode));
+      const hideHours = mode === "exclude";
+      hoursField.hidden = hideHours;
+      presetRow.hidden = hideHours;
+      hoursInput.required = !hideHours;
+      const found = MODES.find((x) => x[0] === mode);
+      helpP.textContent = found ? found[2] : "";
+    };
+    const modeRow = h("div", { class: "field" }, h("span", { text: "Yuklama holati" }),
+      h("div", { class: "seg-row", role: "group", "aria-label": "Yuklama holati" },
+        MODES.map(([k, label]) => {
+          const btn = h("button", { type: "button", class: "seg", "aria-pressed": "false", text: label, onclick: () => paintMode(k) });
+          modeBtns.push([k, btn]);
+          return btn;
+        })));
+    paintMode(mode);
+
+    const resetBtn = isCustomized(l) ? h("button", { type: "button", class: "quiet push-left", text: "Tiklash", onclick: async () => {
+      const ok = l.course
+        ? await act(async () => { await api("PUT", "/api/course-plan", { hours: "" }); return api("PUT", "/api/load-plans", { line: rowLine, hours: "", mode: "", note: "" }); })
+        : await act(() => api("PUT", "/api/load-plans", { line: rowLine, hours: "", mode: "", note: "" }));
+      if (!ok) return;
+      dayMemo = null;
+      sheetBox.close();
+      say("Asl holatiga qaytarildi", true);
+      loadView();
+    } }) : null;
+
+    const form = h("form", { class: "stack" },
+      h("p", { class: "sub", text: infoLine }),
+      modeRow,
+      helpP,
+      hoursField,
+      presetRow,
+      h("label", { class: "field" }, h("span", { text: "Izoh (ixtiyoriy)" }), noteInput),
+      h("div", { class: "dialog-actions" },
+        resetBtn,
+        h("button", { type: "button", class: "quiet", text: "Bekor qilish", onclick: () => sheetBox.close() }),
+        h("button", { type: "submit", class: "primary", text: "Saqlash" })));
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const val = hoursInput.value.trim(), note = noteInput.value.trim();
+      let saved = null;
+      if (l.course) {
+        saved = await act(async () => {
+          if (mode === "exclude") {
+            return api("PUT", "/api/load-plans", { line: rowLine, hours: 0, mode: "exclude", note });
+          }
+          await api("PUT", "/api/course-plan", { hours: val });
+          if (mode === "sub" || note) {
+            return api("PUT", "/api/load-plans", { line: rowLine, hours: val, mode, note });
+          }
+          return api("PUT", "/api/load-plans", { line: rowLine, hours: "", mode: "", note: "" });
+        });
+      } else {
+        const baseHours = l.closed ? held : l.sitePlan;
+        const resetSite = mode === "" && !note && val !== "" && Number(val) === baseHours;
+        const payload = mode === "exclude" ? { line: rowLine, hours: 0, mode: "exclude", note }
+          : resetSite ? { line: rowLine, hours: "", mode: "", note: "" }
+          : { line: rowLine, hours: val, mode, note };
+        saved = await act(() => api("PUT", "/api/load-plans", payload));
+      }
+      if (!saved) return;
+      dayMemo = null;
+      sheetBox.close();
+      say(mode === "exclude" ? "Hisobdan chiqarildi" : mode === "sub" ? "O'rniga kirilgan sifatida saqlandi" : "Saqlandi", true);
+      loadView();
+    });
+    openSheet(l.group + " · " + l.type, form);
+    if (mode !== "exclude") { hoursInput.focus(); hoursInput.select(); }
+  }
+
   const diffCell = (l, sum) => h("td", { class: "num" + (settled(l) ? "" : verdictClass(sum.diff)), text: sum.diff === null || settled(l) ? "" : signed(sum.diff) });
   const rate = (l, sum) => h("span", { class: "rate" }, paceBar(sum.pct, settled(l) ? null : needPct(sum), null, sum.plan ? 100 * (l.queued || 0) * HOURS_PER_PARA / sum.plan : 0), h("b", { text: pct1(sum.pct) }));
-  const numbers = (l, sum, planNode) => [
+  const planCell = (l) => {
+    const showOrig = (l.own || l.sub || l.closed) && l.sitePlan !== undefined && l.sitePlan !== l.plan;
+    return h("span", { class: "plan-cell" },
+      showOrig ? h("s", { class: "plan-orig num", title: "Saytda " + hrs(l.sitePlan) + " soat", text: hrs(l.sitePlan) }) : null,
+      h("button", { type: "button", class: "plan-edit" + (l.own || l.sub ? " own" : ""), text: hrs(l.plan),
+        title: showOrig ? "Tuzatilgan · saytda " + hrs(l.sitePlan) + " soat" : "Reja va holatni sozlash",
+        "aria-label": l.group + " (" + l.type + ") reja soatini sozlash",
+        onclick: (e) => { e.stopPropagation(); openLoadEdit(l); } }));
+  };
+  const heldCell = (l) => {
+    const held = heldOf(l);
+    return h("td", { class: "num" + quiet(held) },
+      h("span", { class: "load-held-main", text: hrs(held) }),
+      l.noAtt ? h("small", { class: "load-sub-warn", text: hrs(l.noAtt) + " davomatsiz" }) : null,
+      l.unknown ? h("small", { class: "load-sub-unk", title: "Sinxronlangandan keyin o'tgan: davomati olinganmi, noma'lum", text: hrs(l.unknown) + " noma'lum" }) : null);
+  };
+  const leftCell = (l) => h("td", { class: "num" + quiet(l.left) },
+    h("span", { text: hrs(l.left) }),
+    l.over ? h("small", { class: "load-over", text: "+" + hrs(l.over) + " ortiqcha" }) : null);
+  const numbers = (l, sum, planNode, actionNode) => [
     h("td", { class: "num" }, planNode ?? hrs(l.plan)),
-    h("td", { class: "num" + quiet(l.done), text: hrs(l.done) }),
-    h("td", { class: "num" + quiet(l.noAtt), text: l.noAtt ? hrs(l.noAtt) : "–" }),
-    sums.unknown ? h("td", { class: "num" + quiet(l.unknown), title: l.unknown ? "Sinxronlangandan keyin o'tgan: davomati olinganmi, noma'lum" : null, text: l.unknown ? hrs(l.unknown) : "–" }) : null,
-    h("td", { class: "num" + quiet(l.left), text: hrs(l.left) }),
+    heldCell(l),
+    leftCell(l),
     h("td", { class: "num" + quiet(l.queued), title: l.queued ? l.queued + " ta dars jadvalda, hali o'tilmagan" : null, text: l.queued ? hrs(l.queued * HOURS_PER_PARA) : "–" }),
     h("td", { class: "w-rate" }, rate(l, sum)),
-    diffCell(l, sum)];
+    diffCell(l, sum),
+    h("td", { class: "w-act" }, actionNode || null)];
 
-  // the estimate reads as plain text; clicking its row turns it into a field. Enter or leaving saves, Esc cancels
-  let editPlan = () => {};
-  const planCell = () => {
-    const shown = h("button", { type: "button", class: "plan-edit", text: hrs(coursePlanHours), title: "Tahrirlash", "aria-label": COURSE.group + " reja soatini tahrirlash", onclick: () => editPlan() });
-    editPlan = () => {
-      if (!shown.isConnected) return;
-      const input = h("input", { class: "plan-input", type: "text", inputmode: "numeric", value: coursePlanHours, "aria-label": COURSE.group + " reja soati", autocomplete: "off" });
-      let closed = false;
-      const finish = async (save) => {
-        if (closed) return;
-        closed = true;
-        const value = input.value.trim();
-        const saved = save && value !== String(coursePlanHours) && await act(() => api("PUT", "/api/course-plan", { hours: value }));
-        if (saved) { say("Saqlandi", true); return loadView(); }
-        input.replaceWith(shown); shown.focus({ preventScroll: true });
-      };
-      input.addEventListener("keydown", (e) => { if (e.key === "Enter") finish(true); else if (e.key === "Escape") { e.stopPropagation(); finish(false); } });
-      input.addEventListener("blur", () => finish(true));
-      shown.replaceWith(input); input.focus(); input.select();
-    };
-    return shown;
-  };
   const line = (l, byPeriod) => {
     const sirtqiTip = l.sirtqi ? (l.window ? "O'qish davri: " + shortDate(l.window.first) + " – " + shortDate(l.window.last) + ". Farq shu davr ish kunlari bo'yicha." : "Hali dars bo'lmagan: farq 0 dan hisoblanadi.") : null;
     const sep = byPeriod ? null : " ";
     const chips = [
+      l.sub ? [sep, chip("O'rniga", "live")] : null,
+      l.own && !l.sub ? [sep, h("span", { class: "chip", title: l.sitePlan !== undefined ? "Saytda " + hrs(l.sitePlan) + " soat" : "Qo'lda tuzatilgan", text: "Tuzatilgan" })] : null,
       l.closed ? [sep, chip("Yopilgan")] : null,
-      l.course ? [sep, chip("Taxminiy")] : null,
-      !byPeriod && l.sirtqi && !l.closed && !l.finished ? [sep, h("span", { class: "chip", title: sirtqiTip, text: "Sirtqi" + (l.window ? " · " + shortDate(l.window.first) + " – " + shortDate(l.window.last) : "") })] : null,
-      !l.closed && !l.course && l.left === 0 ? [sep, chip("Tugagan", null, "check")] : null,
+      l.course && !l.sub ? [sep, chip("Taxminiy")] : null,
+      l.over ? [sep, chip("+" + hrs(l.over) + " ortiqcha", "warn")] : null,
+      !byPeriod && l.sirtqi && !l.closed && !l.finished && !l.sub ? [sep, h("span", { class: "chip", title: sirtqiTip, text: "Sirtqi" + (l.window ? " · " + shortDate(l.window.first) + " – " + shortDate(l.window.last) : "") })] : null,
+      !l.closed && !l.course && !l.sub && l.left === 0 ? [sep, chip("Tugagan", null, "check")] : null,
     ];
-    return h("tr", { class: "line" + (byPeriod ? " " + colorOf(l.subject) : "") + (l.closed ? " off" : "") + (l.course ? " tap" : ""), onclick: l.course ? (e) => { if (!e.target.closest("input, button")) editPlan(); } : null },
+    const editBtn = h("button", { type: "button", class: "ctx-icon load-edit-btn", title: "Reja va holatni sozlash", "aria-label": l.group + " (" + l.type + ") yuklamasini sozlash", onclick: (e) => { e.stopPropagation(); openLoadEdit(l); } }, icon("edit"));
+    const noteLine = l.note ? h("small", { class: "who-note", text: l.note }) : null;
+    return h("tr", { class: "line" + (byPeriod ? " " + colorOf(l.subject) : "") + (l.closed ? " off" : "") + (l.course ? " tap" : ""), onclick: l.course ? (e) => { if (!e.target.closest("input, button")) openLoadEdit(l); } : null },
       h("td", { class: "who", title: byPeriod ? sirtqiTip : null },
         byPeriod ? [
           h("div", { class: "who-main" }, l.group, chips),
           h("small", { class: "who-sub" }, h("span", { class: "dot" }), cleanText(l.subject)),
-        ] : [l.group, chips]),
+          noteLine,
+        ] : [h("div", { class: "who-main" }, l.group, chips), noteLine]),
       h("td", { class: "nowrap muted", text: l.type }),
-      numbers(l, Pace.summary([l], frac), l.course ? planCell() : l.closed && l.sitePlan !== l.plan ? h("span", { title: "Saytda " + hrs(l.sitePlan) + " soat", text: hrs(l.plan) }) : null));
+      numbers(l, Pace.summary([l], frac), planCell(l), editBtn));
   };
+
   const behindCount = lines.filter((l) => !settled(l) && l.plan && Pace.summary([l], frac).diff <= -PARA_SLACK).length;
   const noAttCount = lines.filter((l) => l.noAtt > 0).length;
-  if ((lf.filter === "behind" && !behindCount) || (lf.filter === "noatt" && !noAttCount)) lf.filter = "all";
+  const editedCount = lines.filter((l) => l.own || l.sub).length;
+  if ((lf.filter === "behind" && !behindCount) || (lf.filter === "noatt" && !noAttCount) || (lf.filter === "edited" && !editedCount)) lf.filter = "all";
   const matchLoad = (l) => lf.filter === "behind" ? (!settled(l) && l.plan && Pace.summary([l], frac).diff <= -PARA_SLACK)
-    : lf.filter === "noatt" ? l.noAtt > 0 : true;
+    : lf.filter === "noatt" ? l.noAtt > 0
+    : lf.filter === "edited" ? (l.own || l.sub) : true;
   const shownLines = lines.filter(matchLoad);
   const periodChip = (p) => {
     if (p.kind !== "session") return null;
@@ -1960,50 +2079,18 @@ async function loadView() {
     h("div", { class: "seg-row", role: "group", "aria-label": "Yuklama ko'rinishi" },
       [["period", "Davrlar"], ["subject", "Fanlar"]].map(([k, text]) =>
         h("button", { type: "button", class: "seg", "aria-pressed": String(lf.group === k), onclick: () => { lf.group = k; loadView(); } }, text))),
-    behindCount || noAttCount ? h("div", { class: "seg-row", role: "group", "aria-label": "Yuklama filtri" },
-      [["all", "Barcha guruhlar", lines.length], behindCount ? ["behind", "Orqada qolgan", behindCount] : null, noAttCount ? ["noatt", "Davomatsiz", noAttCount] : null].filter(Boolean)
+    behindCount || noAttCount || editedCount ? h("div", { class: "seg-row", role: "group", "aria-label": "Yuklama filtri" },
+      [["all", "Barcha guruhlar", lines.length], behindCount ? ["behind", "Orqada qolgan", behindCount] : null, noAttCount ? ["noatt", "Davomatsiz", noAttCount] : null, editedCount ? ["edited", "Tuzatilgan", editedCount] : null].filter(Boolean)
         .map(([k, text, n]) => h("button", { type: "button", class: "seg", "aria-pressed": String(lf.filter === k), onclick: () => { lf.filter = k; loadView(); } }, text, h("span", { class: "seg-n", text: String(n) })))) : null);
 
-  // ---- the lead answers one question, "am I on pace?": one verdict, one figure, one bar; the rest is in the table
-  const need = needPct(all);
+  // ---- compute forecast and diagnostic notes first so hero deck can surface forecast cleanly
+  const need = needPct(all), W = P.weekly;
   const queuedPct = all.plan ? 100 * sums.queued * HOURS_PER_PARA / all.plan : 0;
-  const forecastP = h("p", { class: "forecast" });   // filled once facts are computed below
-  const diffTone = verdictClass(all.diff);
-  const hero = h("section", { class: "card load-gauge-card", "aria-label": "Umumiy yuklama" },
-    h("p", { class: "load-verdict" + diffTone, text: all.diff === null ? pct1(all.pct) + " bajarildi" : verdictText(all.diff) }),
-    h("p", { class: "load-verdict-sub", text: all.expected !== null
-      ? "Bugungacha " + h1(all.held) + " / " + est + h1(all.expected) + " soat o'tildi · semestr " + pct1(all.pct)
-      : h1(all.held) + " / " + est + h1(all.plan) + " soat o'tildi" }),
-    paceBar(all.pct, need, "big", queuedPct),
-    h("div", { class: "pace-legend" }, h("span", {}, h("i", { class: "k-done" }), "O'tildi " + pct1(all.pct)),
-      sums.queued ? h("span", {}, h("i", { class: "k-soon" }), "Jadvalda " + hrs(sums.queued * HOURS_PER_PARA) + " soat") : null,
-      need === null ? null : h("span", {}, h("i", { class: "k-need" }), "Bugun kerak " + est + pct1(need))),
-    forecastP);
-
-  const W = P.weekly;
-  const typeMixCard = h("section", { class: "card load-mix-card", "aria-label": "Yuklama ko'rsatkichlari" },
-    h("h2", { text: "Dars turlari va haftalik sur'at" }),
-    h("ul", { class: "plain type-bars" }, P.types.map(({ type, sum: x, est: e }) => {
-      const tone = x.diff !== null && x.diff <= -PARA_SLACK ? "low" : "ok";
-      return h("li", { class: "type-bar-row" },
-        h("div", { class: "type-bar-body" },
-          h("div", { class: "type-bar-head" },
-            h("b", { text: type || "Boshqa" }),
-            h("span", { class: "mono", text: h1(x.held) + " / " + (e ? "~" : "") + h1(x.plan) + " soat" })),
-          meter(x.pct, tone),
-          h("small", { class: "muted", text: pct1(x.pct) + (x.diff === null ? "" : " · " + (Math.abs(x.diff) < PARA_SLACK ? "rejada" : signed(x.diff) + " soat")) })));
-    })),
-    h("div", { class: "tempo-box" },
-      h("b", { text: "Oxirigacha " + P.daysLeft + " ish kuni" }),
-      W.required !== null ? h("small", { class: "muted block", text: "Haftasiga kerak " + est + h1(W.required) + " soat · hozir " + (W.current === null ? "–" : h1(W.current)) + " soat" }) : null));
-  const metricsPanel = h("div", { class: "load-bento" }, hero, typeMixCard);
-
-  // ---- what follows from the numbers
   const facts = [];
-  let forecast = null;   // [kind, text]: what the current pace leads to, said once under the number
+  let forecast = null;
   if (W.projected !== null && all.plan && P.daysLeft > 0) {
     const short = all.plan - W.projected;
-    forecast = (short >= PARA_SLACK ? ["bad", "Shu sur'atda semestr oxirida " + est + h1(Math.min(all.plan, W.projected)) + " soat bo'ladi: " + est + h1(short) + " soat yetmaydi."]
+    forecast = (short >= PARA_SLACK ? ["bad", "Shu sur'atda semestr oxirida " + est + h1(Math.min(all.plan, W.projected)) + " soat bo'ladi (" + est + h1(short) + " s yetmaydi)."]
       : ["ok", "Shu sur'atda reja semestr oxirigacha to'liq bajariladi."]);
   }
   if (all.left > 0) {
@@ -2011,48 +2098,150 @@ async function loadView() {
     facts.push(open >= PARA_SLACK ? ["", "Jadvalda yana " + sums.queued + " ta dars bor (" + hrs(queuedHours) + " soat). Qolgan " + est + h1(open) + " soat hali jadvalga qo'yilmagan."]
       : ["", "Jadvaldagi " + sums.queued + " ta dars (" + hrs(queuedHours) + " soat) qolgan rejani yopadi."]);
   }
-  const worst = lines.filter((l) => !l.closed && l.plan).map((l) => [l, Pace.summary([l], frac).diff]).sort((x, y) => x[1] - y[1])[0];
+  const worst = lines.filter((l) => !settled(l) && l.plan).map((l) => [l, Pace.summary([l], frac).diff]).sort((x, y) => x[1] - y[1])[0];
   if (worst && worst[1] <= -PARA_SLACK) facts.push(["bad", "Eng ko'p orqada: " + cleanText(worst[0].subject) + ", " + worst[0].group + " (" + worst[0].type + "), " + signed(worst[1]) + " soat."]);
   if (sums.noAtt) facts.push(["warn", h("span", {}, hrs(sums.noAtt) + " soat davomatsiz: dars o'tilgan, lekin saytda davomat saqlanmagan. ", h("a", { href: "#/jadval", text: "Jadvalda ko'rish" }))]);
-  if (forecast) { forecastP.textContent = forecast[1]; forecastP.classList.add(forecast[0]); }
   const factCard = facts.length ? h("details", { class: "fold-line", "data-key": "load-more" }, h("summary", { text: "Batafsil" }),
     h("ul", { class: "plain facts" }, facts.map(([kind, text]) => h("li", { class: kind || null }, h("i", { class: "fact-dot" }), typeof text === "string" ? h("span", { text }) : text)))) : null;
+
+  // ---- top authoritative Solid Obsidian Command Deck: huge %, held/plan, remaining, and today's expected load
+  const totalCustom = editedCount + excludedLines.length;
+  const openLeft = Math.max(0, all.left - sums.queued * HOURS_PER_PARA);
+  const typeSummary = P.types.map((x) => (x.type || "Boshqa") + " " + (x.est ? "~" : "") + h1(x.sum.plan)).join(" · ");
+  const paceTone = all.diff === null ? null : all.diff <= -PARA_SLACK ? "bad" : all.diff >= PARA_SLACK ? "ok" : null;
+  const spotBadgeCls = "spot-badge " + (paceTone === "bad" ? "is-bad" : paceTone === "ok" ? "is-done" : "is-next");
+  const verdictPillText = all.diff === null ? pct1(all.pct) + " bajarildi" : verdictText(all.diff);
+
+  const kpi = (label, val, unit, noteNode, tone) => h("div", { class: "load-kpi" + (tone ? " is-" + tone : "") },
+    h("span", { class: "load-kpi-label", text: label }),
+    h("p", { class: "load-kpi-num num" }, h("b", { class: "load-kpi-val", text: val }), unit ? h("span", { class: "load-kpi-unit", text: unit }) : null),
+    noteNode ? h("span", { class: "load-kpi-note" }, noteNode) : null);
+
+  const heldNote = [Math.round(all.held / HOURS_PER_PARA) + " ta dars", sums.noAtt ? [" · ", h("span", { class: "load-kpi-warn", text: hrs(sums.noAtt) + " s davomatsiz" })] : null];
+  const leftNote = all.left > 0
+    ? est + Math.ceil(all.left / HOURS_PER_PARA) + " ta dars · jadvalda " + hrs(sums.queued * HOURS_PER_PARA) + " s" + (openLeft >= PARA_SLACK ? " · ochiq " + est + h1(openLeft) + " s" : "")
+    : "Reja to'liq bajarilgan";
+  const todayNote = all.diff === null ? "Semestr hali boshlanmagan"
+    : Math.abs(all.diff) < PARA_SLACK ? "Bugungi reja bilan teng"
+    : signed(all.diff) + " soat " + (all.diff < 0 ? "orqada" : "oldinda");
+
+  const heroDeck = h("section", { class: "card load-hero-deck", "aria-label": "Umumiy yuklama" },
+    h("div", { class: "load-hero-top" },
+      h("div", { class: "load-hero-headline" },
+        h("b", { class: "load-hero-pct num", text: pct1(all.pct) }),
+        h("div", { class: "load-hero-ratio-col" },
+          h("p", { class: "load-hero-ratio num" }, h("b", { text: h1(all.held) }), h("span", { class: "load-hero-of", text: " / " + est + h1(all.plan) + " soat" })),
+          h("p", { class: "load-hero-lessons num", text: Math.round(all.held / HOURS_PER_PARA) + " ta dars o'tildi · jami " + est + Math.ceil(all.plan / HOURS_PER_PARA) + " ta dars" }))),
+      h("div", { class: "load-hero-status" },
+        h("span", { class: spotBadgeCls, text: verdictPillText }),
+        h("span", { class: "load-hero-days num", text: P.day + "/" + P.days + " ish kuni" }))),
+    h("div", { class: "load-hero-progress" },
+      paceBar(all.pct, need, "big", queuedPct),
+      h("div", { class: "load-hero-legend" },
+        h("span", {}, h("i", { class: "k-done" }), "O'tildi " + pct1(all.pct)),
+        sums.queued ? h("span", {}, h("i", { class: "k-soon" }), "Jadvalda " + hrs(sums.queued * HOURS_PER_PARA) + " soat") : null,
+        need === null ? null : h("span", {}, h("i", { class: "k-need" }), "Bugun kerak " + est + pct1(need)),
+        forecast ? h("span", { class: "load-hero-forecast", text: forecast[1] }) : null)),
+    h("div", { class: "load-kpis", "aria-label": "Yuklama ko'rsatkichlari" },
+      kpi("O'tilgan", h1(all.held), "soat", heldNote),
+      kpi("O'tishim kerak", all.left > 0 ? est + h1(all.left) : "0", "soat", leftNote, all.left === 0 && all.plan > 0 ? "ok" : null),
+      kpi("Jami reja", est + h1(all.plan), "soat", (typeSummary || "Guruhlar rejasi") + (totalCustom ? " · " + totalCustom + " tuzatilgan" : "")),
+      kpi("Bugungi reja", all.expected !== null ? est + h1(all.expected) : "–", all.expected !== null ? "soat" : null, todayNote, paceTone)));
+
+  const breakdownCard = h("section", { class: "card load-breakdown", "aria-label": "Dars turlari va haftalik sur'at" },
+    P.types.map(({ type, sum: x, est: e }) => {
+      const tone = x.diff !== null && x.diff <= -PARA_SLACK ? "low" : "ok";
+      return h("div", { class: "load-br-cell" },
+        h("div", { class: "type-bar-head" },
+          h("b", { text: type || "Boshqa" }),
+          h("span", { class: "num", text: h1(x.held) + " / " + (e ? "~" : "") + h1(x.plan) + " soat" })),
+        meter(x.pct, tone),
+        h("small", { class: "muted", text: pct1(x.pct) + (x.diff === null ? "" : " · " + (Math.abs(x.diff) < PARA_SLACK ? "rejada" : signed(x.diff) + " soat")) }));
+    }),
+    h("div", { class: "load-br-cell" },
+      h("div", { class: "type-bar-head" },
+        h("b", { text: "Haftalik sur'at" }),
+        h("span", { class: "num muted", text: P.daysLeft + " ish kuni qoldi" })),
+      W.required !== null
+        ? h("p", { class: "load-br-pace num" }, "Haftasiga ", h("b", { text: est + h1(W.required) + " soat" }), " kerak")
+        : h("p", { class: "load-br-pace num", text: "Semestr yakunlangan" }),
+      h("small", { class: "muted num", text: "Hozirgi tezlik: " + (W.current === null ? "–" : h1(W.current) + " soat/hafta") })));
+
+  const excludedCard = excludedLines.length ? h("section", { class: "card flush load-excluded", "aria-labelledby": "excluded-h" },
+    h("div", { class: "card-head" },
+      h("h2", { id: "excluded-h", text: "Hisobdan chiqarilgan yuklamalar" }),
+      h("span", { class: "muted small", text: excludedLines.length + " ta qator" })),
+    h("ul", { class: "plain load-excluded-list" }, excludedLines.map((ex) => h("li", { class: "load-excluded-row" },
+      h("div", { class: "load-excluded-info" },
+        h("div", { class: "who-main" }, h("b", { text: ex.group }), h("span", { class: "muted", text: ex.type })),
+        h("small", { class: "muted", text: cleanText(ex.subject) + " · saytda " + hrs(ex.sitePlan ?? ex.plan) + " soat · o'tilgan " + hrs(heldOf(ex)) + " soat" + (ex.note ? " · " + ex.note : "") })),
+      h("button", { type: "button", class: "small", text: "Qaytarish", onclick: async () => {
+        if (!await act(() => api("PUT", "/api/load-plans", { line: rowLineOf(ex), hours: "", mode: "", note: "" }))) return;
+        dayMemo = null;
+        say("Hisobga qaytarildi", true);
+        loadView();
+      } }))))) : null;
 
   const extra = Object.entries(independent);
   const subInfo = h("span", { class: "load-sub" },
     [load.semester, load.position].filter(Boolean).join(" · "),
     (load.semester || load.position) ? " · " : "",
-    h("b", { class: "mono", text: P.day + "/" + P.days + " ish kuni" }),
+    h("b", { class: "num", text: P.day + "/" + P.days + " ish kuni" }),
     P.week ? " · " + P.week + "/" + P.weeks + " hafta" : "",
     " (" + shortDate(semester.start) + " – " + shortDate(P.end) + ") · ",
     h("a", { href: "#/sozlamalar", text: "o'zgartirish" }));
   show(withAge(data, "unsaved", "Shundan keyin o'tgan darslar holati noma'lum.", pageHead("Yuklama", subInfo)),
     !load.start ? h("p", { class: "sub" }, "To'liq hisob uchun ", h("a", { href: "#/sozlamalar", text: "Sozlamalarda qayta sinxronlang" }), ": o'tilgan soatlar butun semestr jadvalidan olinadi.") : null,
-    metricsPanel,
+    heroDeck,
+    breakdownCard,
     loadToolbar,
     h("div", { class: "card flush" }, h("table", { class: "load" },
       h("caption", { class: "sr-only", text: "Semestr yuklamasi jadvali" }),
       h("thead", {}, h("tr", {}, h("th", { scope: "col", text: lf.group === "period" ? "Davr va guruh" : "Fan va guruh" }), h("th", { scope: "col", text: "Turi" }),
-        [["Reja"], ["O'tilgan"], ["Davomatsiz"], sums.unknown ? ["Noma'lum", "Dars o'tgan, lekin sinxronlangandan keyin: davomati olinganmi, noma'lum"] : null, ["Qolgan"], ["Jadvalda", "Jadvalda bor, hali o'tilmagan darslar, soatda"]].filter(Boolean).map(([x, tip]) => h("th", { scope: "col", class: "num", title: tip || null, text: x })),
+        [["Reja", "Reja (max soat) — xato bo'lsa bosib tahrirlash mumkin"], ["O'tilgan"], ["Qolgan"], ["Jadvalda", "Jadvalda bor, hali o'tilmagan darslar, soatda"]].map(([x, tip]) => h("th", { scope: "col", class: "num", title: tip || null, text: x })),
         h("th", { scope: "col", class: "w-rate", text: "Bajarilishi" }),
-        h("th", { scope: "col", class: "num", title: "O'tilgan soat minus shu kungacha o'tilishi kerak bo'lgan soat. Tugagan va yopilgan guruhlarda ko'rsatilmaydi.", text: "Farq" }))),
+        h("th", { scope: "col", class: "num", title: "O'tilgan soat minus shu kungacha o'tilishi kerak bo'lgan soat. Tugagan, yopilgan va o'rniga kirilgan guruhlarda ko'rsatilmaydi.", text: "Farq" }),
+        h("th", { scope: "col", class: "w-act" }, h("span", { class: "sr-only", text: "Sozlash" })))),
       groups)),
+    excludedCard,
+    extraLoadCard(data),
     h("div", { class: "notes" },
       factCard,
-      extra.length ? h("p", {}, h("b", { text: "Mustaqil ta'lim: " + hrs(extra.reduce((n, [, v]) => n + v, 0)) + " soat" }), " (" + extra.map(([n, v]) => n + " " + hrs(v)).join(", ") + "). Jadvalga kirmaydi va hisobga qo'shilmagan.") : null,
+      extra.length ? h("p", {}, h("b", { text: "Mustaqil ta'lim: " + hrs(extra.reduce((n, [, v]) => n + v, 0)) + " soat" }), " (" + extra.map(([n, v]) => cleanText(n) + " " + hrs(v)).join(", ") + "). Jadvalga kirmaydi va hisobga qo'shilmagan.") : null,
       h("details", { class: "fold-line", "data-key": "how-load" }, h("summary", { text: "Qanday hisoblanadi?" }),
         h("dl", { class: "defs" }, [
           ["O'tilgan soat", "Dars jadvalidan hisoblanadi: 1 para = 2 soat. Sayt bu raqamni bermaydi."],
           ["Farq", "O'tilgan soat minus shu kungacha kerak bo'lgan soat. Kerakli soat = reja × (o'tgan ish kunlari ÷ semestr ish kunlari). Bu ilovaning hisobi, sayt raqami emas."],
           ["Ish kunlari", "Dushanba–shanba, yakshanbasiz. Semestr boshi va haftalar soni Sozlamalarda."],
-          ["Davomatsiz", "Dars vaqti o'tgan, lekin saytda davomat saqlanmagan."],
-          ["Noma'lum", "Dars oxirgi sinxronlashdan keyin o'tgan: davomati saytda olinganmi, hozircha noma'lum. O'tilgan soatga kiradi."],
-          ["Jadvalda", "Jadvalda bor (och rangli kartalar), lekin hali o'tilmagan darslar, soatda."],
+          ["Davomatsiz / Noma'lum", "Dars o'tgan lekin davomat saqlanmagan yoki oxirgi sinxronlashdan keyin tugagan soatlar O'tilgan ustuni ostida alohida ko'rsatiladi."],
+          ["Reja tuzatish va O'rniga", "Istalgan qatorning Reja soatini yoki qalamcha tugmasini bosib max soatni o'zgartiring, «O'rniga kirilgan» (2 soat) deb belgilang yoki hisobdan chiqaring."],
           ["Sirtqi guruhlar", "S1-KT-22, SM7-KT-22 kabi guruhlar o'z o'qish davri bo'yicha o'lchanadi: birinchi darsidan jadvaldagi oxirgi darsigacha, kamida 3 hafta."],
-          ["Yopilgan guruhlar", "Rejasi o'tilgan soatga teng olingan, taqqoslashga kirmaydi. Tugagan guruhlar kiradi, lekin qatorida farq ko'rsatilmaydi."],
+          ["Yopilgan guruhlar", "Rejasi o'tilgan soatga teng olingan, taqqoslashga kirmaydi. Tugagan va o'rniga kirilgan guruhlarda farq ko'rsatilmaydi."],
           [COURSE.group, "Saytdagi yuklamada yo'q: rejasi taxminiy (~), o'tilgani shu ilovadagi tugatilgan darslardan."],
-          ["Bajarilishi chizig'i", "To'q qism o'tilgani, yo'l-yo'l qism jadvaldagi hali o'tilmagan darslar, tik chiziqcha bugungi kerakli nuqta."],
+          ["Bajarilishi chizig'i", "To'q qism o'tilgani, och qism jadvaldagi hali o'tilmagan darslar, tik chiziqcha bugungi kerakli nuqta."],
         ].map(([term, text]) => [h("dt", { text: term }), h("dd", { text })])))));
+}
+
+// the year's additional load (Qo'shimcha yuklamalarim): what each kind of work may bring and what is approved
+function extraLoadCard(data) {
+  const x = data && data.extra_load;
+  if (!x || !x.bands.length) return null;
+  const hoursOf = (v) => parseFloat(String(v).replace(",", ".")) || 0;
+  const approved = x.bands.reduce((n, b) => n + hoursOf(b.approved), 0);
+  const used = x.bands.filter((b) => hoursOf(b.approved) > 0);
+  return h("section", { class: "card flush extra-load", "aria-labelledby": "extra-h" },
+    h("header", { class: "lms-head" },
+      h("div", {}, h("h2", { id: "extra-h", text: "Qo'shimcha yuklama" }),
+        h("p", { class: "muted small", text: approved ? hrs(approved) + " soat tasdiqlangan · " + used.length + " ta bandda" : "Hali hech qaysi ish kiritilmagan · " + x.bands.length + " ta band" })),
+      h("a", { href: SITE + "/yuklama/mening.asp", target: "_blank", rel: "noopener", text: "Saytda ish qo'shish" })),
+    h("table", {},
+      h("caption", { class: "sr-only", text: "Qo'shimcha yuklama bandlari" }),
+      h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Band" }), h("th", { scope: "col", class: "num", text: "Limit" }), h("th", { scope: "col", class: "num", text: "Tasdiqlangan" }))),
+      h("tbody", {}, [...used, ...x.bands.filter((b) => !hoursOf(b.approved))].map((b) => h("tr", { class: hoursOf(b.approved) ? null : "off" },
+        h("td", { text: b.name }), h("td", { class: "num nowrap", text: b.limit }), h("td", { class: "num nowrap", text: b.approved }))))),
+    x.works.length ? h("ul", { class: "plain papers" }, x.works.map((w) => h("li", {},
+      h("b", { text: w.work }), h("small", { text: [w.band, w.date, w.hours ? w.hours + " soat" : ""].filter(Boolean).join(" · ") }),
+      chip(w.status || "–", /tasdiq/i.test(w.status) ? "ok" : /rad/i.test(w.status) ? "bad" : null, /tasdiq/i.test(w.status) ? "check" : null)))) : null);
 }
 
 /* ------------------------------------------------------------ cabinet (digital.oxu.uz) */
@@ -2326,6 +2515,93 @@ async function kpiView() {
       h("div", {}, h("h2", { text: "Ishlarim ro'yxati bo'sh" }), h("p", { class: "sub", text: "Yuqoridagi «+ Yangi ish» tugmasi orqali maqola, tezis yoki o'quv qo'llanmani qo'shing: saytga yuklangunicha bo'lgan bosqichlarni shu yerda kuzatasiz." }))));
 }
 
+/* ------------------------------------------------------------ LMS: modules, topics and their videos */
+const TOPIC_STATE = { approved: ["Tasdiqlangan", "ok", "check"], review: ["Tekshiruvda", "live", null], draft: ["Qoralama", null, null], returned: ["Qaytarilgan", "bad", "alert"] };
+const MODULE_STATE = { faol: ["Faol", "ok", "check"], review: ["Tekshiruvda", "live", null], draft: ["Qoralama", null, null], del: ["O'chirilgan", null, null] };
+const VIDEO_CHOICES = [["yozish", "Yozish kerak"], ["yozildi", "Yozildi"], ["sirtqi", "Sirtqidan"]];
+
+async function lmsView() {
+  const show = painter(lmsView, null);   // paints only while this is still the page
+  const [{ data }, { videos }] = await Promise.all([api("GET", "/api/oxu"), api("GET", "/api/lms-videos")]);
+  const lms = data && data.lms;
+  if (!lms) return needSync("LMS", show);
+  const modules = Lms.liveModules(lms);
+  const siteLink = (path, text) => h("a", { href: SITE + path, target: "_blank", rel: "noopener", text });
+  const setVideo = async (m, t, st) => { if (await act(() => api("PUT", "/api/lms-videos", { module: m.id, topic: t.n, state: st }))) lmsView(); };
+
+  const videoCell = (m, t) => {
+    const st = Lms.videoState(m, t, videos);
+    if (st === "bor") return t.ready ? chip("Video bor", "ok", "check") : chip("Video ishlanmoqda", "live");
+    return h("div", { class: "seg-row", role: "group", "aria-label": t.title + ": video" },
+      VIDEO_CHOICES.map(([key, text]) => h("button", { type: "button", class: "seg", "aria-pressed": String(st === key), text,
+        onclick: () => st === key ? null : setVideo(m, t, key) })));
+  };
+  const moduleCard = (m) => {
+    const s = Lms.moduleSummary(m, videos), topics = m.topic_list || [];
+    const [label, tone, ic] = MODULE_STATE[m.state] || [m.status || "–", null, null];
+    const facts = [m.open && m.topics ? m.open + "/" + m.topics + " mavzu ochiq" : null, m.plan ? "reja: " + m.plan + " ta mavzu" : null,
+      m.credits ? m.credits + " kredit" : null, m.hours ? m.hours + " soat" : null, m.students ? m.students + " talaba" : null].filter(Boolean).join(" · ");
+    const videoLine = topics.length ? "Video: " + s.count.bor + " / " + topics.length + " mavzuda bor" +
+      (s.count.yozildi ? " · " + s.count.yozildi + " ta yuklanmagan" : "") + (s.count.sirtqi ? " · " + s.count.sirtqi + " ta sirtqidan" : "") : null;
+    return h("section", { class: "card flush lms-module", "aria-label": m.title },
+      h("header", { class: "lms-head" },
+        h("div", {}, h("h2", { text: m.title }), h("p", { class: "muted small", text: m.subject })),
+        h("div", { class: "lms-head-side" }, chip(label, tone, ic),
+          m.id ? h("span", { class: "lms-links" }, siteLink("/lms/topics/mavzular.asp?modul_id=" + m.id, "Mavzular"), siteLink("/lms/modules/gradebook.asp?modul_id=" + m.id, "Jurnal")) : null)),
+      h("p", { class: "lms-facts small" }, facts, videoLine ? [h("br"), h("span", { class: "lms-video" + (s.count.bor < topics.length ? " warn" : ""), text: videoLine })] : null),
+      s.noPlan ? h("p", { class: "notice-line warn" }, icon("alert"), h("span", { text: "Mavzular soni belgilanmagan: kafedra mudiri belgilagach mavzularni tekshiruvga yuborish mumkin." + (m.warning && !/belgilanmagan/.test(m.warning) ? " " + m.warning : "") })) : null,
+      s.unmade ? h("p", { class: "notice-line warn" }, icon("alert"), h("span", { text: s.unmade + " ta mavzu hali yaratilmagan (rejada " + m.plan + " ta, yaratilgan " + topics.length + " ta). Ularga ham video kerak bo'ladi." })) : null,
+      topics.length ? h("table", {},
+        h("caption", { class: "sr-only", text: m.title + ": mavzular" }),
+        h("thead", {}, h("tr", {}, h("th", { scope: "col", class: "num", text: "№" }), h("th", { scope: "col", text: "Mavzu" }), h("th", { scope: "col", text: "Holat" }),
+          h("th", { scope: "col", class: "num", text: "Resurs" }), h("th", { scope: "col", text: "Video" }))),
+        h("tbody", {}, topics.map((t) => {
+          const [tl, tt, ti] = TOPIC_STATE[t.state] || ["–", null, null];
+          return h("tr", {}, h("td", { class: "num", text: t.n }), h("td", { text: t.title }), h("td", {}, chip(tl, tt, ti)),
+            h("td", { class: "num", text: String(t.resources) }), h("td", {}, videoCell(m, t)));
+        })))
+        : h("p", { class: "empty-line", text: "Bu modulda hali mavzu yo'q." }));
+  };
+
+  const n = (v) => Number(v) || 0;
+  const allTopics = modules.flatMap((m) => (m.topic_list || []).map((t) => Lms.videoState(m, t, videos)));
+  const withVideo = allTopics.filter((x) => x === "bor").length;
+  const fact = (path, label, value, note, tone) => h("a", { class: "fact" + (tone ? " " + tone : ""), href: path.startsWith("#") ? path : SITE + path, target: path.startsWith("#") ? null : "_blank", rel: path.startsWith("#") ? null : "noopener" },
+    h("div", { class: "fact-top" }, h("span", { class: "fact-label", text: label }), icon("forward")),
+    h("b", { class: "num", text: value }), note ? h("span", { class: "fact-note", text: note }) : null);
+  // the subjects themselves: the programme and the syllabus come before topics and videos
+  const yesNo = (v) => Number(v) > 0 ? chip(v + " ta", "ok", "check") : chip("Yo'q", "bad", "alert");
+  const subjects = data.subjects || [];
+  const subjectsCard = subjects.length ? h("section", { class: "card flush", "aria-labelledby": "subj-h" },
+    h("header", { class: "lms-head" },
+      h("div", {}, h("h2", { id: "subj-h", text: "Fanlar: dastur va sillabus" }), h("p", { class: "muted small", text: "Saytdagi «Pedagog fanlari» bo'yicha" })),
+      h("a", { href: SITE + "/uqituvchi_fanlari.asp", target: "_blank", rel: "noopener", text: "Saytda ochish" })),
+    h("table", {},
+      h("caption", { class: "sr-only", text: "Fanlar: dastur va sillabus" }),
+      h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Fan" }), h("th", { scope: "col", text: "Fan dasturi" }), h("th", { scope: "col", text: "Sillabus" }),
+        h("th", { scope: "col", class: "num", text: "Mavzular" }), h("th", { scope: "col", class: "num", text: "Mavzu resurslari" }))),
+      h("tbody", {}, subjects.map((x) => h("tr", {}, h("td", { text: x.name }), h("td", {}, yesNo(x.programme)), h("td", {}, yesNo(x.syllabus)),
+        h("td", { class: "num", text: x.topics || "0" }), h("td", { class: "num", text: x.topic_resources || "0" }))))),
+    (data.subject_topics || []).map((st) => h("details", { class: "fold-line subject-topics" },
+      h("summary", { text: cleanText(st.subject) + " · " + st.plan + " · " + st.topics.length + " ta mavzu, " + st.topics.filter((x) => x.resource).length + " tasida resurs" }),
+      st.topics.length ? h("ol", { class: "plain topic-list" }, st.topics.map((x) => h("li", {},
+        h("span", { class: "muted num", text: x.n }), h("span", { text: x.title }), x.type ? chip(x.type) : null, x.resource ? chip("Resurs", "ok", "check") : chip("Resurs yo'q"))))
+        : h("p", { class: "muted small", text: "Bu semestr uchun mavzu kiritilmagan." })))) : null;
+  const lmsBand = ((data.extra_load && data.extra_load.bands) || []).find((b) => /LMS|videodars/i.test(b.name));
+  const bandNote = lmsBand ? h("p", { class: "notice-line warn" }, icon("alert"), h("span", {},
+    "Video darslar qo'shimcha yuklamaga ham kiradi: «" + lmsBand.name + "» — " + lmsBand.limit + ", tasdiqlangan " + lmsBand.approved + ". ",
+    h("a", { href: SITE + "/yuklama/mening.asp", target: "_blank", rel: "noopener", text: "Saytda ish qo'shish" }))) : null;
+  show(withAge(data, "lms", "Saytdagi keyingi o'zgarishlar bu yerda ko'rinmaydi.", pageHead("LMS", "Modullar, mavzular va video darslar")),
+    h("nav", { class: "facts-strip", "aria-label": "Qisqacha" },
+      fact("/lms/modules/pending_submissions.asp", "Tekshirilmagan", String(n(lms.pending)), "topshiriq", n(lms.pending) ? "bad" : null),
+      fact("/lms/modules/chat_teacher.asp", "Xabarlar", String(n(lms.unread)), "o'qilmagan", n(lms.unread) ? "bad" : null),
+      fact("/lms/modules/dashboard.asp", "Yozilish so'rovlari", String(n(lms.requests)), lms.progress ? "o'rtacha o'zlashtirish " + lms.progress : null, n(lms.requests) ? "warn" : null),
+      fact("#/lms", "Video darslar", withVideo + " / " + allTopics.length, allTopics.length - withVideo ? allTopics.length - withVideo + " ta mavzuda yo'q" : "hammasida bor", withVideo < allTopics.length ? "warn" : null)),
+    bandNote,
+    subjectsCard,
+    modules.length ? modules.map(moduleCard) : emptyState("book", "LMS da modul yo'q", "Saytda modul ochilgach, mavzulari va videolari shu yerda kuzatiladi.", siteLink("/lms/modules/modullar.asp", "Saytda ochish")));
+}
+
 /* ------------------------------------------------------------ monthly KPI */
 // the site's status is "Taxminiy Oy davom etmoqda -- ...": a short label, then an explanation
 function monthState(m) { const [label, ...rest] = (m.status || "").split(/\s+/); return { label: label || "–", note: rest.join(" ").replace(/\s*--\s*/g, ": ") }; }
@@ -2428,7 +2704,7 @@ async function monthsView() {
     if (skipped(i)) return chip("Bajarib bo'lmaydi");
     if (ticked.has(i.title)) return chip("Saytda kutilmoqda", "live", "clock");
     if (now > 0) return chip("Jarayonda", "warn");
-    return list.length ? null : chip("Bajarilmagan");   // not started is what the empty track already shows
+    return chip("Bajarilmagan");
   };
   const progressCell = (i) => {
     const list = stepsOf(i), now = stepNow(i);
@@ -2507,7 +2783,7 @@ async function monthsView() {
   const closing = left && left.count && left.days <= 3 ? h("section", { class: "notice-line bad", role: "alert" }, icon("alert"),
     h("p", {}, h("b", { text: "Oy " + (left.days <= 1 ? "ertaga" : left.days + " kundan keyin") + " yopiladi: " }), h("span", { text: left.count + " ta band ochiq, " + hrs(left.points) + " ball" }))) : null;
   show(head, closing,
-    h("section", { class: "card ustama-hero", "aria-label": "Oy natijasi" },
+    h("section", { class: "card ustama-hero" + (monthCols ? " has-hist" : ""), "aria-label": "Oy natijasi" },
       h("div", { class: "ustama-lead" },
         h("div", { class: "ustama-figure" },
           h("b", { class: "month-big", text: hrs(shownScore) + "%" }),
@@ -2630,16 +2906,22 @@ async function notesView() {
               : n.body ? h("p", { class: "muted", text: n.body }) : null)));
     }))
       : emptyState("bell", "Hozircha xabar yo'q", "Keyingi sinxronlashda jadval yoki davomat o'zgarishi bo'lsa, shu yerda chiqadi.", null, "primary"));
-  if (unread) { await act(() => api("POST", "/api/notifications/read")); document.getElementById("note-badge").hidden = true; syncSubnavBadge("notes", 0); }
+  if (unread) {
+    await act(() => api("POST", "/api/notifications/read"));
+    document.getElementById("note-badge").hidden = true;
+    const tbDot = document.getElementById("topbar-note-dot");
+    if (tbDot) tbDot.hidden = true;
+    syncSubnavBadge("notes", 0);
+  }
 }
 
 /* ------------------------------------------------------------ home */
 const DAY_SHORT = ["Yak", "Du", "Se", "Chor", "Pay", "Ju", "Sha"];
 // Everything about today: read once, used by Bugun, Kutayotgan and the list pane.
 async function loadDay() {
-  const [{ data }, { sessions }, { hours: coursePlan }, { items: cancelledList }, status, notes, debts, { works }, { steps: customSteps, marks, progress }, semester, { students }] = await Promise.all([
+  const [{ data }, { sessions }, { hours: coursePlan }, { items: cancelledList }, status, notes, debts, { works }, { steps: customSteps, marks, progress }, semester, { students }, { videos: lmsVideos }, { plans: ownPlans }] = await Promise.all([
     api("GET", "/api/oxu"), api("GET", "/api/sessions"), api("GET", "/api/course-plan"), api("GET", "/api/cancelled"), api("GET", "/api/oxu/status"),
-    api("GET", "/api/notifications"), api("GET", "/api/retakes"), api("GET", "/api/kpi-works"), api("GET", "/api/kpi-marks"), api("GET", "/api/semester"), api("GET", "/api/students"), loadPlans()]);
+    api("GET", "/api/notifications"), api("GET", "/api/retakes"), api("GET", "/api/kpi-works"), api("GET", "/api/kpi-marks"), api("GET", "/api/semester"), api("GET", "/api/students"), api("GET", "/api/lms-videos"), api("GET", "/api/load-plans"), loadPlans()]);
   const t = today(), now = nowTime();
   planCache.sessions = sessions;
   const cancelled = new Set(cancelledList.map((c) => cancelKey(c.date, c.para, c.subject)));
@@ -2652,7 +2934,7 @@ async function loadDay() {
   // clashes from now on, two weeks ahead: each one needs the timetable fixed before the day comes
   const clashesAhead = Timetable.clashes(entriesFor([...Array(14).keys()].map((i) => shiftDay(t, i)), ctx).filter((e) => !paraOver(e, t, now)));
   const upcoming = nextEntry(ctx, t, now);
-  const P = data && data.load ? loadPace(data, sessions, coursePlan, cancelled, semester) : null;
+  const P = data && data.load ? loadPace(data, sessions, coursePlan, cancelled, semester, ownPlans) : null;
   const score = ((data && data.kpi && data.kpi.bands) || []).reduce((n, b) => n + (Number(b.score) || 0), 0);
   const bonusNow = ustamaFigure(data, marks, t.slice(0, 7));
 
@@ -2694,6 +2976,15 @@ async function loadDay() {
     atRisk ? ["#/talabalar", "clock", atRisk + " ta talaba darslarning 25% dan ko'pini qoldirgan"] : null,
     syncText && status.state === "none" ? ["#/sozlamalar", "clock", "Sinxronlash sozlanmagan: sayt ma'lumotlari yangilanmaydi"] : null,
     ready ? ["#/ilmiy-kpi", "check", ready + " ta ish saytga yuklashga tayyor"] : null,
+    // the year's personal work plan is an obligation of its own; the site makes it, so the link goes there
+    data && data.plan && !data.plan.exists ? [SITE + "/shaxsiy_ish_reja/reja.asp", "alert", "Shaxsiy ish rejasi yaratilmagan" + (data.plan.year ? " (" + data.plan.year + " o'quv yili)" : "")] : null,
+    // an open lesson that has been held waits for its report (bayonnoma), written on the site
+    ...(() => {
+      const due = ((data && data.open_lessons) || []).filter((o) => !o.written && /tasdiq/i.test(o.status) && (o.date < t || (o.date === t && paraOver({ date: o.date, para: Number(o.para) }, t, now))));
+      return due.length ? [[SITE + "/ochiq_dars_elon.asp", "alert", "Ochiq dars bayonnomasi yozilmagan: " + due.length + " ta (" + due.slice(0, 3).map((o) => dayText(o.date)).join(", ") + (due.length > 3 ? ", …" : "") + ")"]] : [];
+    })(),
+    ...Lms.lmsTasks(data && data.lms, lmsVideos),
+    ...Lms.subjectTasks(data && data.subjects),
   ].filter(Boolean);
   const urgent = tasks.filter((x) => x[1] === "alert"), later = tasks.filter((x) => x[1] !== "alert");
   return { t, now, tomorrow, data, sessions, coursePlan, cancelled, status, semester, students, ctx, colorOf, entries, upcoming,
@@ -2710,9 +3001,12 @@ function dayModel() {
   return dayMemo.p;
 }
 const taskList = (list) => h("ul", { class: "plain tasks" }, list.map(([href, ic, text]) => h("li", { class: ic === "alert" ? "urgent" : null },
-  h("a", { href }, h("span", { class: "task-ico " + (ic === "alert" ? "tone-bad" : ic === "check" ? "tone-ok" : "tone-muted") }, icon(ic)), h("span", { text })))));
+  h("a", { href, target: href.startsWith("http") ? "_blank" : null, rel: href.startsWith("http") ? "noopener" : null },
+    h("span", { class: "task-ico " + (ic === "alert" ? "tone-bad" : ic === "check" ? "tone-ok" : "tone-muted") }, icon(ic)),
+    h("span", { class: "task-text", text }),
+    h("span", { class: "task-go", "aria-hidden": "true" }, icon("forward"))))));
 
-// one lesson of the day as a numbered step: filled when its attendance is taken
+// one lesson of the day in the schedule list
 function planStep(m, e, n, live) {
   const site = e.kind === "site", times = PARA_TIMES[e.para], over = paraOver(e, m.t, m.now), s = e.session;
   const siteState = site ? Timetable.siteStatus(e.lesson, m.ctx, m.t, m.now) : null;
@@ -2721,21 +3015,87 @@ function planStep(m, e, n, live) {
   const unknown = site && siteState === "unknown";
   const running = !!times && times[0] <= m.now && m.now <= times[1] && e.date === m.t;
   const name = cleanText(site ? e.lesson.subject : COURSE.subject);
-  const meta = cleanText([site ? e.lesson.group : COURSE.group, e.para + "-para", site ? fmtRoom(e.lesson.room) : COURSE.room].filter(Boolean).join(" · "));
-  const note = taken ? (s ? "Olingan · " + s.came + "/" + s.total + " keldi" : "Olingan") : s ? "Davomat tugatilmagan" : missed ? "Davomat olinmagan"
-    : unknown ? "Holati noma'lum" : running ? "Hozir o'tilmoqda" : "";
-  const kind = live ? "primary" : "small";
+  const meta = cleanText([site ? e.lesson.group : COURSE.group, site ? fmtType(e.lesson.type) : COURSE.type, site ? fmtRoom(e.lesson.room) : COURSE.room].filter(Boolean).join(" · "));
+  const statusTag = taken ? state(s ? "Olingan · " + s.came + "/" + s.total : "Olingan", "st-done", "ok")
+    : s ? state("Tugatilmagan", "st-active", "warn")
+    : missed ? state("Olinmagan", "st-missed", "bad")
+    : unknown ? state("Noma'lum", "st-unknown", "unknown")
+    : running ? state("Hozir o'tilmoqda", "st-active", "active")
+    : planStateIfAny(planOf(e));
+  const kind = "small";
   let action = null;
   if (!site && s && !s.finished_at) action = h("a", { class: "button " + kind, href: "#/dars/" + s.id, text: "Davomatni tugatish" });
   else if (!site && s) action = h("a", { class: "button small", href: "#/dars/" + s.id, text: "Ochish" });
   else if (!site && (running || over)) action = h("button", { type: "button", class: kind, "data-start": "1", text: "Davomatni boshlash", onclick: () => startCourse(e) });
   else if (site && e.lesson.url && !taken) action = h("a", { class: "button " + kind, href: SITE + e.lesson.url, target: "_blank", rel: "noopener", text: "Saytda ochish" });
   else if (!over) action = h("button", { type: "button", class: kind, text: planOf(e) ? "Rejani ochish" : "Reja tuzish", onclick: () => openPlan(e, homeView) });
-  return h("li", { class: "step" + (live ? " live" : "") + (taken ? " done" : "") + (missed ? " missed" : "") },
-    h("span", { class: "bubble num", "aria-hidden": "true", text: String(n) }),
-    h("div", { class: "step-body" }, h("h3", { text: name }), h("p", { text: meta }), note ? h("p", { class: "step-note", text: note }) : null),
-    h("span", { class: "step-time num", text: times ? times[0] : "" }),
+  const color = m.colorOf ? m.colorOf(name) : "c1";
+  return h("li", { class: "step " + color + (live ? " live" : "") + (taken ? " done" : "") + (missed ? " missed" : "") },
+    h("div", { class: "step-time-col" }, h("b", { class: "step-time num", text: times ? times[0] : "–" }), h("small", { class: "step-para", text: e.para + "-para" })),
+    h("span", { class: "step-dot", "aria-hidden": "true" }),
+    h("div", { class: "step-body" },
+      h("div", { class: "step-head" }, h("h3", { text: name }), statusTag),
+      h("p", { class: "step-meta", text: meta })),
     h("div", { class: "step-act" }, action));
+}
+
+function focusDeck(m, day, dayDate, open) {
+  if (!day.length) return null;
+  if (!open) {
+    return h("section", { class: "card focus-deck is-done", "aria-label": "Kun holati" },
+      h("div", { class: "focus-top" },
+        h("span", { class: "spot-badge is-done" }, icon("check"), dayDate === m.t ? "Bugun yakunlandi" : capital(relDay(dayDate) || longDay(dayDate))),
+        h("span", { class: "focus-when num", text: day.length + " / " + day.length + " dars davomati olingan" })),
+      h("div", { class: "focus-main" },
+        h("div", { class: "focus-copy" },
+          h("h2", { class: "focus-title", text: "Barcha darslar o'tildi va davomati olindi" }),
+          h("p", { class: "focus-meta", text: "Qoldirilgan darslar yoki haftalik rejalarni ko'rib chiqishingiz mumkin." })),
+        h("div", { class: "focus-cta" },
+          h("a", { class: "button primary", href: "#/jadval", text: "Jadvalni ochish" }),
+          h("a", { class: "button quiet", href: "#/reja", text: "Dars rejasi" }))));
+  }
+  const site = open.kind === "site", times = PARA_TIMES[open.para], over = paraOver(open, m.t, m.now), s = open.session;
+  const siteState = site ? Timetable.siteStatus(open.lesson, m.ctx, m.t, m.now) : null;
+  const taken = site ? siteState === "taken" : !!(s && s.finished_at);
+  const missed = !taken && over && (!site || siteState === "missing");
+  const running = !!times && times[0] <= m.now && m.now <= times[1] && open.date === m.t;
+  const mins = (x) => { const [a, b] = x.split(":").map(Number); return a * 60 + b; };
+  const runningPct = running && times ? Math.max(4, Math.min(100, Math.round(100 * (mins(m.now) - mins(times[0])) / Math.max(1, mins(times[1]) - mins(times[0]))))) : null;
+  const name = cleanText(site ? open.lesson.subject : COURSE.subject);
+  const group = cleanText(site ? open.lesson.group : COURSE.group);
+  const type = cleanText(site ? fmtType(open.lesson.type) : COURSE.type);
+  const room = cleanText(site ? fmtRoom(open.lesson.room) : COURSE.room);
+  const plan = planOf(open);
+  const dayTag = open.date === m.t ? "Bugun" : capital(relDay(open.date) || longDay(open.date));
+  const statusChip = running ? h("span", { class: "spot-badge is-live" }, icon("clock"), "Hozir o'tilmoqda")
+    : s && !s.finished_at ? h("span", { class: "spot-badge is-warn" }, icon("alert"), "Davomat tugatilmagan")
+    : missed ? h("span", { class: "spot-badge is-bad" }, icon("alert"), "Davomat olinmagan")
+    : h("span", { class: "spot-badge is-next" }, icon("clock"), "Keyingi dars");
+  let primary = null, secondary = null;
+  if (!site && s && !s.finished_at) {
+    primary = h("a", { class: "button primary", href: "#/dars/" + s.id, text: "Davomatni tugatish" });
+  } else if (!site && (running || over || open.date === m.t)) {
+    primary = h("button", { type: "button", class: "primary", text: "Davomatni boshlash", onclick: () => startCourse(open) });
+    if (!over) secondary = h("button", { type: "button", class: "quiet", text: plan ? "Rejani ochish" : "Reja tuzish", onclick: () => openPlan(open, homeView) });
+  } else if (site && open.lesson.url && !taken) {
+    primary = h("a", { class: "button primary", href: SITE + open.lesson.url, target: "_blank", rel: "noopener", text: "Saytda ochish" });
+    if (!over) secondary = h("button", { type: "button", class: "quiet", text: plan ? "Rejani ochish" : "Reja tuzish", onclick: () => openPlan(open, homeView) });
+  } else if (!over) {
+    primary = h("button", { type: "button", class: "primary", text: plan ? "Rejani ochish" : "Reja tuzish", onclick: () => openPlan(open, homeView) });
+  }
+  return h("section", { class: "card focus-deck" + (running ? " is-live" : ""), "aria-label": "Asosiy dars" },
+    h("div", { class: "focus-top" },
+      statusChip,
+      h("span", { class: "focus-when num", text: [dayTag, open.para + "-para", times ? times.join("–") : null].filter(Boolean).join(" · ") }),
+      room ? h("span", { class: "focus-room" }, icon("pin"), room) : null),
+    h("div", { class: "focus-main" },
+      h("div", { class: "focus-copy" },
+        h("h2", { class: "focus-title", text: name }),
+        h("p", { class: "focus-meta", text: [group, type, plan && plan.topic ? "Mavzu: " + cleanText(plan.topic) : null].filter(Boolean).join(" · ") })),
+      h("div", { class: "focus-cta" }, primary, secondary)),
+    runningPct !== null ? h("div", { class: "focus-progress" },
+      meter(runningPct, "ink"),
+      h("span", { class: "focus-pct num", text: runningPct + "% o'tdi" })) : null);
 }
 
 async function homeView() {
@@ -2750,52 +3110,66 @@ async function homeView() {
   // the live step: the first lesson still waiting for something (attendance now, or the next one)
   const open = day.find((e) => !taken(e) && !(e.kind === "site" && Timetable.siteStatus(e.lesson, ctx, t, now) === "unknown"));
   const doneCount = entries.filter(taken).length;
+  const deck = focusDeck(m, day, dayDate, open);
   const planSheet = h("section", { class: "card flush", "aria-labelledby": "plan-h" },
-    h("div", { class: "card-head" }, h("h2", { id: "plan-h", text: dayDate === t ? "Bugungi reja" : capital(relDay(dayDate) || longDay(dayDate)) + " rejasi" }),
+    h("div", { class: "card-head" }, h("h2", { id: "plan-h", text: dayDate === t ? "Bugungi darslar" : capital(relDay(dayDate) || longDay(dayDate)) + " darslari" }),
       h("span", { class: "muted", text: !day.length ? "" : dayDate === t ? doneCount + " / " + entries.length + " davomat olingan" : "Bugun dars yo'q" })),
     day.length ? h("ol", { class: "plain steps" }, day.map((e, i) => planStep(m, e, i + 1, e === open)))
       : h("p", { class: "empty-line", text: "Yaqin kunlarda dars yo'q. Jadval yangilansa, shu yerda chiqadi." }));
 
   const queue = h("section", { class: "card flush", "aria-labelledby": "todo-h" },
-    h("div", { class: "card-head" }, h("h2", { id: "todo-h", text: "Navbat" }), urgent.length ? h("span", { class: "badge", text: urgent.length + " shoshilinch" }) : null),
+    h("div", { class: "card-head" }, h("h2", { id: "todo-h", text: "Navbat" }),
+      urgent.length ? h("span", { class: "badge", text: urgent.length + " shoshilinch" }) : later.length ? h("span", { class: "muted small", text: later.length + " ta reja" }) : null),
     h("div", { class: "card-body" }, !urgent.length && !later.length ? h("p", { class: "all-clear" }, icon("check"), "Hammasi joyida")
-      : taskList([...urgent, ...later].slice(0, 5)),
-      urgent.length + later.length > 5 ? h("a", { class: "list-more", href: "#/kutayotgan", text: "Hammasini ko'rish" }) : null));
+      : taskList([...urgent, ...later].slice(0, 6)),
+      urgent.length + later.length > 6 ? h("a", { class: "list-more", href: "#/kutayotgan", text: "Hammasini ko'rish (" + (urgent.length + later.length) + ")" }) : null));
 
-  // ---- this week as six answer bubbles: filled when the day's lessons are all taken
+  // ---- this week as six status day tiles + weekly hours meter
   const monday = shiftDay(t, -((dowOf(t) + 6) % 7));
   const week = [0, 1, 2, 3, 4, 5].map((i) => shiftDay(monday, i)), weekEntries = entriesFor(week, ctx);
   const weekHeld = weekEntries.filter((e) => paraOver(e, t, now)).length * HOURS_PER_PARA, weekAll = weekEntries.length * HOURS_PER_PARA;
-  const dayBubble = (d) => {
+  const dayTile = (d) => {
     const list = weekEntries.filter((e) => e.date === d), past = list.filter((e) => paraOver(e, t, now));
     const all = list.length && list.every(taken), gap = past.some((e) => !taken(e) && !(e.kind === "site" && Timetable.siteStatus(e.lesson, ctx, t, now) === "unknown"));
+    const st = !list.length ? "free" : all ? "done" : gap ? "missed" : "todo";
     const word = !list.length ? "dars yo'q" : all ? "davomat olingan" : gap ? "davomat olinmagan" : "kutilmoqda";
-    return h("li", { class: "day" + (all ? " done" : gap ? " missed" : !list.length ? " free" : "") + (d === t ? " today" : ""), title: capital(weekday(d)) + ": " + word },
-      h("span", { class: "bubble", "aria-hidden": "true" }), h("span", { class: "day-letter", "aria-hidden": "true", text: DAY_SHORT[dowOf(d)] }),
+    return h("li", { class: "wday is-" + st + (d === t ? " is-today" : ""), title: capital(weekday(d)) + ": " + word },
+      h("span", { class: "wday-name", "aria-hidden": "true", text: DAY_SHORT[dowOf(d)] }),
+      h("span", { class: "wday-mark", "aria-hidden": "true" }, st === "done" ? icon("check") : st === "missed" ? icon("alert") : st === "todo" ? icon("clock") : h("i")),
+      h("span", { class: "wday-cnt num", "aria-hidden": "true", text: list.length ? String(list.length) : "–" }),
       h("span", { class: "sr-only", text: weekday(d) + ": " + word }));
   };
   const weekSheet = h("section", { class: "card flush", "aria-labelledby": "week-h" },
     h("div", { class: "card-head" }, h("h2", { id: "week-h", text: "Bu hafta" }), h("a", { href: "#/jadval", text: "Jadval" })),
-    h("div", { class: "card-body" },
-      h("p", {}, h("b", { class: "figure num", text: String(weekHeld) }), h("span", { class: "muted", text: " / " + weekAll + " soat o'tildi" })),
-      h("ul", { class: "plain week-bubbles" }, week.map(dayBubble))));
+    h("div", { class: "card-body week-body" },
+      h("div", { class: "week-top" },
+        h("p", {}, h("b", { class: "figure num", text: String(weekHeld) }), h("span", { class: "muted", text: " / " + weekAll + " soat o'tildi" })),
+        h("span", { class: "muted small num", text: weekAll ? Math.round(100 * weekHeld / weekAll) + "%" : "" })),
+      meter(weekAll ? 100 * weekHeld / weekAll : 0, "ink"),
+      h("ul", { class: "plain week-days" }, week.map(dayTile))));
 
-  // ---- totals stay quiet: one ruled strip of linked figures, each said in full on its own page
+  // ---- 4 KPI cards with inline progress indicators
   const fin = sessions.filter((x) => x.finished_at && x.total > 0);
   const attRate = fin.length ? 100 * fin.reduce((n, x) => n + x.came / x.total, 0) / fin.length : null;
-  const fact = (href, label, value, note, tone) => h("a", { class: "fact" + (tone ? " " + tone : ""), href },
-    h("span", { class: "fact-label", text: label }), h("b", { text: value }), note ? h("span", { class: "fact-note", text: note }) : null);
+  const fact = (href, label, value, note, tone, pctVal) => h("a", { class: "fact" + (tone ? " " + tone : ""), href },
+    h("div", { class: "fact-top" }, h("span", { class: "fact-label", text: label }), icon("forward")),
+    h("b", { class: "num", text: value }),
+    pctVal !== undefined && pctVal !== null ? meter(pctVal, tone === "bad" ? "low" : tone === "warn" ? "mid" : "ok") : null,
+    note ? h("span", { class: "fact-note", text: note }) : null);
   const facts = h("nav", { class: "facts-strip", "aria-label": "Qisqacha" },
-    fact("#/yuklama", "Yuklama", P ? pct1(P.all.pct) : "–", behind ? P.est + h1(behind) + " soat orqada" : P && P.all.expected !== null ? "rejada" : null, behind ? "warn" : null),
-    fact("#/guruh", "Davomat", attRate !== null ? pct1(attRate) : "–", fin.length ? COURSE.group + " · " + fin.length + " ta dars" : "hali olinmagan"),
-    fact("#/ustama", "Ustama", bonusNow.known ? hrs(bonusNow.value) + "%" : "–", bonus.count ? bonus.count + " ta band ochiq" : null, bonusClosing ? "bad" : null),
-    fact("#/ilmiy-kpi", "Ilmiy KPI", score.toFixed(2), ready ? ready + " ta ish tayyor" : null));
+    fact("#/yuklama", "Yuklama", P ? pct1(P.all.pct) : "–", behind ? P.est + h1(behind) + " soat orqada" : P && P.all.expected !== null ? "rejada" : "sinxronlanmagan", behind ? "warn" : null, P ? P.all.pct : null),
+    fact("#/guruh", "Davomat", attRate !== null ? pct1(attRate) : "–", fin.length ? COURSE.group + " · " + fin.length + " ta dars" : "hali olinmagan", null, attRate),
+    fact("#/ustama", "Ustama", bonusNow.known ? hrs(bonusNow.value) + "%" : "–", bonus.count ? bonus.count + " ta band ochiq" : "barchasi yakunlangan", bonusClosing ? "bad" : null, bonusNow.known ? bonusNow.value : null),
+    fact("#/ilmiy-kpi", "Ilmiy KPI", score.toFixed(2), ready ? ready + " ta ish tayyor" : "saytdagi joriy ball"));
 
   const S = Pace.semester(semester.start, semester.weeks, t);
-  const head = pageHead("Bugun", [capital(longDay(t)), S.week ? S.week + "/" + S.weeks + "-hafta, " + S.left + " ish kuni qoldi" : "semestr boshlanmagan"].join(". ") + ".");
+  const semPill = S.weeks ? h("div", { class: "sem-pill", title: S.day + " / " + S.days + " ish kuni o'tdi" },
+    h("span", { class: "sem-pill-txt num", text: S.week + "/" + S.weeks + "-hafta" }),
+    meter(Math.round(100 * S.day / Math.max(1, S.days)), "ink")) : null;
+  const head = pageHead("Bugun", [capital(longDay(t)), S.week ? S.left + " ish kuni qoldi" : "semestr boshlanmagan"].join(" · "), semPill);
   const suppressAge = status.state === "expired" || status.state === "wrong_account";
   show(suppressAge ? head : withAge(data, "unsaved", "Shundan keyin o'tgan darslar holati noma'lum.", head),
-    h("div", { class: "lead" }, h("div", { class: "stack" }, planSheet), h("div", { class: "stack" }, queue, weekSheet)),
+    h("div", { class: "lead" }, h("div", { class: "home-main" }, deck, planSheet), h("div", { class: "home-side" }, queue, weekSheet)),
     facts);
 }
 
@@ -2822,6 +3196,12 @@ function paintTheme() {
   document.querySelectorAll("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeSet === now)));
   const lbl = document.getElementById("theme-toggle-label");
   if (lbl) lbl.textContent = isDark ? "Kunduzgi rejim" : "Tungi rejim";
+  const btn = document.getElementById("theme-toggle");
+  if (btn) {
+    const t = isDark ? "Kunduzgi rejimga o'tish" : "Tungi rejimga o'tish";
+    btn.setAttribute("aria-label", t);
+    btn.setAttribute("title", t);
+  }
   const ic = document.getElementById("theme-toggle-icon");
   if (ic) {
     const NS = "http://www.w3.org/2000/svg";
@@ -2841,7 +3221,7 @@ paintTheme();
 
 /* ------------------------------------------------------------ search and keyboard */
 const palette = document.getElementById("palette"), paletteInput = document.getElementById("palette-input"), paletteList = document.getElementById("palette-list");
-const PALETTE_PAGES = [["#/", "Bugun"], ["#/jadval", "Jadval · setka"], ["#/reja", "Jadval · ro'yxat va reja"], ["#/yuklama", "Yuklama"], ["#/ustama", "Ustama"], ["#/ilmiy-kpi", "Ilmiy KPI"], ["#/guruh", COURSE.group + " · darslar"], ["#/guruh/talabalar", COURSE.group + " · talabalar"], ["#/guruh/qarzlar", COURSE.group + " · qarzlar"], ["#/guruh/mavzular", COURSE.group + " · mavzular"], ["#/sozlamalar", "Sozlamalar"], ["#/bildirishnomalar", "Bildirishnomalar"]];
+const PALETTE_PAGES = [["#/", "Bugun"], ["#/jadval", "Jadval · setka"], ["#/reja", "Jadval · ro'yxat va reja"], ["#/yuklama", "Yuklama"], ["#/ustama", "Ustama"], ["#/ilmiy-kpi", "Ilmiy KPI"], ["#/lms", "LMS · modullar va videolar"], ["#/guruh", COURSE.group + " · darslar"], ["#/guruh/talabalar", COURSE.group + " · talabalar"], ["#/guruh/qarzlar", COURSE.group + " · qarzlar"], ["#/guruh/mavzular", COURSE.group + " · mavzular"], ["#/sozlamalar", "Sozlamalar"], ["#/bildirishnomalar", "Bildirishnomalar"]];
 let paletteItems = [], paletteAt = 0;
 function renderPalette() {
   const q = paletteInput.value.trim().toLowerCase();

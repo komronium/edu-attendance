@@ -12,7 +12,7 @@ One person: the owner, a teacher (stajyor-o'qituvchi) at Osiyo Xalqaro Universit
 
 ## Product Purpose
 
-One fast place for a teacher's working life, instead of the university's slow, scattered site. It holds the timetable, attendance, teaching load, scientific KPI, the monthly bonus (ustama), and what still needs doing.
+One fast place for all of a teacher's work at the university, instead of the university's slow, scattered site. It holds the timetable, attendance, teaching load, scientific KPI, the monthly bonus (ustama), the LMS (modules, topics, videos), and what still needs doing. The goal is that every part of the owner's work on digital.oxu.uz is covered here.
 
 Success means nothing slips: no lost bonus from unsaved attendance or unfinished items, no forgotten lesson, retake or deadline, no time wasted hunting through the site, and an accurate record of the teacher's own that does not depend on the site.
 
@@ -43,7 +43,7 @@ Desktop only. Phone layouts are out of scope by the owner's decision.
 
 ## Brand Commitments
 
-Name: attendance (lowercase), chosen over "davomat". Typeface: Onest, self-hosted, with the Answer Sheet design shared with multilevel-prep (chosen 2026-11-29, after Public Sans, Inter and Geist); it carries the Uzbek ʻ. Direction chosen by the owner: refined and calm, simple, clean, solid, modern. Visual references chosen by the owner: Apple Calendar and Reminders, Vercel, Stripe. The Answer Sheet (two inks, bubbles) is the owner's own visual world.
+Name: ustoz (lowercase), chosen on 2026-12-10 when the app grew past attendance into the whole of the teacher's work on digital.oxu.uz (it was "attendance", chosen over "davomat"). The domain, binary and repository keep the old name. Typeface: Onest, self-hosted (OFL); it carries the Uzbek ʻ cleanly across light and dark modes. Visual system: **Linear / Attio Inset App Shell** (Architectural Zinc & Obsidian — `#F2F3F5` / `#09090B` outer rail, rounded `#FFFFFF` / `#111215` inset workspace window, solid `#141519` / `#181B23` Obsidian Focus Deck, `#254EDA` / `#819BFF` sapphire accent, Mercury-style 4-column metric strip), chosen by the owner after rejecting heavy blue-grey chrome. Direction: calm, clean, solid, modern desktop command workspace.
 
 ## Evidence on Hand
 

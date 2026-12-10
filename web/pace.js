@@ -43,17 +43,17 @@
   // it got: it is expected in full and held in full, so it neither helps nor hurts the comparison.
   // A finished group counts as any other: the hours it got ahead of the calendar are real.
   function summary(lines, frac) {
-    let plan = 0, held = 0, openPlan = 0, closedPlan = 0, openExpected = 0;
+    let plan = 0, held = 0, left = 0, openPlan = 0, closedPlan = 0, openExpected = 0;
     const clamp = (v) => Math.max(0, Math.min(1, v));
     for (const l of lines) {
-      const p = l.plan || 0;
-      plan += p; held += (l.done || 0) + (l.noAtt || 0) + (l.unknown || 0);   // unknown: held, attendance not known
-      if (l.closed) closedPlan += p;
+      const p = l.plan || 0, h = (l.done || 0) + (l.noAtt || 0) + (l.unknown || 0);
+      plan += p; held += h; left += Math.max(0, p - h);   // unknown: held, attendance not known
+      if (l.closed || l.sub) closedPlan += p;
       else { openPlan += p; openExpected += p * clamp(l.frac ?? frac); }
     }
     const expected = openPlan > 0 ? closedPlan + openExpected : null;
     return {
-      plan, held, left: Math.max(0, plan - held),
+      plan, held, left,
       pct: plan > 0 ? 100 * held / plan : null,
       expected,
       diff: expected === null ? null : held - expected,

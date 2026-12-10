@@ -1,7 +1,6 @@
-/* Design tokens: the Answer Sheet, shared with multilevel-prep. Two inks, as on an exam answer sheet.
-   What the app prints (rules, bubbles, labels, frames) is a dropout blue; what the teacher does (marks,
-   the action taken, the selection) is graphite. Green: taken or confirmed. Amber: old or to do. Red:
-   needs action now. Light, and dark under data-theme="dark" (theme.js sets it before first paint). */
+/* Design tokens: Linear / Attio Inset App Shell — architectural zinc outer rail,
+   pure-white rounded inset canvas window, solid obsidian spotlight deck, and sapphire accent.
+   Light default, dark under data-theme="dark" (theme.js sets it before first paint). */
 
 @layer tokens, base, layout, components, views, responsive, accessibility;
 
@@ -9,130 +8,145 @@
   :root {
     color-scheme: light;
 
-    /* paper and sheets */
-    --bg-canvas: #F6F7F5;
-    --bg-shell: #F6F7F5;
+    /* shell & inset canvas surfaces */
+    --bg-shell: #F2F3F5;
+    --bg-canvas: #FFFFFF;
     --bg-surface: #FFFFFF;
     --bg-raise: #FFFFFF;
-    --bg-subtle: #EEF3F8;
-    --bg-sunk: var(--bg-subtle);
-    --bg-hover: #EEF3F8;
-    --bg-selected: #EEF3F8;
+    --bg-subtle: #F8F8FA;
+    --bg-sunk: #F1F2F4;
+    --bg-hover: #E9EAEF;
+    --bg-surface-hover: #F5F6F8;
+    --bg-selected: #FFFFFF;
     --bg-active: #FFFFFF;
 
-    /* the form layer: dropout blue */
-    --form: #3E6B98;
-    --form-ink: #2D5582;
-    --border-subtle: #D6DFE8;
-    --border-frame: #D6DFE8;
-    --border-strong: #A3B5C8;
-    --border-control: #8593A3;
-    --link: #2D5582;
-    --ring: rgb(62 107 152 / .18);
+    /* architectural borders */
+    --border-subtle: #E6E7EB;
+    --border-frame: #DCDDE3;
+    --border-strong: #D1D3DB;
+    --border-control: #9EA2B0;
 
-    /* the graphite layer */
-    --text-primary: #1E2227;
-    --text-secondary: #3A4048;
-    --text-muted: #58606A;
-    --ink: #1E2227;
+    /* ink & sapphire-indigo accent */
+    --text-primary: #111215;
+    --text-secondary: #3F424D;
+    --text-muted: #5C606E;
+    --ink: #111215;
     --ink-text: #FFFFFF;
-    --ink-hover: #2B3947;
-    --accent: #1E2227;
+    --ink-hover: #24262D;
+    --accent: #254EDA;
+    --accent-hover: #1D3FB8;
+    --brand-fill: #2F5BF0;
     --accent-text: #FFFFFF;
-    --accent-soft: #EEF3F8;
-    --accent-border: #A3B5C8;
-    --accent-hover: #2B3947;
+    --accent-soft: #EEF2FF;
+    --accent-border: #C7D2FE;
+    --link: #254EDA;
+    --ring: rgb(47 91 240 / .22);
 
-    /* meaning */
-    --status-success-fg: #0B5E40;
-    --status-success-bg: #E4F3EC;
-    --status-success-border: #B6DCCB;
-    --status-success-bar: #0F7F56;
-    --status-warning-fg: #94570A;
-    --status-warning-bg: #FBF0DE;
-    --status-warning-border: #EBD3A6;
-    --status-warning-bar: #C77A0A;
-    --status-danger-fg: #B8292D;
-    --status-danger-fg-soft: #8C1E22;
-    --status-danger-bg: #FBEAEA;
-    --status-danger-border: #EBBBBC;
-    --status-danger-solid: #B8292D;
-    --status-info-fg: #2D5582;
-    --status-info-bg: #EEF3F8;
-    --status-info-border: #A3B5C8;
+    /* solid obsidian spotlight deck */
+    --spot-bg: #141519;
+    --spot-surface: #202229;
+    --spot-border: #2A2D36;
+    --spot-fg: #FFFFFF;
+    --spot-muted: #B4B8C5;
+    --spot-cta-bg: #FFFFFF;
+    --spot-cta-fg: #111215;
+    --spot-cta-hover: #E8EAEF;
+    --spot-ok-fg: #6EE7B7;
+    --spot-warn-fg: #FDE68A;
+    --spot-bad-fg: #FCA5A5;
 
-    /* student initials: one neutral pair (colour here would read as a status) */
-    --av1-bg: var(--bg-subtle); --av1-fg: var(--form-ink);
-    --av2-bg: var(--bg-subtle); --av2-fg: var(--form-ink);
-    --av3-bg: var(--bg-subtle); --av3-fg: var(--form-ink);
-    --av4-bg: var(--bg-subtle); --av4-fg: var(--form-ink);
-    --av5-bg: var(--bg-subtle); --av5-fg: var(--form-ink);
-    --av6-bg: var(--bg-subtle); --av6-fg: var(--form-ink);
+    /* semantic states (AA contrast verified) */
+    --status-success-fg: #046C4E;
+    --status-success-bg: #ECFDF5;
+    --status-success-border: #A7F3D0;
+    --status-success-bar: #10B981;
+    --status-warning-fg: #92400E;
+    --status-warning-bg: #FEF3C7;
+    --status-warning-border: #FDE68A;
+    --status-warning-bar: #F59E0B;
+    --status-danger-fg: #B91C1C;
+    --status-danger-fg-soft: #991B1B;
+    --status-danger-bg: #FEF2F2;
+    --status-danger-border: #FECACA;
+    --status-danger-solid: #C81E1E;
+    --status-info-fg: #254EDA;
+    --status-info-bg: #EEF2FF;
+    --status-info-border: #C7D2FE;
 
-    /* subject colours: only the timetable and the teaching load */
-    --c1: #2F6FD0;
-    --c2: #B4540C;
-    --c3: #0F7C72;
+    /* student avatars: neutral architectural zinc */
+    --av1-bg: #EFEFF3; --av1-fg: #3F424D;
+    --av2-bg: #EFEFF3; --av2-fg: #3F424D;
+    --av3-bg: #EFEFF3; --av3-fg: #3F424D;
+    --av4-bg: #EFEFF3; --av4-fg: #3F424D;
+    --av5-bg: #EFEFF3; --av5-fg: #3F424D;
+    --av6-bg: #EFEFF3; --av6-fg: #3F424D;
+
+    /* subject colours: timetable and teaching load */
+    --c1: #254EDA;
+    --c2: #C2570C;
+    --c3: #0D7A6E;
     --c4: #4D7C0F;
-    --c5: #C2416F;
-    --c6: #8A48C7;
-    --c7: #8A6206;
-    --c8: #B8292D;
+    --c5: #BE185D;
+    --c6: #7C3AED;
+    --c7: #A16207;
+    --c8: #C81E1E;
 
-    /* sheets are flat; only floating things lift */
-    --shadow-window: none;
-    --shadow-card: none;
-    --shadow-card-hover: none;
-    --shadow-pill: none;
-    --shadow-overlay: 0 12px 32px -14px rgb(20 32 48 / .28);
-    --scrim: rgb(14 22 32 / .42);
-    --toast-bg: #1E2227;
+    /* elevation */
+    --shadow-window: 0 20px 44px -16px rgb(9 9 11 / .14);
+    --shadow-inset: 0 1px 3px rgb(9 9 11 / .05);
+    --shadow-card: 0 1px 2px rgb(9 9 11 / .04);
+    --shadow-pill: 0 1px 2px rgb(9 9 11 / .07);
+    --shadow-overlay: 0 22px 48px -12px rgb(9 9 11 / .24), 0 0 0 1px rgb(9 9 11 / .06);
+    --scrim: rgb(9 9 11 / .46);
+    --toast-bg: #111215;
     --toast-fg: #FFFFFF;
-    --toast-accent: #A9C6E4;
-    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233E6B98' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --toast-accent: #93A8FF;
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235C606E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
-    /* type: Onest, self-hosted (OFL); it carries the Uzbek ʻ */
+    /* typography: Onest self-hosted (OFL) */
     --font: "Onest", "Onest Fallback", ui-sans-serif, system-ui, sans-serif;
     --font-mono: var(--font);
     --fw-regular: 400;
     --fw-medium: 500;
     --fw-semibold: 600;
-    --fw-bold: 650;
+    --fw-bold: 700;
     --track-body: 0em;
-    --t-hero: 2.75rem;      /* 44 */
-    --t-metric: 2.75rem;
-    --t-title: 2rem;        /* 32 */
-    --t-stat: 1.625rem;     /* 26 */
-    --t-head: 1.1875rem;    /* 19 */
-    --t-body: .9375rem;     /* 15 */
-    --t-small: .875rem;     /* 14 */
-    --t-label: .875rem;
-    --t-micro: .8125rem;    /* 13 */
+    --t-hero: 2.375rem;
+    --t-metric: 2.25rem;
+    --t-title: 1.625rem;
+    --t-stat: 1.375rem;
+    --t-head: 1rem;
+    --t-body: .9375rem;
+    --t-small: .875rem;
+    --t-label: .8125rem;
+    --t-micro: .75rem;
 
-    /* shape: printed forms are square-cornered; only bubbles are round */
-    --r-sm: 3px;
-    --r-md: 4px;
-    --r-lg: 6px;
-    --r-xl: 6px;
+    /* unified radius scale */
+    --r-xs: 6px;
+    --r-sm: 8px;
+    --r-md: 10px;
+    --r-lg: 12px;
+    --r-xl: 14px;
     --r-full: 999px;
-    --bubble: 28px;
 
-    /* space, motion, sizes */
+    /* spacing, motion, layout dimensions */
     --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s7: 32px; --s8: 48px;
-    --ease-out: cubic-bezier(.2, .7, .2, 1);
-    --pad: 20px;
+    --ease-out: cubic-bezier(.2, .8, .2, 1);
+    --pad: 18px;
     --card-r: var(--r-lg);
     --card-pad: var(--pad);
     --h-sm: 32px;
-    --h-md: 38px;
-    --h-lg: 46px;
-    --page-max: 1224px;     /* a 1160px column plus its padding */
-    --topbar-h: 60px;
-    --rail: 360px;
-    --table-row-h: 48px;
+    --h-md: 36px;
+    --h-lg: 42px;
+    --sidebar-w: 224px;
+    --sidebar-rail: 60px;
+    --ctxbar-h: 52px;
+    --page-max: 1220px;
+    --rail: 340px;
+    --table-row-h: 44px;
     --measure: 68ch;
 
-    /* short aliases still used by the stylesheet */
+    /* semantic aliases */
     --text: var(--text-primary);
     --ink-2: var(--text-secondary);
     --muted: var(--text-muted);
@@ -146,68 +160,90 @@
 
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --bg-canvas: #14171A;
-    --bg-shell: #14171A;
-    --bg-surface: #1B1F23;
-    --bg-raise: #232830;
-    --bg-subtle: #222A33;
-    --bg-hover: #222A33;
-    --bg-selected: #222A33;
-    --bg-active: #1B1F23;
 
-    --form: #8DB3DA;
-    --form-ink: #A9C6E4;
-    --border-subtle: #2C343D;
-    --border-frame: #2C343D;
-    --border-strong: #4A5866;
-    --border-control: #66707C;
-    --link: #A9C6E4;
-    --ring: rgb(141 179 218 / .25);
+    /* dark shell & inset canvas */
+    --bg-shell: #09090B;
+    --bg-canvas: #111215;
+    --bg-surface: #111215;
+    --bg-raise: #1B1D24;
+    --bg-subtle: #17191E;
+    --bg-sunk: #0D0E11;
+    --bg-hover: #191B20;
+    --bg-surface-hover: #181A20;
+    --bg-selected: #1E2028;
+    --bg-active: #1E2028;
 
-    /* graphite becomes near-white, so the primary action inverts */
-    --text-primary: #E9EBEE;
-    --text-secondary: #CDD2D8;
-    --text-muted: #A9B0B8;
-    --ink: #E9EBEE;
-    --ink-text: #14171A;
+    --border-subtle: #22242C;
+    --border-frame: #272A33;
+    --border-strong: #343844;
+    --border-control: #4E5364;
+
+    --text-primary: #F4F5F7;
+    --text-secondary: #C8CCD6;
+    --text-muted: #8E93A2;
+    --ink: #F4F5F7;
+    --ink-text: #111215;
     --ink-hover: #FFFFFF;
-    --accent: #E9EBEE;
-    --accent-text: #14171A;
-    --accent-soft: #222A33;
-    --accent-border: #4A5866;
-    --accent-hover: #FFFFFF;
+    --accent: #819BFF;
+    --accent-hover: #A5B8FF;
+    --brand-fill: #6382FF;
+    --accent-text: #0B1020;
+    --accent-soft: #171E36;
+    --accent-border: #2B3968;
+    --link: #819BFF;
+    --ring: rgb(129 155 255 / .28);
 
-    --status-success-fg: #7FD8B2;
-    --status-success-bg: #15302A;
-    --status-success-border: #27513F;
-    --status-success-bar: #4CC293;
-    --status-warning-fg: #E4A852;
-    --status-warning-bg: #33270F;
-    --status-warning-border: #52411E;
-    --status-warning-bar: #E4A852;
-    --status-danger-fg: #F2827F;
-    --status-danger-fg-soft: #F5A5A2;
-    --status-danger-bg: #371A1B;
-    --status-danger-border: #5C2A2C;
-    --status-danger-solid: #B8292D;
-    --status-info-fg: #A9C6E4;
-    --status-info-bg: #1F2933;
-    --status-info-border: #4A5866;
+    --spot-bg: #181B23;
+    --spot-surface: #232734;
+    --spot-border: #2E3342;
+    --spot-fg: #FFFFFF;
+    --spot-muted: #B4B8C5;
+    --spot-cta-bg: #FFFFFF;
+    --spot-cta-fg: #111215;
+    --spot-cta-hover: #E5E7EB;
 
-    --c1: #6FA2F0;
-    --c2: #F0A05A;
-    --c3: #3FC2B5;
-    --c4: #A3D65C;
-    --c5: #EE84A8;
-    --c6: #B98AEA;
-    --c7: #E4C252;
-    --c8: #F2827F;
+    --status-success-fg: #34D399;
+    --status-success-bg: #0D261E;
+    --status-success-border: #194536;
+    --status-success-bar: #10B981;
+    --status-warning-fg: #FBBF24;
+    --status-warning-bg: #291F0A;
+    --status-warning-border: #4D3A12;
+    --status-warning-bar: #F59E0B;
+    --status-danger-fg: #F98585;
+    --status-danger-fg-soft: #FCA5A5;
+    --status-danger-bg: #291416;
+    --status-danger-border: #592328;
+    --status-danger-solid: #C81E1E;
+    --status-info-fg: #93A8FF;
+    --status-info-bg: #171E36;
+    --status-info-border: #2B3968;
 
-    --shadow-overlay: 0 14px 36px -14px rgb(0 0 0 / .7);
-    --scrim: rgb(5 8 12 / .66);
-    --toast-bg: #E9EBEE;
-    --toast-fg: #14171A;
-    --toast-accent: #2D5582;
-    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238DB3DA' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --av1-bg: #1F222A; --av1-fg: #C8CCD6;
+    --av2-bg: #1F222A; --av2-fg: #C8CCD6;
+    --av3-bg: #1F222A; --av3-fg: #C8CCD6;
+    --av4-bg: #1F222A; --av4-fg: #C8CCD6;
+    --av5-bg: #1F222A; --av5-fg: #C8CCD6;
+    --av6-bg: #1F222A; --av6-fg: #C8CCD6;
+
+    --c1: #60A5FA;
+    --c2: #FB923C;
+    --c3: #2DD4BF;
+    --c4: #A3E635;
+    --c5: #F472B6;
+    --c6: #A78BFA;
+    --c7: #FACC15;
+    --c8: #F87171;
+
+    --shadow-window: 0 24px 48px -16px rgb(0 0 0 / .65);
+    --shadow-inset: none;
+    --shadow-card: none;
+    --shadow-pill: 0 1px 2px rgb(0 0 0 / .4);
+    --shadow-overlay: 0 24px 48px -12px rgb(0 0 0 / .72), 0 0 0 1px rgb(255 255 255 / .06);
+    --scrim: rgb(4 5 8 / .72);
+    --toast-bg: #F4F5F7;
+    --toast-fg: #111215;
+    --toast-accent: #254EDA;
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238E93A2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
 }

@@ -44,7 +44,9 @@ const loadTables = `<table><tr><th>M Kod</th><th>F I O</th><th>Kafedra</th><th>L
 <tr><th colspan="10">1-Semestr</th></tr><tr><td>1</td><td>5</td><td>K-1</td><td>Fan</td><td>Ma'ruza</td><td>16</td><td>81</td><td>0</td><td>0</td><td>16</td></tr>
 <tr><td colspan="9">Jami</td><td>16</td></tr></table>`
 
-const kpiCabinet = `<table><tr><th>Band</th><th>Str.</th><th>Vazn</th><th>Soni</th><th>Ball</th><th>Cheklov</th></tr>
+const kpiCabinet = `<div class="kpi-head"><div>K — Samaradorlik</div><div>2.00</div><div>Toifa</div><div>C</div><div>C — Past</div>
+<div>Yashil chegara</div><div>15.00</div><div>ball yetishmayapti (chegara: 17.00)</div><div>37 Siz 37-o'rindasiz</div><div>Jami 773 ta professor-o'qituvchi orasida</div></div>
+<table><tr><th>Band</th><th>Str.</th><th>Vazn</th><th>Soni</th><th>Ball</th><th>Cheklov</th></tr>
 <tr><td>Mahalliy OAK maqola min talab: 2</td><td>A</td><td>1</td><td>1</td><td>1.00</td><td>2</td></tr></table>`
 
 const kpiResults = `<table><tr><th>N</th><th>Ish nomi va Tafsilotlar</th><th>Band</th><th>Sana</th><th>Mual.</th><th>Fayl</th><th>Holat</th><th>Amallar</th></tr>
@@ -95,17 +97,29 @@ func site(t *testing.T, routes map[string]string) (*Client, *[]string) {
 
 func fullSite() map[string]string {
 	return map[string]string{
-		"/kabinet.asp":                                 `<h4>Maxsus kod: 123456</h4>`,
-		"/uqituvchi_dars_jadvali.asp":                  schedulePage,
-		"/mening_yuklamam.asp":                         loadForm,
-		"/mening_yuklamam.asp?ses=9&teacher=77":        loadTables,
-		"/uqituvchi_saqlanmagan_darslar.asp":           unsavedPage,
-		"/ilmiy/kpi_kabinet.asp":                       kpiCabinet,
-		"/ilmiy/kpi_natijalar.asp":                     kpiResults,
-		"/kpi/mening_reytingim.asp":                    ratingStart,
-		"/kpi/mening_reytingim.asp?lavozim=77":         ratingMonths,
-		"/kpi/mening_reytingim.asp?davr=64&lavozim=77": ratingPage,
-		"/kpi/mening_kpi_oylar.asp":                    monthsPage,
+		"/kabinet.asp":                                        `<h4>Maxsus kod: 123456</h4>`,
+		"/uqituvchi_dars_jadvali.asp":                         schedulePage,
+		"/mening_yuklamam.asp":                                loadForm,
+		"/mening_yuklamam.asp?ses=9&teacher=77":               loadTables,
+		"/uqituvchi_saqlanmagan_darslar.asp":                  unsavedPage,
+		"/ilmiy/kpi_kabinet.asp":                              kpiCabinet,
+		"/ilmiy/kpi_natijalar.asp":                            kpiResults,
+		"/kpi/mening_reytingim.asp":                           ratingStart,
+		"/kpi/mening_reytingim.asp?lavozim=77":                ratingMonths,
+		"/kpi/mening_reytingim.asp?davr=64&lavozim=77":        ratingPage,
+		"/kpi/mening_kpi_oylar.asp":                           monthsPage,
+		workPlanPage:                                          workPlanNone,
+		openLessonsPage:                                       openLessonsPageHTML,
+		extraLoadPage:                                         extraLoadHTML,
+		subjectsPage:                                          subjectsHTML,
+		topicsPage:                                            topicsForm,
+		topicsPage + "?fan=121":                               topicsBulutli,
+		topicsPage + "?fan=7":                                 topicsForm,
+		topicsPage + "?dars_turi=0&fan=121&ses=22&ur_fan=555": topicsTable,
+		lmsModulesPage:                                        lmsModules,
+		lmsDashboardPage:                                      lmsDashboard,
+		"/lms/topics/mavzular.asp?modul_id=1552":              lmsTopics,
+		"/lms/topics/resurslar.asp?topic_id=8861":             lmsResources,
 	}
 }
 
@@ -135,11 +149,33 @@ func TestSyncReadsEverySection(t *testing.T) {
 	if len(d.KPI.Bands) != 1 || d.KPI.Bands[0].Name != "Mahalliy OAK maqola" || d.KPI.Bands[0].Score != "1.00" || d.KPI.Bands[0].Min != "2" {
 		t.Fatalf("bands: %+v", d.KPI.Bands)
 	}
+	if k := d.KPI; k.K != "2.00" || k.Category != "C" || k.Threshold != "17.00" || k.Rank != "37" || k.Of != "773" || k.Bands[0].Str != "A" {
+		t.Fatalf("kpi summary: %+v", k)
+	}
 	if len(d.KPI.Papers) != 1 || d.KPI.Papers[0].Status != "Tasdiqlandi" {
 		t.Fatalf("papers: %+v", d.KPI.Papers)
 	}
 	if len(d.Months) != 1 || d.Months[0] != (Month{"Oktabr", "29 / 50 ball", "29%", "Taxminiy"}) {
 		t.Fatalf("months: %+v", d.Months)
+	}
+	if len(d.Topics) != 1 || len(d.Topics[0].Topics) != 2 {
+		t.Fatalf("subject topics: %+v", d.Topics)
+	}
+	if len(d.Subjects) != 2 {
+		t.Fatalf("subjects: %+v", d.Subjects)
+	}
+	if d.Extra == nil || len(d.Extra.Bands) != 2 {
+		t.Fatalf("extra load: %+v", d.Extra)
+	}
+	if len(d.Open) != 2 || d.Open[0].Written {
+		t.Fatalf("open lessons: %+v", d.Open)
+	}
+	if d.Plan == nil || d.Plan.Exists || d.Plan.Year != "2026-2027" {
+		t.Fatalf("plan: %+v", d.Plan)
+	}
+	if d.LMS == nil || len(d.LMS.Modules) != 2 || d.LMS.Pending != "3" || len(d.LMS.Modules[0].TopicList) != 2 ||
+		!d.LMS.Modules[0].TopicList[0].Video || d.LMS.Modules[0].TopicList[1].Video || d.LMS.Modules[0].Plan != "6" {
+		t.Fatalf("lms: %+v", d.LMS)
 	}
 	if len(d.Periods) != 1 {
 		t.Fatalf("periods: %+v", d.Periods)
