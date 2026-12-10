@@ -2500,6 +2500,7 @@ async function kpiView() {
         h("div", { class: "month-score-wrap" }, h("b", { class: "month-big", text: score.toFixed(2) }), h("span", { class: "month-unit", text: "ball" })),
         h("div", {}, h("p", { class: "strong", text: required.length ? (required.every((b) => Number(b.count) >= Number(b.min)) ? "Minimal talablar bajarilgan" : required.filter((b) => Number(b.count) < Number(b.min)).length + " ta minimal talab bajarilmagan") : "To'plangan ball" }),
           h("p", { class: "muted", text: [approved + " ta ish saytda tasdiqlangan", works.length ? active.length + " ta jarayonda" + (ready.length ? ", " + ready.length + " tasi yuklashga tayyor" : "") : null].filter(Boolean).join(" · ") })))),
+    greenCard(kpi),
     works.length ? worksCard : null,
     h("div", { class: "split" },
       h("div", { class: "card flush" }, h("table", {},
@@ -2513,6 +2514,29 @@ async function kpiView() {
             : h("p", { class: "muted small", text: "Saytdagi barcha ishlar yuqorida bog'langan." })))),
     works.length ? null : h("section", { class: "card note-cta" },
       h("div", {}, h("h2", { text: "Ishlarim ro'yxati bo'sh" }), h("p", { class: "sub", text: "Yuqoridagi «+ Yangi ish» tugmasi orqali maqola, tezis yoki o'quv qo'llanmani qo'shing: saytga yuklangunicha bo'lgan bosqichlarni shu yerda kuzatasiz." }))));
+}
+
+// Ilmiy KPI: the way to the green threshold, mixing bands within their caps. K, the category and the
+// place come from the site; the plan is this app's arithmetic on the site's bands.
+function greenCard(kpi) {
+  const p = KpiPlan.greenPlan(kpi);
+  if (!p) return null;
+  const fmt = (v) => (Math.round(v * 100) / 100).toString();
+  const lead = p.gap > 0 ? "Yashilga chiqish uchun yana " + fmt(p.gap) + " ball kerak" : "Yashil zonadasiz";
+  const pathTitle = { capped: "Cheklovli bandlar bilan", mixed: "Cheklovli bandlar + bitta Scopus maqola", scopus: "Bitta Scopus maqola bilan" };
+  return h("section", { class: "card green-plan", "aria-labelledby": "green-h" },
+    h("h2", { id: "green-h", text: lead }),
+    h("p", { class: "muted small", text: ["K = " + fmt(p.k) + " (chegara " + fmt(p.threshold) + ")", kpi.category ? "toifa " + kpi.category : null,
+      kpi.rank ? kpi.rank + "-o'rin" + (kpi.of ? " / " + kpi.of : "") : null].filter(Boolean).join(" · ") }),
+    p.paths.length ? h("ol", { class: "plain green-paths" }, p.paths.map((x) => h("li", {},
+      h("b", { text: pathTitle[x.kind] + ": +" + fmt(x.points) + " ball" }),
+      h("ul", { class: "plain" }, x.items.map((i) => h("li", { text: i.units + " ta " + i.name + " → +" + fmt(i.points) }))))))
+      : null,
+    p.gap > 0 ? h("p", { class: "small" }, "Cheklovli bandlarda jami " + fmt(p.plainRoom) + " ball bo'sh joy qolgan" +
+      (p.money ? "; xo'jalik shartnomasi yana " + fmt(p.money.room) + " ballgacha beradi (1 mln so'm = 1 ball)." : ".")) : null,
+    h("p", { class: "muted small" }, "Oraliq kesim yanvar oxirida, yillik kesim iyun oxirida. Yarim yillik chegara yillikning yarmi (~" + fmt(p.half) +
+      ", loyiha hujjati bo'yicha). Natija qo'lga kirgach 30 kun ichida yuklang: ",
+      h("a", { href: SITE + "/hujjatlarim.asp", target: "_blank", rel: "noopener", text: "Hujjatlarim → Ilmiy-tadqiqot ishlari" }), "."));
 }
 
 /* ------------------------------------------------------------ LMS: modules, topics and their videos */

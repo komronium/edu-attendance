@@ -80,12 +80,14 @@ func Snapshot(start, today time.Time) *oxu.Data {
 			{Group: "S3-KT-22", Subject: "Bulutli texnologiyalar", Type: "Amaliy", Hours: "8", Students: "20", Total: "8"},
 		}}
 	kpi := &oxu.KPI{
+		K: "6.00", Category: "C", Threshold: "17.00", Rank: "37", Of: "773",
 		Bands: []oxu.KPIBand{
-			{Name: "Scopus va Web of Science bazasidagi maqola", Weight: "10", Count: "0", Score: "0.00", Limit: "30"},
-			{Name: "OAK ro'yxatidagi jurnalda maqola", Weight: "4", Count: "1", Score: "4.00", Limit: "20", Min: "1"},
-			{Name: "Xalqaro anjumanda tezis", Weight: "1", Count: "2", Score: "2.00", Limit: "6"},
-			{Name: "O'quv qo'llanma", Weight: "8", Count: "0", Score: "0.00", Limit: "16"},
-			{Name: "DGU guvohnomasi", Weight: "3", Count: "0", Score: "0.00", Limit: "9"},
+			{Name: "Scopus maqola (20 x kvartil koeff / mualliflar)", Str: "B", Weight: "20", Count: "0", Score: "0.00", Limit: "—"},
+			{Name: "OAK ro'yxatidagi jurnalda maqola", Str: "A", Weight: "4", Count: "1", Score: "4.00", Limit: "8", Min: "1"},
+			{Name: "Xalqaro anjumanda tezis", Str: "A", Weight: "1", Count: "2", Score: "2.00", Limit: "3"},
+			{Name: "O'quv qo'llanma", Str: "D", Weight: "4", Count: "0", Score: "0.00", Limit: "4"},
+			{Name: "DGU guvohnomasi", Str: "A", Weight: "2", Count: "0", Score: "0.00", Limit: "2"},
+			{Name: "Xo'jalik shartnomasi (1 mln so'm = 1 ball)", Str: "A", Weight: "1", Count: "0", Score: "0.00", Limit: "10"},
 		},
 		Papers: []oxu.Paper{
 			{Title: "Talabalar davomatini raqamli kuzatish usullari", Band: "OAK ro'yxatidagi jurnalda maqola", Date: day(start.AddDate(0, 0, 20)), Status: "Tasdiqlangan"},

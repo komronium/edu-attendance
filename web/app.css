@@ -1451,6 +1451,11 @@
 
   /* ------------------------------------------------------------ LMS: modules & video tracking */
 
+  .green-plan { display: grid; gap: 10px; }
+  .green-plan h2, .green-plan p { margin: 0; }
+  .green-paths { display: grid; gap: 10px; }
+  .green-paths ul { margin-top: 4px; padding-left: 14px; color: var(--text-secondary, inherit); font-size: var(--t-sm); }
+
   .subject-topics { padding: 0 var(--card-pad); }
   .topic-list { display: grid; gap: 6px; margin: 8px 0 12px; }
   .topic-list li { display: grid; grid-template-columns: 2.2em 1fr auto auto; gap: 10px; align-items: center; font-size: var(--t-sm); }
