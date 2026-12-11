@@ -237,6 +237,28 @@ test("loadPace measures SM7-KT-22 and SM2-KT-22 by their own 3-week session", ()
   assert.equal(sm7Mid.frac, 6 / 18);
 });
 
+test("groups that share a lecture share one session window", () => {
+  const data = {
+    unsaved: [], fetched: { unsaved: 4e9 },
+    load: { start: "2026-08-15", items: [
+      { group: "SM7-KT-22, SM2-KT-22", subject: "Bulutli", type: "Ma`ruza", hours: "16" },
+      { group: "SM7-KT-22", subject: "Bulutli", type: "Amaliyot", hours: "16" },
+      { group: "SM2-KT-22", subject: "Bulutli", type: "Amaliyot", hours: "16" },
+    ] },
+    lessons: [
+      { date: "2026-11-30", para: "1", subject: "Bulutli", type: "Ma`ruza", group: "SM7-KT-22, SM2-KT-22" },
+      { date: "2026-12-01", para: "1", subject: "Bulutli", type: "Amaliyot", group: "SM7-KT-22" },
+      { date: "2026-12-18", para: "1", subject: "Bulutli", type: "Amaliyot", group: "SM2-KT-22" },   // only SM2's last practical is known
+      { date: "2026-12-26", para: "1", subject: "Bulutli", type: "Amaliyot", group: "SM2-KT-22" },
+    ],
+  };
+  const r = Load.loadPace(data, [], null, new Set(), sem, "2026-12-11", "12:00");
+  const by = (g, type) => r.lines.find((l) => l.group === g && l.type === type);
+  assert.deepEqual(by("SM7-KT-22", "Amaliy").window, by("SM2-KT-22", "Amaliy").window);
+  assert.equal(by("SM7-KT-22", "Amaliy").frac, by("SM2-KT-22", "Amaliy").frac);
+  assert.deepEqual(by("SM7-KT-22", "Amaliy").window, { first: "2026-11-30", last: "2026-12-26" });
+});
+
 test("groupByPeriod organizes full semester, chronological sirtqi waves, and unscheduled groups", () => {
   const lines = [
     { subject: "Algoritmlash", type: "Amaliy", group: "2-ATT-25", sirtqi: false, finished: false, closed: false, first: "2026-09-14" },

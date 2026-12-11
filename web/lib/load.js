@@ -16,23 +16,32 @@
   const utcDay = (iso) => { const [y, m, d] = iso.split("-").map(Number); return Date.UTC(y, m - 1, d); };
   const dayGap = (a, b) => Math.round((utcDay(b) - utcDay(a)) / 864e5);
 
-  // a part-time group's session: the first to the last lesson in the timetable of any line it is in
-  // (its lectures are shared with other groups of the same session), at least three weeks long
+  // a part-time session: the first to the last lesson in the timetable of any line of its groups, at
+  // least three weeks long. Groups that share a line (a lecture) study in the same session, so they are
+  // joined and get one window: otherwise a group whose later practicals are not in the timetable yet
+  // would be measured on a shorter session than its neighbour and look behind.
   function sessionWindows(lines) {
+    const parent = new Map();
+    const find = (g) => { while (parent.get(g) !== g) { parent.set(g, parent.get(parent.get(g))); g = parent.get(g); } return g; };
+    const add = (g) => { if (!parent.has(g)) parent.set(g, g); };
+    const sirtqi = lines.filter((l) => l.sirtqi && l.last);
+    for (const l of lines.filter((x) => x.sirtqi)) {
+      const gs = splitGroups(l.group);
+      gs.forEach(add);
+      for (const g of gs.slice(1)) parent.set(find(g), find(gs[0]));
+    }
     const span = new Map();
-    for (const l of lines) {
-      if (!l.sirtqi || !l.last) continue;
-      for (const g of splitGroups(l.group)) {
-        const w = span.get(g) || { first: l.first, last: l.last };
-        span.set(g, { first: l.first < w.first ? l.first : w.first, last: l.last > w.last ? l.last : w.last });
-      }
+    for (const l of sirtqi) {
+      const root = find(splitGroups(l.group)[0]);
+      const w = span.get(root) || { first: l.first, last: l.last };
+      span.set(root, { first: l.first < w.first ? l.first : w.first, last: l.last > w.last ? l.last : w.last });
     }
     return (l) => {
-      const ws = splitGroups(l.group).map((g) => span.get(g)).filter(Boolean);
-      if (!ws.length) return null;
-      const first = ws.reduce((m, w) => (w.first < m ? w.first : m), ws[0].first), last = ws.reduce((m, w) => (w.last > m ? w.last : m), ws[0].last);
-      const minEnd = shiftDay(first, SESSION_MIN_DAYS - 1);
-      return { first, last: last > minEnd ? last : minEnd };
+      const gs = splitGroups(l.group).filter((g) => parent.has(g));
+      const w = gs.length ? span.get(find(gs[0])) : null;
+      if (!w) return null;
+      const minEnd = shiftDay(w.first, SESSION_MIN_DAYS - 1);
+      return { first: w.first, last: w.last > minEnd ? w.last : minEnd };
     };
   }
 
