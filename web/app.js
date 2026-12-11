@@ -438,6 +438,7 @@ const routes = [
   [/^#\/yuklama$/, loadView, "load"],
   [/^#\/ilmiy-kpi$/, kpiView, "kpi"],
   [/^#\/lms$/, lmsView, "lms"],
+  [/^#\/hujjatlar$/, documentsView, "docs"],
   [/^#\/(?:ustama|oylik-kpi)$/, monthsView, "months"],
   [/^#\/(?:guruh|darslar)$/, lessonsView, "group"],
   [/^#\/dars\/(\d+)$/, lessonView, "group"],
@@ -2626,6 +2627,33 @@ async function lmsView() {
     modules.length ? modules.map(moduleCard) : emptyState("book", "LMS da modul yo'q", "Saytda modul ochilgach, mavzulari va videolari shu yerda kuzatiladi.", siteLink("/lms/modules/modullar.asp", "Saytda ochish")));
 }
 
+/* ------------------------------------------------------------ documents addressed to the teacher */
+const DOC_FRESH_DAYS = 14;
+function recentDocuments(data, t) {
+  const from = new Date(t + "T00:00:00Z");
+  from.setUTCDate(from.getUTCDate() - DOC_FRESH_DAYS);
+  const cut = from.toISOString().slice(0, 10);
+  return ((data && data.documents) || []).filter((d) => d.date && d.date >= cut && d.date <= t);
+}
+
+async function documentsView() {
+  const show = painter(documentsView, null);   // paints only while this is still the page
+  const { data } = await api("GET", "/api/oxu");
+  if (!data || !data.documents) return needSync("Hujjatlar", show);
+  const docs = [...data.documents].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  const fresh = new Set(recentDocuments(data, today()).map((d) => d.id));
+  show(withAge(data, "documents", "Saytga keyin qo'shilgan hujjatlar bu yerda ko'rinmaydi.", pageHead("Hujjatlar", "Sayt sizga yo'naltirgan buyruq va ogohlantirishlar")),
+    docs.length ? h("section", { class: "card flush" }, h("table", {},
+      h("caption", { class: "sr-only", text: "Menga tegishli hujjatlar" }),
+      h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Sana" }), h("th", { scope: "col", text: "Turi" }), h("th", { scope: "col", text: "Hujjat" }), h("th", { scope: "col", text: "Izoh" }))),
+      h("tbody", {}, docs.map((d) => h("tr", {},
+        h("td", { class: "num", text: d.date ? shortDate(d.date) : "–" }),
+        h("td", {}, /ogohlantirish/i.test(d.type) ? chip(d.type, "bad", "alert") : chip(d.type), fresh.has(d.id) ? chip("Yangi", "warn") : null),
+        h("td", {}, d.id ? h("a", { href: SITE + "/hujjat.asp?id=" + encodeURIComponent(d.id), target: "_blank", rel: "noopener", text: d.name }) : d.name),
+        h("td", { class: "muted", text: d.note || "" }))))))
+      : emptyState("book", "Hujjat yo'q", "Sayt sizga hujjat yo'naltirganda shu yerda ko'rinadi."));
+}
+
 /* ------------------------------------------------------------ monthly KPI */
 // the site's status is "Taxminiy Oy davom etmoqda -- ...": a short label, then an explanation
 function monthState(m) { const [label, ...rest] = (m.status || "").split(/\s+/); return { label: label || "–", note: rest.join(" ").replace(/\s*--\s*/g, ": ") }; }
@@ -3007,6 +3035,9 @@ async function loadDay() {
       const due = ((data && data.open_lessons) || []).filter((o) => !o.written && /tasdiq/i.test(o.status) && (o.date < t || (o.date === t && paraOver({ date: o.date, para: Number(o.para) }, t, now))));
       return due.length ? [[SITE + "/ochiq_dars_elon.asp", "alert", "Ochiq dars bayonnomasi yozilmagan: " + due.length + " ta (" + due.slice(0, 3).map((o) => dayText(o.date)).join(", ") + (due.length > 3 ? ", …" : "") + ")"]] : [];
     })(),
+    // a document the site addressed to the teacher in the last two weeks: a warning is urgent
+    ...recentDocuments(data, t).map((d) => [SITE + "/hujjat.asp?id=" + encodeURIComponent(d.id), /ogohlantirish/i.test(d.type) ? "alert" : "clock",
+      "Yangi hujjat: " + d.type + " — " + d.name + " (" + dayText(d.date) + ")"]),
     ...Lms.lmsTasks(data && data.lms, lmsVideos),
     ...Lms.subjectTasks(data && data.subjects),
   ].filter(Boolean);
@@ -3245,7 +3276,7 @@ paintTheme();
 
 /* ------------------------------------------------------------ search and keyboard */
 const palette = document.getElementById("palette"), paletteInput = document.getElementById("palette-input"), paletteList = document.getElementById("palette-list");
-const PALETTE_PAGES = [["#/", "Bugun"], ["#/jadval", "Jadval · setka"], ["#/reja", "Jadval · ro'yxat va reja"], ["#/yuklama", "Yuklama"], ["#/ustama", "Ustama"], ["#/ilmiy-kpi", "Ilmiy KPI"], ["#/lms", "LMS · modullar va videolar"], ["#/guruh", COURSE.group + " · darslar"], ["#/guruh/talabalar", COURSE.group + " · talabalar"], ["#/guruh/qarzlar", COURSE.group + " · qarzlar"], ["#/guruh/mavzular", COURSE.group + " · mavzular"], ["#/sozlamalar", "Sozlamalar"], ["#/bildirishnomalar", "Bildirishnomalar"]];
+const PALETTE_PAGES = [["#/", "Bugun"], ["#/jadval", "Jadval · setka"], ["#/reja", "Jadval · ro'yxat va reja"], ["#/yuklama", "Yuklama"], ["#/ustama", "Ustama"], ["#/ilmiy-kpi", "Ilmiy KPI"], ["#/lms", "LMS · modullar va videolar"], ["#/hujjatlar", "Menga tegishli hujjatlar"], ["#/guruh", COURSE.group + " · darslar"], ["#/guruh/talabalar", COURSE.group + " · talabalar"], ["#/guruh/qarzlar", COURSE.group + " · qarzlar"], ["#/guruh/mavzular", COURSE.group + " · mavzular"], ["#/sozlamalar", "Sozlamalar"], ["#/bildirishnomalar", "Bildirishnomalar"]];
 let paletteItems = [], paletteAt = 0;
 function renderPalette() {
   const q = paletteInput.value.trim().toLowerCase();

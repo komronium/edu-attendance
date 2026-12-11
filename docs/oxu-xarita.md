@@ -13,6 +13,15 @@ Salary columns are never read (rule from PRODUCT.md).
 | `ilmiy/kpi_kabinet`, `ilmiy/kpi_natijalar` | Ilmiy KPI |
 | `kpi/mening_reytingim`, `kpi/mening_kpi_oylar` (no money) | Ustama |
 | `lms/modules/modullar`, `dashboard`, `lms/topics/*` | LMS (new) |
+| `shaxsiy_ish_reja/reja` | Kutayotgan (reja yo'q bo'lsa ogohlantirish) |
+| `ochiq_dars_elon` | Kutayotgan (bayonnoma yozilmagan) |
+| `yuklama/mening` | Yuklama (qo'shimcha yuklama kartasi), LMS |
+| `uqituvchi_fanlari`, `uqituvchi_fan_mavzulari` | LMS → "Fanlar: dastur va sillabus", Kutayotgan |
+| `ilmiy/kpi_kabinet` (K, toifa, o'rin, Str.) | Ilmiy KPI → "Yashilga chiqish" |
+| `menga_daxldor_hujjatlar` | Hujjatlar, Kutayotgan (14 kun ichidagi yangilari) |
+
+Not read on purpose: `atrabotka_olish` is only a form that writes (student code → retake), no list;
+`lms/modules/gradebook` is empty while modules have no students, so its row shape is unknown.
 
 ## Work pages not in the app yet, by priority
 

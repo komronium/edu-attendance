@@ -359,7 +359,7 @@ func seedSite(db *store.Store, staleDays int) error {
 	at := time.Now().In(store.Tashkent()).AddDate(0, 0, -staleDays)
 	data := demo.Snapshot(start, at)
 	data.Fetched = map[string]float64{}
-	for _, k := range []string{"lessons", "unsaved", "load", "kpi", "periods", "months", "lms", "plan", "open", "extra", "subjects", "topics"} {
+	for _, k := range []string{"lessons", "unsaved", "load", "kpi", "periods", "months", "lms", "plan", "open", "extra", "subjects", "topics", "documents"} {
 		data.Fetched[k] = float64(at.Unix())
 	}
 	raw, err := json.Marshal(data)

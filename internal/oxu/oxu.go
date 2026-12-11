@@ -149,16 +149,17 @@ type Data struct {
 	KPI     *KPI     `json:"kpi"`
 	Months  []Month  `json:"months"`
 
-	Periods  []KPIPeriod     `json:"periods"`
-	LMS      *LMS            `json:"lms,omitempty"`
-	Plan     *WorkPlan       `json:"plan,omitempty"`
-	Open     []OpenLesson    `json:"open_lessons,omitempty"`
-	Extra    *ExtraLoad      `json:"extra_load,omitempty"`
-	Subjects []Subject       `json:"subjects,omitempty"`
-	Topics   []SubjectTopics `json:"subject_topics,omitempty"`
+	Periods   []KPIPeriod     `json:"periods"`
+	LMS       *LMS            `json:"lms,omitempty"`
+	Plan      *WorkPlan       `json:"plan,omitempty"`
+	Open      []OpenLesson    `json:"open_lessons,omitempty"`
+	Extra     *ExtraLoad      `json:"extra_load,omitempty"`
+	Subjects  []Subject       `json:"subjects,omitempty"`
+	Topics    []SubjectTopics `json:"subject_topics,omitempty"`
+	Documents []Document      `json:"documents,omitempty"`
 
 	// Fetched is when each section was last read successfully (unix seconds), by section: lessons,
-	// unsaved, load, kpi, periods, months, lms, plan, open, extra, subjects, topics. A section that failed
+	// unsaved, load, kpi, periods, months, lms, plan, open, extra, subjects, topics, documents. A section that failed
 	// keeps its old value and its old time, so the page can tell how old each part is; the snapshot's own time only says when a sync ran.
 	Fetched map[string]float64 `json:"fetched,omitempty"`
 	// Warnings are the sections that failed in the sync that wrote this data.
@@ -365,6 +366,13 @@ func (c *Client) Sync(ctx context.Context, owner string, prev *Data) (*Data, []s
 			v, err := c.subjectTopics(ctx)
 			if err == nil {
 				out.Topics = v
+			}
+			return err
+		}},
+		{"hujjatlar", "documents", func() error {
+			v, err := c.documents(ctx)
+			if err == nil {
+				out.Documents = v
 			}
 			return err
 		}},

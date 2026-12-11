@@ -161,6 +161,10 @@ func Snapshot(start, today time.Time) *oxu.Data {
 			{N: "2", Title: "Platforma xizmat sifatida - PaaS", Type: "Ma'ruza", Resource: true},
 			{N: "3", Title: "Bulutdagi obyektlar va ma'lumotlarni tekshirish", Type: "Amaliyot"},
 		}}},
+		Documents: []oxu.Document{
+			{ID: "1", Type: "Ogohlantirish", Name: "Davomat kiritilmagani haqida ogohlantirish", Date: day(today.AddDate(0, 0, -3))},
+			{ID: "2", Type: "Buyruq", Name: "Ochiq darslar jadvali to'g'risida buyruq", Date: day(today.AddDate(0, -2, 0))},
+		},
 		Plan: &oxu.WorkPlan{Year: "2026-2027", Heading: "Bu o'quv yili uchun reja hali yaratilmagan"},
 		Months: []oxu.Month{
 			{Month: months[prev.Month()-1], Result: "35", Percent: "35%", Status: "Hisoblangan"},

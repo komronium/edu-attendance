@@ -111,6 +111,7 @@ func fullSite() map[string]string {
 		workPlanPage:                                          workPlanNone,
 		openLessonsPage:                                       openLessonsPageHTML,
 		extraLoadPage:                                         extraLoadHTML,
+		documentsPage:                                         documentsHTML,
 		subjectsPage:                                          subjectsHTML,
 		topicsPage:                                            topicsForm,
 		topicsPage + "?fan=121":                               topicsBulutli,
@@ -160,6 +161,9 @@ func TestSyncReadsEverySection(t *testing.T) {
 	}
 	if len(d.Topics) != 1 || len(d.Topics[0].Topics) != 2 {
 		t.Fatalf("subject topics: %+v", d.Topics)
+	}
+	if len(d.Documents) != 2 {
+		t.Fatalf("documents: %+v", d.Documents)
 	}
 	if len(d.Subjects) != 2 {
 		t.Fatalf("subjects: %+v", d.Subjects)
