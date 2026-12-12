@@ -21,7 +21,7 @@
   function stageKind(name) {
     const n = name || "";
     if (/telegram|instagram|guruhga/i.test(n)) return null;
-    if (/bayonnoma|tizimga|yuklan|yukla/i.test(n)) return "report";
+    if (/bayonnoma|imzo|tizimga|yuklan|yukla/i.test(n)) return "report";   // the heads sign before the upload
     if (/o.tildi|o.tkazildi|o.tdi/i.test(n)) return "held";
     if (/rejalash|e.lon/i.test(n)) return "announced";
     return null;

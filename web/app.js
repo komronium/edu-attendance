@@ -1,7 +1,7 @@
 "use strict";
 // pure logic lives in web/lib (tested by node --test); the page binds it to today and the clock
 const { TZ, WEEKDAYS, MONTHS, PARA_TIMES, shiftDay, dowOf, weekday, longDay, shortDate, monthTitle, capital, inputDay, periodKey, periodTitle } = Dates;
-const { COURSE, HOURS_PER_PARA, canonSubject, fmtRoom, fmtType, isSirtqi, normTitle, sameWork, plainName, workSteps, defaultSteps, GRADED_BY_OTHERS, SKIPPED } = Rules;
+const { COURSE, HOURS_PER_PARA, canonSubject, fmtRoom, fmtType, isSirtqi, normTitle, sameWork, plainName, workSteps, defaultSteps, isNbItem, itemNote, GRADED_BY_OTHERS, SKIPPED } = Rules;
 const { cancelKey, entriesFor, paraOver, courseGaps, nextEntry, entryInfo, sameClass, nextOfClass } = Timetable;
 const { PARA_SLACK, needPct, total, lineKey, sessionWindows, groupByPeriod } = Load;
 const { ustamaFigure } = Ustama;
@@ -22,6 +22,9 @@ const lessonContext = (sessions, data, cancelled, semester = semesterNow) => Tim
 const computeLoad = (data, sessions, coursePlan, cancelled) => Load.computeLoad(data, sessions, coursePlan, cancelled, semesterNow, today(), nowTime());
 const loadPace = (data, sessions, coursePlan, cancelled, semester, plans) => Load.loadPace(data, sessions, coursePlan, cancelled, semester, today(), nowTime(), plans);
 const ustamaOpen = (data, marks, month, progress) => Ustama.ustamaOpen(data, marks, month, progress, today());
+// the bonus items are due by the 20th: "bugun", "ertaga" or "3 kundan keyin", and the date itself ("20-dekabr")
+const dueWhen = (days) => days <= 0 ? "bugun" : days === 1 ? "ertaga" : days + " kundan keyin";
+const dueDate = () => shortDate(Ustama.ustamaDue(today()));
 // a site open lesson counts as held once its para has ended
 const openLessonOver = (t, now) => (o) => paraOver({ date: o.date, para: Number(o.para) }, t, now);
 // the "Ochiq dars" bonus item as the site's open lessons carry it: its stage and which stages the site showed; null for other items
@@ -2816,9 +2819,15 @@ async function monthsView() {
         skipped(i) ? null : h("button", { type: "button", class: "step-edit", text: list.length ? "Bosqichlar" : "+ Bosqichlar", "aria-label": i.title + ": bosqichlarni tahrirlash", onclick: () => editSteps(i) })));
   };
 
+  // what the owner said the item takes, under its name; the NB item points at the course's debts, where the retakes are
+  const note = (i) => {
+    const text = itemNote(i.title);
+    if (!text) return null;
+    return h("small", { class: "muted item-note" }, text, isNbItem(i.title) ? [" ", h("a", { href: "#/guruh/qarzlar", text: "Qarzlar ro'yxati" })] : null);
+  };
   const earnRow = (i) => h("tr", { class: skipped(i) ? "off" : null },
     h("td", { class: "w-check" }, progressCell(i)),
-    h("td", {}, title(i, "strong"), stepper(i)),
+    h("td", {}, title(i, "strong"), note(i), stepper(i)),
     h("td", { class: "status-cell" }, statusOf(i), actions(i)),
     h("td", { class: "num nowrap" }, graded(i) ? [h("b", { text: i.value }), h("span", { class: "muted", text: " / " + i.max })] : h("span", { class: "muted", text: skipped(i) ? "–" : i.max })));
 
@@ -2858,8 +2867,9 @@ async function monthsView() {
   const left = month === thisMonth ? ustamaOpen(data, marks, month, progress) : null;
   // the lead: the confirmed percentage once, and what is still open, in one sentence
   // when the month is closing, the red line above already says what is open: the lead then says progress only
-  const openLine = left && left.count && left.days <= 3 ? "Bandlarni " + (left.days <= 1 ? "bugun" : left.days + " kun ichida") + " yakunlang"
-    : left && left.count ? left.count + " ta band ochiq · " + hrs(left.points) + " ball · oy tugashiga " + left.days + " kun"
+  const openLine = left && left.count && left.days < 0 ? dueDate() + " muddati o'tdi: " + left.count + " ta band ochiq qoldi"
+    : left && left.count && left.days <= 3 ? "Bandlarni " + (left.days === 0 ? "bugun" : left.days === 1 ? "ertaga" : left.days + " kun ichida") + " yakunlang"
+    : left && left.count ? left.count + " ta band ochiq · " + hrs(left.points) + " ball · " + dueDate() + "gacha " + left.days + " kun"
     : doable.length && doneCount === doable.length ? "Mening hamma bandlarim bajarilgan" : doable.length - doneCount + " ta band ochiq";
   const shownScore = onSite ? approved : pending;
   const recentMonths = months.slice(0, 6).reverse();
@@ -2867,9 +2877,9 @@ async function monthsView() {
     const val = Math.min(100, parseFloat(m.percent) || 0);
     return { label: m.month.slice(0, 3), value: hrs(val) + "%", pct: val, tone: val >= 50 ? "ok" : "primary", active: idx === recentMonths.length - 1, title: m.month + ": " + m.percent };
   })) : null;
-  // the month closing with open items is where money is lost: said first, in red
-  const closing = left && left.count && left.days <= 3 ? h("section", { class: "notice-line bad", role: "alert" }, icon("alert"),
-    h("p", {}, h("b", { text: "Oy " + (left.days <= 1 ? "ertaga" : left.days + " kundan keyin") + " yopiladi: " }), h("span", { text: left.count + " ta band ochiq, " + hrs(left.points) + " ball" }))) : null;
+  // the deadline (the 20th) coming with open items is where money is lost: said first, in red
+  const closing = left && left.count && left.days >= 0 && left.days <= 3 ? h("section", { class: "notice-line bad", role: "alert" }, icon("alert"),
+    h("p", {}, h("b", { text: "Ustama muddati " + dueWhen(left.days) + " (" + dueDate() + "): " }), h("span", { text: left.count + " ta band ochiq, " + hrs(left.points) + " ball" }))) : null;
   show(head, closing,
     h("section", { class: "card ustama-hero" + (monthCols ? " has-hist" : ""), "aria-label": "Oy natijasi" },
       h("div", { class: "ustama-lead" },
@@ -3043,10 +3053,10 @@ async function loadDay() {
   // a student who has missed a quarter of the course's lessons is close to losing the subject
   const atRisk = students.filter((x) => x.active && x.lessons >= 4 && x.missed / x.lessons >= .25).length;
   const behind = P && P.all.diff !== null && P.all.diff <= -PARA_SLACK ? -P.all.diff : 0;
-  const bonusClosing = bonus.count && bonus.days <= 3;
+  const bonusClosing = bonus.count && bonus.days >= 0 && bonus.days <= 3;
   const tasks = [   // [link, icon, text]; the alert ones lead
     // money is lost when the month closes with open items: that outranks everything else
-    bonusClosing ? ["#/ustama", "alert", "Ustama " + (bonus.days <= 1 ? "ertaga" : bonus.days + " kundan keyin") + " yopiladi: " + bonus.count + " ta band ochiq"] : null,
+    bonusClosing ? ["#/ustama", "alert", "Ustama muddati " + dueWhen(bonus.days) + " (" + dueDate() + "): " + bonus.count + " ta band ochiq"] : null,
     // a sync that was never set up is a choice, not an emergency: it waits under "Keyinroq"
     syncText && status.state !== "none" ? ["#/sozlamalar", "alert", syncText] : null,
     // a clash that repeats every week is one item: the weekday and para, then its dates
@@ -3056,11 +3066,12 @@ async function loadDay() {
     (todo || gaps) ? ["#/jadval", "alert", "Davomat olinmagan: " + [todo ? COURSE.group + " · " + todo + " ta dars" : null, gaps ? "saytda · " + gaps + " ta dars" : null].filter(Boolean).join("; ")] : null,
     todayUnplanned.length ? ["#/reja", "alert", "Bugun " + paras(todayUnplanned) + ": reja yo'q"] : null,
     notes.unread ? ["#/bildirishnomalar", "alert", notes.unread + " ta yangi bildirishnoma"] : null,
-    bonus.count && bonus.days > 3 && bonus.days <= 7 ? ["#/ustama", "alert", "Ustama: " + bonus.count + " ta band ochiq, oy tugashiga " + bonus.days + " kun"] : null,
+    bonus.count && bonus.days > 3 && bonus.days <= 7 ? ["#/ustama", "alert", "Ustama: " + bonus.count + " ta band ochiq, " + dueDate() + "gacha " + bonus.days + " kun"] : null,
     notReady ? ["#/reja", "clock", "Bugun " + notReady + " ta darsga hali tayyor emassiz"] : null,
     tomorrowUnplanned.length ? ["#/reja", "clock", "Ertangi " + paras(tomorrowUnplanned) + ": reja yo'q"] : null,
     behind ? ["#/yuklama", "clock", "Yuklama rejadan " + P.est + h1(behind) + " soat orqada"] : null,
-    bonus.count && bonus.days > 7 ? ["#/ustama", "clock", "Ustama: " + bonus.count + " ta band ochiq, oy tugashiga " + bonus.days + " kun"] : null,
+    bonus.count && bonus.days > 7 ? ["#/ustama", "clock", "Ustama: " + bonus.count + " ta band ochiq, " + dueDate() + "gacha " + bonus.days + " kun"] : null,
+    bonus.count && bonus.days < 0 ? ["#/ustama", "clock", "Ustama: " + dueDate() + " muddati o'tdi, " + bonus.count + " ta band ochiq qoldi"] : null,
     thisSemester(debts).owed ? ["#/qarzlar", "clock", thisSemester(debts).owed + " ta qarz topshirilmagan"] : null,
     atRisk ? ["#/talabalar", "clock", atRisk + " ta talaba darslarning 25% dan ko'pini qoldirgan"] : null,
     syncText && status.state === "none" ? ["#/sozlamalar", "clock", "Sinxronlash sozlanmagan: sayt ma'lumotlari yangilanmaydi"] : null,

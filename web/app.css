@@ -1211,6 +1211,7 @@
   .tick-wait .icon { width: 15px; height: 15px; }
   .tick-done .icon { width: 12px; height: 12px; stroke-width: 2.8; }
   .kpi-items td { padding-block: 11px; vertical-align: top; }
+  .kpi-items .item-note { display: block; margin-top: 2px; font-size: var(--t-xs); }
   .kpi-items td.w-check { padding-block: 11px; }
   .kpi-items td b { font-weight: var(--fw-semibold); }
   .item summary { display: inline-flex; align-items: center; justify-content: flex-start; gap: 8px; width: fit-content; max-width: 100%; min-height: 32px; padding: 4px 6px 4px 0; cursor: pointer; border-radius: var(--r-xs); list-style: none; }
