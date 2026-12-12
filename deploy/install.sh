@@ -50,11 +50,18 @@ cp -a "$units/attendance.service" "$keep/attendance.service"
 rollback() {
 	say "!! the new version did not come up healthy; putting the old one back"
 	journalctl -u attendance -n 30 --no-pager || true
+	# a new version that fails /healthz is still running, and cp cannot write over a running binary
+	systemctl stop attendance || true
 	cp -a "$keep/attendance" "$bin"
 	cp -a "$keep/attendance.service" "$units/attendance.service"
 	systemctl daemon-reload
-	systemctl restart attendance
-	if healthy; then echo "old version is running again"; else echo "!! the old version is not healthy either: check now" >&2; fi
+	systemctl start attendance || true
+	echo "version after rollback: $("$bin" version 2>/dev/null || echo 'older than the version command')"
+	if healthy && [ "$("$bin" version 2>/dev/null)" = "$("$keep/attendance" version 2>/dev/null)" ]; then
+		echo "old version is running again"
+	else
+		echo "!! the old version is not healthy either: check now" >&2
+	fi
 	exit 1
 }
 
