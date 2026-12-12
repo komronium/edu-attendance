@@ -5,6 +5,7 @@ const { COURSE, HOURS_PER_PARA, canonSubject, fmtRoom, fmtType, isSirtqi, normTi
 const { cancelKey, entriesFor, paraOver, courseGaps, nextEntry, entryInfo, sameClass, nextOfClass } = Timetable;
 const { PARA_SLACK, needPct, total, lineKey, sessionWindows, groupByPeriod } = Load;
 const { ustamaFigure } = Ustama;
+const { reportDue, isOpenLessonItem, openLessonStep } = OpenLessons;
 const { planStage } = Plans;
 const { fmtNum, pct, hrs, h1, pct1, signed, noteLessons, cleanText } = Format;
 const { resolve: resolveQuestions, pick: pickQuestions } = Questions;
@@ -21,6 +22,29 @@ const lessonContext = (sessions, data, cancelled, semester = semesterNow) => Tim
 const computeLoad = (data, sessions, coursePlan, cancelled) => Load.computeLoad(data, sessions, coursePlan, cancelled, semesterNow, today(), nowTime());
 const loadPace = (data, sessions, coursePlan, cancelled, semester, plans) => Load.loadPace(data, sessions, coursePlan, cancelled, semester, today(), nowTime(), plans);
 const ustamaOpen = (data, marks, month, progress) => Ustama.ustamaOpen(data, marks, month, progress, today());
+// a site open lesson counts as held once its para has ended
+const openLessonOver = (t, now) => (o) => paraOver({ date: o.date, para: Number(o.para) }, t, now);
+// the "Ochiq dars" bonus item as the site's open lessons carry it: its stage and which stages the site showed; null for other items
+function openLessonAuto(data, title, steps, manual, month) {
+  if (!isOpenLessonItem(title) || !steps.length) return null;
+  const t = today();
+  return openLessonStep(steps, manual, data && data.open_lessons, month, t, openLessonOver(t, nowTime()));
+}
+// the month's ticks, with the open-lesson item added once the site has carried it through its last stage
+function withSiteMarks(data, marks, progress, customSteps, month) {
+  const ticked = new Set(marks.filter((m) => m.period === month).map((m) => m.item));
+  const titles = new Set(((data && data.periods) || []).flatMap((p) => p.items || []).map((i) => i.title).filter(isOpenLessonItem));
+  const added = [];
+  for (const title of titles) {
+    if (ticked.has(title)) continue;
+    const reached = (progress || []).find((p) => p.period === month && p.item === title);
+    if (reached && reached.step === SKIPPED) continue;
+    const steps = (customSteps || {})[title] ?? defaultSteps(title);
+    const auto = openLessonAuto(data, title, steps, reached ? reached.step : 0, month);
+    if (auto && auto.step === steps.length) added.push({ period: month, item: title, site: true });
+  }
+  return added.length ? [...marks, ...added] : marks;
+}
 const planHeld = (p) => Plans.planHeld(p, today(), nowTime());
 const planTaught = (p) => Plans.planTaught(p, today(), nowTime());
 const coveredTopics = (info, sessions) => Plans.coveredTopics([...planCache.plans.values()], info, sessions, today(), nowTime());
@@ -1534,8 +1558,9 @@ function openPlan(e, after, sessions) {
   (p.topic ? itemIn : topic).focus();
 }
 
-// the plans page: the current lesson day, the rest of the week folded, and each class against its topic list
-const PLAN_DAYS = 7;
+// the plans page: plans are the teacher's own (the site has none) and only the next lessons need one:
+// today's that are still ahead and the next lesson day's. Past lessons and later days are not shown.
+const PLAN_DAYS = 7;   // how far ahead the next lesson day is looked for (a weekend or a holiday in between)
 const rp = { day: null };   // the day picked in the week strip; null follows the next lesson day
 const topicGroup = new Map();
 async function topicsView() { return plansView("topics"); }
@@ -1549,7 +1574,9 @@ async function plansView(mode) {
   planCache.sessions = sessions;
   const redraw = () => self(mode);
   const byTime = (a, b) => a.date.localeCompare(b.date) || a.para - b.para;
-  const coming = entriesFor([...Array(PLAN_DAYS).keys()].map((i) => shiftDay(t, i)), ctx).filter((e) => !paraOver(e, t, now)).sort(byTime);
+  const ahead = entriesFor([...Array(PLAN_DAYS).keys()].map((i) => shiftDay(t, i)), ctx).filter((e) => !paraOver(e, t, now)).sort(byTime);
+  const nextDay = (ahead.find((e) => e.date > t) || {}).date;   // tomorrow, or the next day after it that has lessons
+  const coming = ahead.filter((e) => e.date === t || e.date === nextDay);
   // today while it still has lessons, else the next day that has them; a lesson that is over leaves
   const lead = coming.length ? coming[0].date : null;
   const lessonDays = [...new Set(coming.map((e) => e.date))];
@@ -1563,7 +1590,7 @@ async function plansView(mode) {
 
   // which lesson of its kind each one is this semester: "5-amaliy", "3-ma'ruza"; every para counts, a cancelled one does not
   const start = (data && data.load && data.load.start) || ctx.firstDay || t;
-  const lastDay = shiftDay(t, PLAN_DAYS - 1);
+  const lastDay = nextDay || t;
   const span = [];
   for (let d = start; d <= lastDay && span.length < 240; d = shiftDay(d, 1)) span.push(d);
   const all = entriesFor(span, ctx).sort(byTime);
@@ -1709,8 +1736,8 @@ async function plansView(mode) {
       h("span", { class: "day-pick-n" }, clash ? icon("alert") : r === list.length ? icon("check") : null, r + " / " + list.length + " tayyor"));
   })) : null;
   const weekReady = readyOf(coming);
-  const headSub = !coming.length ? "Keyingi " + PLAN_DAYS + " kunda dars yo'q"
-    : h("p", { class: "week-sum" }, h("span", {}, h("b", { text: String(coming.length) }), " ta dars, " + PLAN_DAYS + " kunda"),
+  const headSub = !coming.length ? "Bugun va keyingi kunlarda dars yo'q"
+    : h("p", { class: "week-sum" }, h("span", {}, h("b", { text: String(coming.length) }), " ta dars, " + lessonDays.map((d) => d === t ? "bugun" : d === shiftDay(t, 1) ? "ertaga" : weekday(d)).join(" va ")),
       h("span", { class: weekReady === coming.length ? "pos" : null }, h("b", { text: weekReady + " / " + coming.length }), " tayyor"));
   const dayHead = current.length ? h("div", { class: "day-head" },
     h("h2", { id: "next-h", class: "section-title", text: capital(dayTitle(shown)) }),
@@ -1730,7 +1757,7 @@ async function plansView(mode) {
   show(withAge(data, "lessons", "Shundan keyin o'tgan darslar holati noma'lum.", pageHead("Dars rejasi", headSub)),
     clashNotice(coming, "", "#/jadval"),
     h("section", { "aria-labelledby": "next-h", class: "stack" }, strip, dayHead,
-      current.length ? dayTable(current) : emptyState("plan", "Keyingi " + PLAN_DAYS + " kunda dars yo'q", "Jadval yangilansa, rejalashtiriladigan darslar shu yerda chiqadi.", null, "primary")));
+      current.length ? dayTable(current) : emptyState("plan", "Bugun va keyingi kunlarda dars yo'q", "Jadval yangilansa, rejalashtiriladigan darslar shu yerda chiqadi.", null, "primary")));
 }
 
 async function scheduleView() {
@@ -2662,13 +2689,14 @@ const kf = { month: "" };
 
 async function monthsView() {
   const show = painter(monthsView, null);   // paints only while this is still the page
-  const [{ data }, { marks, progress, steps: customSteps }] = await Promise.all([api("GET", "/api/oxu"), api("GET", "/api/kpi-marks")]);
+  const [{ data }, { marks: ownMarks, progress, steps: customSteps }] = await Promise.all([api("GET", "/api/oxu"), api("GET", "/api/kpi-marks")]);
   const periods = (data && data.periods) || [], months = (data && data.months) || [];
   if (!periods.length && !months.length) return needSync("Ustama", show);
 
   const thisMonth = today().slice(0, 7);
   const keys = [...new Set([thisMonth, ...periods.map((p) => periodKey(p.label)).filter(Boolean)])].sort().reverse();
   const month = keys.includes(kf.month) ? kf.month : thisMonth;
+  const marks = withSiteMarks(data, ownMarks, progress, customSteps, month);   // the open lesson ticks itself from the site
   const sitePeriod = periods.find((p) => periodKey(p.label) === month);
   // a month the site has not opened yet is tracked on the latest list of items
   const template = sitePeriod || periods[periods.length - 1];
@@ -2697,7 +2725,14 @@ async function monthsView() {
   };
 
   const stepsOf = (i) => customSteps[i.title] ?? defaultSteps(i.title);
-  const stepNow = (i) => { const n = stepsOf(i).length; return graded(i) ? n : skipped(i) ? 0 : Math.min(n, reached.get(i.title) ?? (ticked.has(i.title) ? n : 0)); };
+  const siteSteps = (i) => skipped(i) || graded(i) ? null : openLessonAuto(data, i.title, stepsOf(i), reached.get(i.title) ?? 0, month);
+  const stepNow = (i) => {
+    const n = stepsOf(i).length;
+    if (graded(i)) return n;
+    if (skipped(i)) return 0;
+    const own = Math.min(n, reached.get(i.title) ?? (ticked.has(i.title) ? n : 0)), auto = siteSteps(i);
+    return auto ? Math.max(own, auto.step) : own;
+  };
   // finishing the last stage is the same as ticking the item, and stepping back from it unticks it
   const saveStep = async (i, step) => {
     const last = stepsOf(i).length;
@@ -2721,13 +2756,14 @@ async function monthsView() {
   // the stages as a track: done ones green with a check, the next one ringed, the rest quiet.
   // Clicking a done stage takes it (and the ones after it) back; any other marks up to it.
   const stepper = (i) => {
-    const list = stepsOf(i), now = stepNow(i);
+    const list = stepsOf(i), now = stepNow(i), auto = siteSteps(i);
     if (!list.length) return null;
     return h("ol", { class: "track" + (skipped(i) ? " off" : ""), "aria-label": "Bosqichlar: " + now + " / " + list.length }, list.map((name, n) => {
       const state = n < now ? "done" : n === now ? "current" : "todo";
+      const fromSite = !!(auto && auto.auto[n] && n < now);   // the site shows it: a click would not undo it
       return h("li", { class: state },
-        h("button", { type: "button", disabled: graded(i) || skipped(i), "aria-pressed": String(n < now),
-          title: n < now ? "Bekor qilish: «" + name + "» va keyingilari" : "Bajarildi deb belgilash" + (n > now ? " (oldingilari bilan)" : ""),
+        h("button", { type: "button", disabled: graded(i) || skipped(i) || fromSite, "aria-pressed": String(n < now),
+          title: fromSite ? "digital.oxu.uz ochiq darslar ro'yxatidan" : n < now ? "Bekor qilish: «" + name + "» va keyingilari" : "Bajarildi deb belgilash" + (n > now ? " (oldingilari bilan)" : ""),
           onclick: () => saveStep(i, n < now ? n : n + 1) }, h("span", { class: "dot" }, n < now ? icon("check") : null), h("span", { class: "step-name", text: name })));
     }));
   };
@@ -2971,10 +3007,11 @@ async function notesView() {
 const DAY_SHORT = ["Yak", "Du", "Se", "Chor", "Pay", "Ju", "Sha"];
 // Everything about today: read once, used by Bugun, Kutayotgan and the list pane.
 async function loadDay() {
-  const [{ data }, { sessions }, { hours: coursePlan }, { items: cancelledList }, status, notes, debts, { works }, { steps: customSteps, marks, progress }, semester, { students }, { videos: lmsVideos }, { plans: ownPlans }] = await Promise.all([
+  const [{ data }, { sessions }, { hours: coursePlan }, { items: cancelledList }, status, notes, debts, { works }, { steps: customSteps, marks: ownMarks, progress }, semester, { students }, { videos: lmsVideos }, { plans: ownPlans }] = await Promise.all([
     api("GET", "/api/oxu"), api("GET", "/api/sessions"), api("GET", "/api/course-plan"), api("GET", "/api/cancelled"), api("GET", "/api/oxu/status"),
     api("GET", "/api/notifications"), api("GET", "/api/retakes"), api("GET", "/api/kpi-works"), api("GET", "/api/kpi-marks"), api("GET", "/api/semester"), api("GET", "/api/students"), api("GET", "/api/lms-videos"), api("GET", "/api/load-plans"), loadPlans()]);
   const t = today(), now = nowTime();
+  const marks = withSiteMarks(data, ownMarks, progress, customSteps, t.slice(0, 7));   // the open lesson ticks itself from the site
   planCache.sessions = sessions;
   const cancelled = new Set(cancelledList.map((c) => cancelKey(c.date, c.para, c.subject)));
   const ctx = lessonContext(sessions, data, cancelled);
@@ -3030,10 +3067,10 @@ async function loadDay() {
     ready ? ["#/ilmiy-kpi", "check", ready + " ta ish saytga yuklashga tayyor"] : null,
     // the year's personal work plan is an obligation of its own; the site makes it, so the link goes there
     data && data.plan && !data.plan.exists ? [SITE + "/shaxsiy_ish_reja/reja.asp", "alert", "Shaxsiy ish rejasi yaratilmagan" + (data.plan.year ? " (" + data.plan.year + " o'quv yili)" : "")] : null,
-    // an open lesson that has been held waits for its report (bayonnoma), written on the site
+    // only the latest held open lesson needs its report (bayonnoma), written on the site; older ones are left alone
     ...(() => {
-      const due = ((data && data.open_lessons) || []).filter((o) => !o.written && /tasdiq/i.test(o.status) && (o.date < t || (o.date === t && paraOver({ date: o.date, para: Number(o.para) }, t, now))));
-      return due.length ? [[SITE + "/ochiq_dars_elon.asp", "alert", "Ochiq dars bayonnomasi yozilmagan: " + due.length + " ta (" + due.slice(0, 3).map((o) => dayText(o.date)).join(", ") + (due.length > 3 ? ", …" : "") + ")"]] : [];
+      const due = reportDue(data && data.open_lessons, t, openLessonOver(t, now));
+      return due ? [[SITE + "/ochiq_dars_elon.asp", "alert", "Ochiq dars bayonnomasi yozilmagan: " + dayText(due.date) + ", " + cleanText(due.group || due.subject || "")]] : [];
     })(),
     // a document the site addressed to the teacher in the last two weeks: a warning is urgent
     ...recentDocuments(data, t).map((d) => [SITE + "/hujjat.asp?id=" + encodeURIComponent(d.id), /ogohlantirish/i.test(d.type) ? "alert" : "clock",
