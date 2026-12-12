@@ -45,6 +45,7 @@ commands:
                 takes a backup, and needs --yes to go ahead)
   backup        write a consistent copy of the database and auth.json (safe while the service runs)
   version       print the build version
+  mcp-token     print a new random token for the read-only MCP connector (ATTENDANCE_MCP_TOKEN)
 
 flags (all commands):
   --data DIR    data directory (env ATTENDANCE_DATA, default /var/lib/attendance)
@@ -55,7 +56,8 @@ flags (all commands):
   --yes         import: really replace the lessons
   --with-site   demo: also invent a synced timetable, load, KPI and bonus
   --stale-days N  demo --with-site: make that sync N days old
-env: ATTENDANCE_SECURE_COOKIE=1 when served over HTTPS`
+env: ATTENDANCE_SECURE_COOKIE=1 when served over HTTPS
+     ATTENDANCE_MCP_TOKEN=... turns on the read-only MCP server at /mcp (at least 32 characters)`
 
 func envOr(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
@@ -85,6 +87,10 @@ func main() {
 	}
 	if command == "version" {
 		fmt.Println(version)
+		return
+	}
+	if command == "mcp-token" {
+		fmt.Println("ATTENDANCE_MCP_TOKEN=" + newMCPToken())
 		return
 	}
 	flags := flag.NewFlagSet("attendance", flag.ExitOnError)
@@ -284,7 +290,12 @@ func serve(demo bool, opt options) error {
 	if err != nil {
 		return err
 	}
-	handler, err := server.New(server.Config{Store: db, Auth: a, Web: web, SecureCookie: os.Getenv("ATTENDANCE_SECURE_COOKIE") == "1", CookieFile: filepath.Join(dataDir, "oxu_cookie"), BackupDir: store.BackupDir(dbPath(dataDir))})
+	mcpToken, err := mcpTokenFromEnv()
+	if err != nil {
+		return err
+	}
+	handler, err := server.New(server.Config{Store: db, Auth: a, Web: web, SecureCookie: os.Getenv("ATTENDANCE_SECURE_COOKIE") == "1", CookieFile: filepath.Join(dataDir, "oxu_cookie"), BackupDir: store.BackupDir(dbPath(dataDir)),
+		MCPToken: mcpToken, Version: version})
 	if err != nil {
 		return err
 	}
@@ -370,4 +381,26 @@ func seedSite(db *store.Store, staleDays int) error {
 		return err
 	}
 	return db.SaveOxuAt(raw, float64(at.Unix()))
+}
+
+// newMCPToken is 32 random bytes, URL-safe: it may stand in an address (/mcp/<token>).
+func newMCPToken() string {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// mcpTokenFromEnv reads ATTENDANCE_MCP_TOKEN: unset keeps the MCP server off, a short one stops the start.
+func mcpTokenFromEnv() (string, error) {
+	tok := strings.TrimSpace(os.Getenv("ATTENDANCE_MCP_TOKEN"))
+	if tok == "" {
+		return "", nil
+	}
+	if len(tok) < server.MinMCPToken || strings.ContainsAny(tok, "/?#% ") {
+		return "", fmt.Errorf("ATTENDANCE_MCP_TOKEN must be at least %d characters with no / ? # %% or space; make one with `attendance mcp-token`", server.MinMCPToken)
+	}
+	slog.Info("read-only MCP server on at /mcp")
+	return tok, nil
 }

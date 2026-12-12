@@ -95,3 +95,17 @@ func TestBackupCommandCopiesAuthToo(t *testing.T) {
 		t.Fatalf("the auth copy must keep the hash and leave out the session secret: %s", raw)
 	}
 }
+
+func TestMCPToken(t *testing.T) {
+	tok := newMCPToken()
+	if len(tok) != 43 || strings.ContainsAny(tok, "/+=?#%") || tok == newMCPToken() {
+		t.Fatalf("token: %q", tok)
+	}
+	for value, ok := range map[string]bool{"": true, tok: true, "short": false, strings.Repeat("a", 31): false, strings.Repeat("a", 40) + "/b": false} {
+		t.Setenv("ATTENDANCE_MCP_TOKEN", value)
+		got, err := mcpTokenFromEnv()
+		if (err == nil) != ok || (ok && got != value) {
+			t.Errorf("%q: %q %v", value, got, err)
+		}
+	}
+}

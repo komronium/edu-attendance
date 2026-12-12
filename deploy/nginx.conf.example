@@ -20,6 +20,12 @@ server {
         include /etc/nginx/attendance-proxy.conf;
     }
 
+    # the read-only MCP connector: its token is part of the address, so it stays out of the access log
+    location /mcp/ {
+        access_log off;
+        include /etc/nginx/attendance-proxy.conf;
+    }
+
     location / {
         include /etc/nginx/attendance-proxy.conf;
     }
