@@ -1,0 +1,435 @@
+package server
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"attendance/internal/auth"
+	"attendance/internal/oxu"
+	"attendance/internal/store"
+)
+
+const testToken = "tok_0123456789abcdefghijklmnopqrstuvwxyz"
+
+// newMCPEnv is a server with the MCP token set and the clock on Thursday 10 December 2026, 12:00 in
+// Tashkent: the course's para 3 (11:30-12:50) is running, para 4 is still ahead.
+func newMCPEnv(t *testing.T, token string) (*env, *store.Store) {
+	t.Helper()
+	dir := t.TempDir()
+	db, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	if err := auth.Create(filepath.Join(dir, "auth.json"), "parol-123"); err != nil {
+		t.Fatal(err)
+	}
+	a, err := auth.Load(filepath.Join(dir, "auth.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock := time.Date(2026, 12, 10, 12, 0, 0, 0, store.Tashkent())
+	h, err := New(Config{Store: db, Auth: a, Web: fstest.MapFS{"index.html": {Data: []byte("<h1>index</h1>")}},
+		MCPToken: token, Version: "test", Now: func() time.Time { return clock }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := &env{t: t}
+	e.srv = newTestServer(t, h)
+	return e, db
+}
+
+// rpcCall posts one JSON-RPC request to the given MCP address and returns the HTTP status and the decoded body.
+func (e *env) rpcCall(path, method string, params any, headers ...string) (int, map[string]any, string) {
+	e.t.Helper()
+	msg := map[string]any{"jsonrpc": "2.0", "id": 7, "method": method}
+	if params != nil {
+		msg["params"] = params
+	}
+	raw, _ := json.Marshal(msg)
+	res, body := e.do("POST", path, string(raw), append([]string{"Content-Type", "application/json", "Accept", "application/json, text/event-stream"}, headers...)...)
+	var out map[string]any
+	json.Unmarshal([]byte(body), &out)
+	return res.StatusCode, out, body
+}
+
+func (e *env) tool(name string, args map[string]any) (map[string]any, string) {
+	e.t.Helper()
+	status, out, body := e.rpcCall("/mcp/"+testToken, "tools/call", map[string]any{"name": name, "arguments": args})
+	if status != 200 {
+		e.t.Fatalf("%s: %d %s", name, status, body)
+	}
+	res, _ := out["result"].(map[string]any)
+	if res == nil {
+		e.t.Fatalf("%s: no result: %s", name, body)
+	}
+	if res["isError"] == true {
+		return res, body
+	}
+	sc, _ := res["structuredContent"].(map[string]any)
+	if sc == nil {
+		e.t.Fatalf("%s: no structuredContent: %s", name, body)
+	}
+	return sc, body
+}
+
+func TestMCPOffWithoutToken(t *testing.T) {
+	e, _ := newMCPEnv(t, "")
+	for _, p := range []string{"/mcp", "/mcp/", "/mcp/anything-at-all-anything-at-all-xx"} {
+		if status, _, _ := e.rpcCall(p, "initialize", nil); status != 404 {
+			t.Errorf("%s without a configured token: %d, want 404", p, status)
+		}
+	}
+	// a token too short to be safe keeps it off as well
+	e, _ = newMCPEnv(t, "short")
+	if status, _, _ := e.rpcCall("/mcp/short", "initialize", nil); status != 404 {
+		t.Errorf("short token: %d, want 404", status)
+	}
+}
+
+func TestMCPAuth(t *testing.T) {
+	e, _ := newMCPEnv(t, testToken)
+	if status, _, _ := e.rpcCall("/mcp/"+testToken+"x", "initialize", nil); status != 404 {
+		t.Errorf("wrong token in the address: %d", status)
+	}
+	if status, _, _ := e.rpcCall("/mcp", "initialize", nil); status != 404 {
+		t.Errorf("no token: %d", status)
+	}
+	if status, _, _ := e.rpcCall("/mcp", "initialize", nil, "Authorization", "Bearer nope"); status != 404 {
+		t.Errorf("wrong bearer: %d", status)
+	}
+	if status, out, body := e.rpcCall("/mcp", "initialize", map[string]any{"protocolVersion": "2025-06-18"}, "Authorization", "Bearer "+testToken); status != 200 || out["result"] == nil {
+		t.Errorf("bearer token: %d %s", status, body)
+	}
+	// the app's own login does not open it
+	e.login()
+	if status, _, _ := e.rpcCall("/mcp", "initialize", nil, "Cookie", e.cookie, "X-Requested-With", "attendance"); status != 404 {
+		t.Errorf("session cookie must not open /mcp: %d", status)
+	}
+	// and the token does not open the app's API
+	if res, _ := e.do("GET", "/api/students", "", "Authorization", "Bearer "+testToken); res.StatusCode != 401 {
+		t.Errorf("the MCP token must not open /api: %d", res.StatusCode)
+	}
+	// a page in a browser (it sends Origin) is refused, whatever the token
+	if status, _, _ := e.rpcCall("/mcp/"+testToken, "initialize", nil, "Origin", "https://evil.example"); status != 403 {
+		t.Errorf("Origin: %d, want 403", status)
+	}
+	res, _ := e.do("GET", "/mcp/"+testToken, "")
+	if res.StatusCode != 405 || res.Header.Get("Allow") != "POST" {
+		t.Errorf("GET: %d %q, want 405 Allow: POST", res.StatusCode, res.Header.Get("Allow"))
+	}
+	res, _ = e.do("DELETE", "/mcp/"+testToken, "")
+	if res.StatusCode != 405 {
+		t.Errorf("DELETE: %d", res.StatusCode)
+	}
+}
+
+func TestMCPProtocol(t *testing.T) {
+	e, _ := newMCPEnv(t, testToken)
+	path := "/mcp/" + testToken
+	status, out, body := e.rpcCall(path, "initialize", map[string]any{"protocolVersion": "2025-03-26", "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "t", "version": "1"}})
+	if status != 200 {
+		t.Fatalf("initialize: %d %s", status, body)
+	}
+	res := out["result"].(map[string]any)
+	if res["protocolVersion"] != "2025-03-26" {
+		t.Errorf("a supported version is echoed: %v", res["protocolVersion"])
+	}
+	if _, ok := res["capabilities"].(map[string]any)["tools"]; !ok {
+		t.Errorf("tools capability: %s", body)
+	}
+	if out["id"].(float64) != 7 || out["jsonrpc"] != "2.0" {
+		t.Errorf("envelope: %s", body)
+	}
+	_, out, _ = e.rpcCall(path, "initialize", map[string]any{"protocolVersion": "1999-01-01"})
+	if v := out["result"].(map[string]any)["protocolVersion"]; v != "2025-06-18" {
+		t.Errorf("an unknown version gets ours: %v", v)
+	}
+
+	// notifications and a client's responses are accepted with no body
+	r, b := e.do("POST", path, `{"jsonrpc":"2.0","method":"notifications/initialized"}`, "Content-Type", "application/json")
+	if r.StatusCode != 202 || b != "" {
+		t.Errorf("notification: %d %q", r.StatusCode, b)
+	}
+	if _, out, _ := e.rpcCall(path, "ping", nil); out["result"] == nil {
+		t.Error("ping")
+	}
+	if _, out, _ := e.rpcCall(path, "resources/write", nil); out["error"].(map[string]any)["code"].(float64) != -32601 {
+		t.Error("unknown method must be -32601")
+	}
+	if r, b := e.do("POST", path, `{not json`); r.StatusCode != 200 || !strings.Contains(b, "-32700") {
+		t.Errorf("parse error: %d %s", r.StatusCode, b)
+	}
+	if r, b := e.do("POST", path, strings.Repeat(" ", maxMCPBody+10)); r.StatusCode != 413 {
+		t.Errorf("large body: %d %s", r.StatusCode, b)
+	}
+	// a batch: one answer per request, none for the notification
+	r, b = e.do("POST", path, `[{"jsonrpc":"2.0","id":1,"method":"ping"},{"jsonrpc":"2.0","method":"notifications/initialized"},{"jsonrpc":"2.0","id":2,"method":"tools/list"}]`)
+	var batch []map[string]any
+	if json.Unmarshal([]byte(b), &batch) != nil || len(batch) != 2 {
+		t.Errorf("batch: %d %s", r.StatusCode, b)
+	}
+
+	_, out, body = e.rpcCall(path, "tools/list", nil)
+	tools := out["result"].(map[string]any)["tools"].([]any)
+	names := []string{}
+	for _, x := range tools {
+		tool := x.(map[string]any)
+		names = append(names, tool["name"].(string))
+		ann := tool["annotations"].(map[string]any)
+		if ann["readOnlyHint"] != true || ann["destructiveHint"] != false {
+			t.Errorf("%s must be marked read-only: %v", tool["name"], ann)
+		}
+		if tool["inputSchema"].(map[string]any)["type"] != "object" {
+			t.Errorf("%s: input schema", tool["name"])
+		}
+	}
+	if got := strings.Join(names, ","); got != "bugun,kutayotgan,jadval,bildirishnomalar" {
+		t.Errorf("tools: %s", got)
+	}
+	if _, out, _ := e.rpcCall(path, "tools/call", map[string]any{"name": "delete_everything"}); out["error"] == nil {
+		t.Error("an unknown tool is an error")
+	}
+}
+
+// seed is a small week: the course's lessons (one finished, one left open, some never started), a site
+// lesson with a plan, an unsaved site lesson, a clash next Monday, two students and a notification.
+func seed(t *testing.T, db *store.Store) {
+	t.Helper()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := db.AddStudents([]any{"Aliyev Valijon", "Karimova Nodira"})
+	must(err)
+	students, err := db.Students()
+	must(err)
+	done, err := db.StartSession("2026-12-10", "K4 / 309", "Saralash", 1, 0)
+	must(err)
+	must(db.UpdateMark(done, students[0].ID, ptr(false), false, nil))
+	must(db.FinishSession(done, "Saralash", 0))
+	_, err = db.StartSession("2026-12-08", "K4 / 309", "", 2, 0)
+	must(err)
+	must(db.SetLessonPlan("2026-12-10", 5.0, "Cloud", "SM2-KT-22", "Docker", []any{}, false, ""))
+	must(db.SetOxuOwner("123456"))
+	data := oxu.Data{Account: "123456",
+		Lessons: []oxu.Lesson{
+			{Date: "2026-12-10", Para: "5", Subject: "Bulutli texnologiyalar(Cloud)", Type: "Amaliy mashg'ulot", Group: "SM2-KT-22", Room: "4-o'quv bino, 306-informatika xonasi"},
+			{Date: "2026-12-14", Para: "3", Subject: "Web texnologiyalari", Type: "Ma'ruza", Group: "W-1", Room: "Zoom"},
+		},
+		Unsaved:   []oxu.Lesson{{Date: "2026-12-09", Para: "2", Subject: "Tibbiyotda AT", Type: "Amaliy", Group: "14-OHI-26"}},
+		Fetched:   map[string]float64{"lessons": 1765335600, "unsaved": 1765335600},
+		Documents: []oxu.Document{{ID: "5&x", Type: "Ogohlantirish", Name: "Davomat haqida", Date: "2026-12-05"}, {ID: "1", Type: "Buyruq", Name: "Eski", Date: "2026-10-01"}},
+		Plan:      &oxu.WorkPlan{Year: "2026-2027", Exists: false},
+		Periods:   []oxu.KPIPeriod{{Label: "2026 — Dekabr", Items: []oxu.KPIItem{{Title: "Maqola", Max: "10"}, {Title: "Rektor ustamasi", Max: "5"}, {Title: "Bo'sh", Max: "0"}}}},
+		Open:      []oxu.OpenLesson{{Date: "2026-12-09", Para: "3", Subject: "Algoritmlash", Group: "2-ATT-25", Status: "Tasdiqlangan"}},
+	}
+	raw, _ := json.Marshal(data)
+	must(db.SaveOxu(raw))
+	must(db.AddNotification("lesson", "Jadval o'zgardi", "14-dekabr, 3-para: Web texnologiyalari", "#/jadval"))
+}
+
+func ptr[T any](v T) *T { return &v }
+
+func lessonsByPara(t *testing.T, list any) map[float64]map[string]any {
+	t.Helper()
+	out := map[float64]map[string]any{}
+	for _, x := range list.([]any) {
+		l := x.(map[string]any)
+		out[l["para"].(float64)] = l
+	}
+	return out
+}
+
+func TestMCPBugun(t *testing.T) {
+	e, db := newMCPEnv(t, testToken)
+	seed(t, db)
+	out, body := e.tool("bugun", nil)
+	if out["sana"] != "2026-12-10" || out["hafta_kuni"] != "payshanba" || out["hozir"] != "2026-12-10 12:00" {
+		t.Fatalf("day: %v %v %v", out["sana"], out["hafta_kuni"], out["hozir"])
+	}
+	today := lessonsByPara(t, out["darslar"])
+	if len(today) != 3 {
+		t.Fatalf("today's lessons: %s", body)
+	}
+	if l := today[3]; l["davomat"] != "olingan" || l["keldi"].(float64) != 1 || l["jami"].(float64) != 2 || l["manba"] != "ilova" || l["mavzu"] != "Saralash" || l["vaqt"] != "11:30–12:50" {
+		t.Errorf("para 3, the finished course lesson: %v", l)
+	}
+	if l := today[4]; l["davomat"] != "kutilmoqda" || l["reja"] != "yo'q" {
+		t.Errorf("para 4, still ahead: %v", l)
+	}
+	if l := today[5]; l["manba"] != "sayt" || l["fan"] != "Bulutli texnologiyalar(Cloud)" || l["reja"] != "bor" || l["mavzu"] != "Docker" || l["xona"] != "K4 / 306" || l["turi"] != "Amaliy" {
+		t.Errorf("para 5, the site lesson with a plan: %v", l)
+	}
+	if next := out["keyingi_dars"].(map[string]any); next["para"].(float64) != 4 {
+		t.Errorf("next lesson: %v", next)
+	}
+	if tomorrow := out["ertaga"].([]any); len(tomorrow) != 0 {
+		t.Errorf("Friday has no lessons: %v", tomorrow)
+	}
+	texts := []string{}
+	urgentDone := false
+	for _, x := range out["kutayotgan"].([]any) {
+		task := x.(map[string]any)
+		texts = append(texts, task["matn"].(string))
+		if task["daraja"] == "keyinroq" {
+			urgentDone = true
+		} else if urgentDone {
+			t.Errorf("an urgent item after a later one: %v", task)
+		}
+	}
+	joined := strings.Join(texts, "\n")
+	for _, want := range []string{
+		"Ustma-ust: 2026-12-14 (dushanba), 3-para",
+		"Davomat olinmagan: 2-ATT-25 · 4 ta dars; saytda · 1 ta dars",
+		"Bugun 3, 4-para: reja yo'q", // para 3 is running: its plan still counts
+		"1 ta yangi bildirishnoma",
+		"Bugun 1 ta darsga hali tayyor emassiz",
+		"1 ta qarz topshirilmagan",
+		"Ochiq dars bayonnomasi yozilmagan: 1 ta",
+		"Shaxsiy ish rejasi yaratilmagan (2026-2027 o'quv yili)",
+		"Yangi hujjat: Ogohlantirish — Davomat haqida (2026-12-05)",
+		"Ustama: 1 ta band ochiq, oy tugashiga 21 kun",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("Kutayotgan lacks %q:\n%s", want, joined)
+		}
+	}
+	if strings.Contains(joined, "Eski") {
+		t.Error("a document older than two weeks is not news")
+	}
+	if !strings.Contains(body, `hujjat.asp?id=5%26x`) {
+		t.Error("the document's id is escaped in its link")
+	}
+	// no student is named anywhere, only counted
+	for _, name := range []string{"Aliyev", "Valijon", "Karimova", "Nodira"} {
+		if strings.Contains(body, name) {
+			t.Errorf("a student's name left through MCP: %s", name)
+		}
+	}
+	m := out["malumot"].(map[string]any)
+	if m["jadval_oqilgan"] == nil || m["oxirgi_sinxron"] == nil {
+		t.Errorf("freshness: %v", m)
+	}
+	// another day
+	out, _ = e.tool("bugun", map[string]any{"sana": "2026-12-14"})
+	if l := lessonsByPara(t, out["darslar"]); len(out["darslar"].([]any)) != 3 || l[3] == nil {
+		t.Errorf("Monday: %v", out["darslar"])
+	}
+	if res, _ := e.tool("bugun", map[string]any{"sana": "10.12.2026"}); res["isError"] != true {
+		t.Errorf("a bad date is a tool error: %v", res)
+	}
+}
+
+func TestMCPJadvalAndNotes(t *testing.T) {
+	e, db := newMCPEnv(t, testToken)
+	seed(t, db)
+	out, body := e.tool("jadval", nil)
+	if out["dan"] != "2026-12-07" || out["gacha"] != "2026-12-13" {
+		t.Errorf("default week: %v-%v", out["dan"], out["gacha"])
+	}
+	// Mon-Thu two course lessons each (from the first one recorded, Tuesday), the site's on Wed and Thu
+	if n := len(out["darslar"].([]any)); n != 8 {
+		t.Errorf("week's lessons: %d %s", n, body)
+	}
+	out, _ = e.tool("jadval", map[string]any{"dan": "2026-12-14", "gacha": "2026-12-14"})
+	clashes := out["ustma_ust"].([]any)
+	if len(clashes) != 1 || clashes[0].(map[string]any)["para"].(float64) != 3 {
+		t.Errorf("Monday's clash: %v", clashes)
+	}
+	if res, _ := e.tool("jadval", map[string]any{"dan": "2026-01-01", "gacha": "2026-12-31"}); res["isError"] != true {
+		t.Error("a year is too long a range")
+	}
+	if res, _ := e.tool("jadval", map[string]any{"dan": "2026-12-14", "gacha": "2026-12-01"}); res["isError"] != true {
+		t.Error("a range that ends before it starts")
+	}
+
+	out, _ = e.tool("bildirishnomalar", map[string]any{"soni": 5})
+	if out["oqilmagan"].(float64) != 1 || len(out["bildirishnomalar"].([]any)) != 1 {
+		t.Errorf("notifications: %v", out)
+	}
+	// reading through MCP marks nothing read
+	notes, _ := db.Notifications()
+	if notes[0].ReadAt != nil {
+		t.Error("MCP must not mark notifications read")
+	}
+	if res, _ := e.tool("bildirishnomalar", map[string]any{"soni": 1000}); res["isError"] != true {
+		t.Error("soni over 100")
+	}
+}
+
+func TestMCPWithoutSync(t *testing.T) {
+	e, _ := newMCPEnv(t, testToken)
+	out, _ := e.tool("kutayotgan", nil)
+	tasks := out["kutayotgan"].([]any)
+	// para 3 is running and para 4 ahead, neither planned; and the sync was never set up
+	if len(tasks) != 2 || tasks[0].(map[string]any)["matn"] != "Bugun 3, 4-para: reja yo'q" ||
+		!strings.Contains(tasks[1].(map[string]any)["matn"].(string), "Sinxronlash sozlanmagan") {
+		t.Errorf("an empty app: %v", tasks)
+	}
+	out, _ = e.tool("bugun", nil)
+	if len(out["darslar"].([]any)) != 2 { // the course's Thursday lessons, nothing synced
+		t.Errorf("empty day: %v", out["darslar"])
+	}
+}
+
+func TestLogPathHidesToken(t *testing.T) {
+	if got := logPath("/mcp/" + testToken); strings.Contains(got, testToken) {
+		t.Errorf("logPath: %s", got)
+	}
+	if logPath("/api/x") != "/api/x" {
+		t.Error("other paths are kept")
+	}
+}
+
+// The day is computed from constants that also live in the page's JS; they must say the same.
+func TestMCPMirrorsPageRules(t *testing.T) {
+	read := func(p string) string {
+		b, err := os.ReadFile(filepath.Join("..", "..", "web", p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	rules := read("lib/rules.js")
+	line := regexp.MustCompile(`const COURSE = \{[^\n]*\};`).FindString(rules)
+	for _, want := range []string{
+		fmt.Sprintf(`subject: %q`, course.Subject), fmt.Sprintf(`type: %q`, course.Type), fmt.Sprintf(`group: %q`, course.Group),
+		fmt.Sprintf(`room: %q`, course.Room), `days: [1, 2, 3, 4]`, `slotOf: { 1: 3, 2: 4 }`,
+	} {
+		if !strings.Contains(line, want) {
+			t.Errorf("COURSE in rules.js differs from course in mcpday.go: lacks %s in %s", want, line)
+		}
+	}
+	dates := read("lib/dates.js")
+	for p := 1; p <= 9; p++ {
+		want := fmt.Sprintf(`%d: [%q, %q]`, p, paraTimes[p][0], paraTimes[p][1])
+		if !strings.Contains(dates, want) {
+			t.Errorf("PARA_TIMES in dates.js differs for para %d (want %s)", p, want)
+		}
+	}
+	for _, re := range []string{`/patent|dgu/i`, `/monografiya|darslik|qo.llanma/i`, `/maqola|tezis|anjuman/i`, `GRADED_BY_OTHERS = /ma.suliyati|moddiy texnik|rektor ustamasi/i`, `SKIPPED = -1`} {
+		if !strings.Contains(rules, re) {
+			t.Errorf("rules.js no longer has %s; update mcpday.go to match", re)
+		}
+	}
+	if !strings.Contains(read("app.js"), fmt.Sprintf("DOC_FRESH_DAYS = %d", docFreshDays)) {
+		t.Error("DOC_FRESH_DAYS differs")
+	}
+}
+
+func newTestServer(t *testing.T, h *Server) *httptest.Server {
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	return srv
+}

@@ -75,6 +75,12 @@ type Config struct {
 	CookieFile string
 	// BackupDir is where database copies are written; empty means none are reported.
 	BackupDir string
+	// MCPToken turns on the read-only MCP server at /mcp; empty (or shorter than MinMCPToken) keeps it off.
+	MCPToken string
+	// Version is the build's commit, reported to MCP clients.
+	Version string
+	// Now is the clock the MCP tools read; nil means time.Now.
+	Now func() time.Time
 }
 
 type asset struct {
@@ -196,10 +202,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Frame-Options", "DENY")
 	defer func() {
 		if rec := recover(); rec != nil && rec != http.ErrAbortHandler {
-			slog.Error("panic", "path", r.URL.Path, "err", rec)
+			slog.Error("panic", "path", logPath(r.URL.Path), "err", rec)
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "ichki xato"})
 		}
 	}()
+	if isMCPPath(r.URL.Path) { // its own token, not the session cookie
+		s.mcp(w, r)
+		return
+	}
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
 		s.get(w, r)
@@ -443,7 +453,7 @@ func writeJSONFor(w http.ResponseWriter, r *http.Request, status int, v any) {
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	if err := enc.Encode(v); err != nil {
-		slog.Error("api encode", "path", r.URL.Path, "err", err)
+		slog.Error("api encode", "path", logPath(r.URL.Path), "err", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "ichki xato", "code": "internal"})
 		return
 	}
@@ -487,7 +497,7 @@ func (s *Server) handle(pattern string, f apiFunc) {
 		case errors.Is(err, store.ErrNotFound):
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "topilmadi", "code": "not_found"})
 		default:
-			slog.Error("api", "method", r.Method, "path", r.URL.Path, "err", err)
+			slog.Error("api", "method", r.Method, "path", logPath(r.URL.Path), "err", err)
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "ichki xato", "code": "internal"})
 		}
 	})

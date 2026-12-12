@@ -12,6 +12,9 @@ Environment=ATTENDANCE_BIND=127.0.0.1
 Environment=ATTENDANCE_PORT=8766
 # REQUIRED behind HTTPS: the session cookie is always Secure
 Environment=ATTENDANCE_SECURE_COOKIE=1
+# optional: ATTENDANCE_MCP_TOKEN=... turns on the read-only MCP connector at /mcp (README, "MCP connector").
+# Root-only file (chmod 600); the leading "-" lets the service start without it.
+EnvironmentFile=-/etc/attendance/mcp.env
 ExecStart=/opt/attendance/attendance run
 Restart=always
 RestartSec=5

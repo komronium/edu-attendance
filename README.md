@@ -234,12 +234,39 @@ owner set on the Sozlamalar page; if the id cannot be read nothing is saved, and
 with its account and hidden if it does not match. Treat that file like a password while the session is valid. Salary columns
 are never read. The result is kept as one JSON snapshot in the `oxu_snapshot` table.
 
+## MCP connector (read-only)
+
+The app can also answer an assistant that speaks MCP (the Model Context Protocol, streamable HTTP), for
+example a Claude custom connector, so a morning brief can read the day without the password or a browser.
+It is off until a token is set, and it only reads: there is no tool that changes anything, notifications are
+not marked read, and no student is named (only counts). The day is computed in Go (`internal/server/mcpday.go`)
+the same way the Bugun page computes it; `TestMCPMirrorsPageRules` fails when `COURSE`, `PARA_TIMES` or the
+work stages in the JS change without the Go side.
+
+Tools: `bugun` (a day's lessons with attendance and plan state, tomorrow, the next lesson, the Kutayotgan list
+and how old the synced data is), `kutayotgan`, `jadval` (a date range, at most 62 days, with clashes) and
+`bildirishnomalar`. The Kutayotgan list leaves out the teaching-load pace and the LMS and subject-page tasks.
+
+Turn it on:
+
+    sudo install -d -m 700 /etc/attendance       # `attendance mcp-token` prints ATTENDANCE_MCP_TOKEN=<43 random characters>
+    sudo sh -c 'umask 077; /opt/attendance/attendance mcp-token > /etc/attendance/mcp.env'
+    sudo cat /etc/attendance/mcp.env             # the token, for the connector's address
+    sudo systemctl restart attendance            # the unit reads it with EnvironmentFile=-/etc/attendance/mcp.env
+
+The address is `https://davomat.lidersement.uz/mcp/<token>` for clients that take only a URL (Claude's custom
+connectors have no header field), or `https://davomat.lidersement.uz/mcp` with `Authorization: Bearer <token>`.
+Whoever has the address can read the day, so treat it like a password; to revoke it, write a new token and
+restart. A wrong or missing token gets the same 404 as an unknown address, and a request with an `Origin`
+header (a page in a browser) is refused. Add the `location /mcp/ { access_log off; ... }` block from
+`deploy/nginx.conf.example` so nginx does not log the token, then `nginx -t` and reload.
+
 ## Layout
 
 - `main.go` - command line, embeds `web/`
 - `internal/store` - SQLite storage, validation, backups, `import` and the demo seed
 - `internal/auth` - password hash and signed session cookie
-- `internal/server` - login, JSON API, static files
+- `internal/server` - login, JSON API, static files, and the read-only MCP connector (`mcp.go`, `mcpday.go`)
 - `internal/oxu` - read-only scraper for digital.oxu.uz
 - `internal/demo` - the invented site data for `demo --with-site`
 - `web/` - single-page UI: `index.html`, `app.js` (views), `app.css`; `web/lib/` and `web/pace.js` hold the
