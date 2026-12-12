@@ -258,7 +258,7 @@ The address is `https://davomat.lidersement.uz/mcp/<token>` for clients that tak
 connectors have no header field), or `https://davomat.lidersement.uz/mcp` with `Authorization: Bearer <token>`.
 Whoever has the address can read the day, so treat it like a password; to revoke it, write a new token and
 restart. A wrong or missing token gets the same 404 as an unknown address, and a request with an `Origin`
-header (a page in a browser) is refused. Add the `location /mcp/ { access_log off; ... }` block from
+header (a page in a browser) is refused. Add the `location = /mcp` and `location /mcp/` blocks from
 `deploy/nginx.conf.example` so nginx does not log the token, then `nginx -t` and reload.
 
 ## Layout
