@@ -478,7 +478,17 @@ func num(s string) float64 {
 	return f
 }
 
-// bonusOpen is ustamaOpen in web/lib/ustama.js: the month's items neither ticked nor graded, and days left.
+// bonusDueDay is DUE_DAY in web/lib/ustama.js: the month's bonus items are due by the 20th.
+const bonusDueDay = 20
+
+// bonusDue is the deadline as the app writes it: "20-dekabr".
+func bonusDue(t string) string {
+	d, _ := parseDay(t)
+	return strconv.Itoa(bonusDueDay) + "-" + uzMonths[d.Month()-1]
+}
+
+// bonusOpen is ustamaOpen in web/lib/ustama.js: the month's items neither ticked nor graded, and the days
+// left to the 20th (negative once the 20th has passed).
 func (in *dayInputs) bonusOpen(p pendingInputs) (count, days int) {
 	month := in.t[:7]
 	var periods []oxu.KPIPeriod
@@ -514,8 +524,7 @@ func (in *dayInputs) bonusOpen(p pendingInputs) (count, days int) {
 		}
 	}
 	d, _ := parseDay(in.t)
-	last := time.Date(d.Year(), d.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day()
-	return count, last - d.Day()
+	return count, bonusDueDay - d.Day()
 }
 
 func lessonLine(l mcpLesson) string {
@@ -556,12 +565,16 @@ func (in *dayInputs) pending(p pendingInputs) []mcpTask {
 	tomorrow := shiftDay(t, 1)
 
 	bonus, bonusDays := in.bonusOpen(p)
-	if bonus > 0 && bonusDays <= 3 {
+	due := bonusDue(in.t)
+	if bonus > 0 && bonusDays >= 0 && bonusDays <= 3 {
 		when := strconv.Itoa(bonusDays) + " kundan keyin"
-		if bonusDays <= 1 {
+		switch bonusDays {
+		case 0:
+			when = "bugun"
+		case 1:
 			when = "ertaga"
 		}
-		add(true, "Ustama "+when+" yopiladi: "+strconv.Itoa(bonus)+" ta band ochiq", "Ustama", "", nil)
+		add(true, "Ustama muddati "+when+" ("+due+"): "+strconv.Itoa(bonus)+" ta band ochiq", "Ustama", "", nil)
 	}
 	syncText := map[string]string{"expired": "Sessiya tugadi, digital.oxu.uz ga qayta ulanish kerak", "wrong_account": "Saytda boshqa hisob ochiq",
 		"error": "Sinxronlash xato berdi, Sozlamalarni tekshiring"}[p.syncState]
@@ -669,7 +682,7 @@ func (in *dayInputs) pending(p pendingInputs) []mcpTask {
 		add(true, strconv.Itoa(p.unread)+" ta yangi bildirishnoma", "Bildirishnomalar", "", nil)
 	}
 	if bonus > 0 && bonusDays > 3 && bonusDays <= 7 {
-		add(true, "Ustama: "+strconv.Itoa(bonus)+" ta band ochiq, oy tugashiga "+strconv.Itoa(bonusDays)+" kun", "Ustama", "", nil)
+		add(true, "Ustama: "+strconv.Itoa(bonus)+" ta band ochiq, "+due+"gacha "+strconv.Itoa(bonusDays)+" kun", "Ustama", "", nil)
 	}
 	if notReady > 0 {
 		add(false, "Bugun "+strconv.Itoa(notReady)+" ta darsga hali tayyor emassiz", "Dars rejasi", "", nil)
@@ -678,7 +691,10 @@ func (in *dayInputs) pending(p pendingInputs) []mcpTask {
 		add(false, "Ertangi "+paraList(tomorrowNone)+": reja yo'q", "Dars rejasi", "", lines(tomorrowNone))
 	}
 	if bonus > 0 && bonusDays > 7 {
-		add(false, "Ustama: "+strconv.Itoa(bonus)+" ta band ochiq, oy tugashiga "+strconv.Itoa(bonusDays)+" kun", "Ustama", "", nil)
+		add(false, "Ustama: "+strconv.Itoa(bonus)+" ta band ochiq, "+due+"gacha "+strconv.Itoa(bonusDays)+" kun", "Ustama", "", nil)
+	}
+	if bonus > 0 && bonusDays < 0 {
+		add(false, "Ustama: "+due+" muddati o'tdi, "+strconv.Itoa(bonus)+" ta band ochiq qoldi", "Ustama", "", nil)
 	}
 	if p.debts != nil {
 		owed := 0

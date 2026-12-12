@@ -101,13 +101,42 @@ test("bonus: open items leave out ticked, skipped, graded and others' items", ()
   const data = { periods: [period("2026 — Noyabr", [item("Ochiq dars", 5), item("Maqola", 5), item("Kontent", 5, 5, 1), item("Metodik", 5), item("Rektor ustamasi", 15), item("Kechikish", 0)])] };
   const marks = [{ period: "2026-11", item: "Ochiq dars" }];
   const progress = [{ period: "2026-11", item: "Metodik", step: Rules.SKIPPED }];
-  assert.deepEqual(Ustama.ustamaOpen(data, marks, "2026-11", progress, "2026-11-11"), { count: 1, points: 5, days: 19 });
-  assert.equal(Ustama.ustamaOpen(data, marks, "2026-11", progress, "2026-11-30").days, 0);
+  // the items are due by the 20th: days count to it, and go negative once it has passed
+  assert.deepEqual(Ustama.ustamaOpen(data, marks, "2026-11", progress, "2026-11-11"), { count: 1, points: 5, days: 9 });
+  assert.equal(Ustama.ustamaOpen(data, marks, "2026-11", progress, "2026-11-20").days, 0);
+  assert.equal(Ustama.ustamaOpen(data, marks, "2026-11", progress, "2026-11-30").days, -10);
   const fig = Ustama.ustamaFigure(data, marks, "2026-11");
   assert.deepEqual([fig.onSite, fig.approved, fig.pending, fig.value], [true, 5, 5, 5]);
   // a month the site has not opened is tracked on the latest list: its figure is the ticked items
   const dec = Ustama.ustamaFigure(data, [{ period: "2026-12", item: "Maqola" }], "2026-12");
   assert.deepEqual([dec.onSite, dec.value], [false, 5]);
+});
+
+test("bonus: due by the 20th of the month", () => {
+  assert.equal(Ustama.DUE_DAY, 20);
+  assert.equal(Ustama.ustamaDue("2026-12-13"), "2026-12-20");
+  assert.equal(Dates.shortDate(Ustama.ustamaDue("2026-12-13")), "20-dekabr");
+  assert.deepEqual(["2026-12-01", "2026-12-17", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-31"].map(Ustama.daysToDue), [19, 3, 1, 0, -1, -11]);
+});
+
+test("bonus items: the owner's stages and notes for the open lesson, the foreign methods video and NB", () => {
+  const open = Rules.defaultSteps("Ochiq dars o'tkazish");
+  assert.equal(open.length, 6);
+  assert.match(open[1], /kuzatuvchi.*videoga/);
+  assert.match(open[open.length - 1], /Telegram/);
+  const foreign = Rules.defaultSteps("Xorijiy OTM metodlari");
+  assert.deepEqual(foreign, ["Ochiq dars videosi montaj qilindi", "Kafedra mas'uliga berildi", "Instagramga qo'yildi, havola olindi", "4000+ ko'rish yig'ildi", "Havola Google Sheets'ga qo'shildi"]);
+  // NB is matched before the general "kontent" name it may carry
+  const nb = Rules.defaultSteps("NB platforma kontentlari");
+  assert.deepEqual(nb, ["Talabalar NB ni daftarda topshirdi", "Maxsus jadval (sheets) to'ldirildi", "Rahbariyatga topshirildi"]);
+  assert.equal(Rules.isNbItem("Talabalarning qayta o'zlashtirishi"), true);
+  assert.equal(Rules.isNbItem("LMS uchun video kontent"), false);
+  assert.deepEqual(Rules.defaultSteps("LMS uchun video kontent"), ["Tayyorlandi", "Tizimga yuklandi"]);
+  assert.deepEqual(Rules.defaultSteps("Metodik ishlanma"), ["Tayyorlandi", "Joriy etildi", "Joylashtirildi"]);
+  assert.match(Rules.itemNote("Ochiq dars o'tkazish"), /Oyiga 1 ta/);
+  assert.match(Rules.itemNote("Xorijiy OTM metodlari"), /ochiq dars videosidan/);
+  assert.match(Rules.itemNote("NB platforma kontentlari"), /yana NB kelishi mumkin/);
+  assert.equal(Rules.itemNote("Ilmiy maqola tayyorlash"), "");
 });
 
 test("plans: a topic counts as taught once its lesson is over, unless it was only partly done", () => {

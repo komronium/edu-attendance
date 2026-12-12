@@ -41,14 +41,30 @@
     return ["Boshlandi", "Tayyor"];
   }
 
-  // starting stages; each item's list can be edited on the page
+  // the owner's own items, matched by name: NB is the students' retakes of missed classes (qayta o'zlashtirish),
+  // and "Xorijiy OTM metodlari" is the open lesson's video on Instagram. Checked before the general names below.
+  const isNbItem = (title) => /\bNB\b|qayta o.zlashtir/i.test(title || "");
+  const isForeignItem = (title) => /xorijiy/i.test(title || "");
+
+  // starting stages, in the owner's words; each item's list can be edited on the page. The open lesson's
+  // "O'tildi", "Bayonnoma" and "Tizimga yuklandi" stages tick themselves from the site's open lessons.
   function defaultSteps(title) {
     if (/maqola/i.test(title)) return ["Yozildi", "Topshirildi", "Tizimga yuklandi"];
-    if (/ochiq dars/i.test(title)) return ["Rejalashtirildi", "O'tildi", "Tizimga yuklandi"];
+    if (/ochiq dars/i.test(title)) return ["Rejalashtirildi", "O'tildi: kuzatuvchi o'qituvchi kirdi, videoga olindi", "Bayonnoma yozildi", "Mudirlar imzoladi", "Tizimga yuklandi", "Lavhalar yozuv bilan Telegram guruhiga tashlandi"];
+    if (isForeignItem(title)) return ["Ochiq dars videosi montaj qilindi", "Kafedra mas'uliga berildi", "Instagramga qo'yildi, havola olindi", "4000+ ko'rish yig'ildi", "Havola Google Sheets'ga qo'shildi"];
+    if (isNbItem(title)) return ["Talabalar NB ni daftarda topshirdi", "Maxsus jadval (sheets) to'ldirildi", "Rahbariyatga topshirildi"];
     if (/kontent/i.test(title)) return ["Tayyorlandi", "Tizimga yuklandi"];
     if (/metod/i.test(title)) return ["Tayyorlandi", "Joriy etildi", "Joylashtirildi"];
     if (/shogird|shogirt/i.test(title)) return ["Rejalashtirildi", "Bajarildi", "Tizimga yuklandi"];
     return [];
+  }
+
+  // one line under an item on the Ustama page: what the owner said it takes; "" for the rest
+  function itemNote(title) {
+    if (/ochiq dars/i.test(title)) return "Oyiga 1 ta ochiq dars yetadi.";
+    if (isForeignItem(title)) return "O'sha ochiq dars videosidan. Havola qo'shilgach, universitet ko'rib chiqadi.";
+    if (isNbItem(title)) return "Jadvalni muddatga yaqin to'ldiring: shu kungacha yana NB kelishi mumkin.";
+    return "";
   }
 
   // graded by others at the end of the month: nothing the teacher can tick
@@ -56,6 +72,6 @@
 
   const SKIPPED = -1;   // a progress value: the item cannot be done this month
 
-  const Rules = { COURSE, HOURS_PER_PARA, canonSubject, fmtRoom, fmtType, isSirtqi, normTitle, sameWork, plainName, workSteps, defaultSteps, GRADED_BY_OTHERS, SKIPPED };
+  const Rules = { COURSE, HOURS_PER_PARA, canonSubject, fmtRoom, fmtType, isSirtqi, normTitle, sameWork, plainName, workSteps, defaultSteps, isNbItem, isForeignItem, itemNote, GRADED_BY_OTHERS, SKIPPED };
   if (typeof module !== "undefined" && module.exports) module.exports = Rules; else root.Rules = Rules;
 })(typeof self !== "undefined" ? self : this);

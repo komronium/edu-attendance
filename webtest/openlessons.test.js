@@ -52,3 +52,15 @@ test("the bonus item's stages follow the site, the teacher's ticks fill what the
   const ahead = [{ date: "2027-01-20", para: "3", status: "Tasdiqlangan", written: false }];
   assert.equal(O.openLessonStep(steps, 0, ahead, "2027-01", "2027-01-05").step, 1);
 });
+
+test("the default open-lesson stages: the site ticks all but the teacher's own (observer note aside) and Telegram", () => {
+  const R = require("../web/lib/rules.js");
+  const steps = R.defaultSteps("Ochiq dars o'tkazish");
+  assert.deepEqual(steps.map(O.stageKind), ["announced", "held", "report", "report", "report", null]);
+  // held, report not written: up to "O'tildi"
+  assert.equal(O.openLessonStep(steps, 0, list, "2026-12", "2026-12-12").step, 2);
+  // the report on the site means it was written, signed and uploaded; the Telegram clips stay the teacher's
+  const written = list.map((o) => o.code === "1354523" ? { ...o, written: true } : o);
+  assert.equal(O.openLessonStep(steps, 0, written, "2026-12", "2026-12-12").step, 5);
+  assert.equal(O.openLessonStep(steps, 6, written, "2026-12", "2026-12-12").step, 6);
+});

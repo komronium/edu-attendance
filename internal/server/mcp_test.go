@@ -299,7 +299,7 @@ func TestMCPBugun(t *testing.T) {
 		"Ochiq dars bayonnomasi yozilmagan: 1 ta",
 		"Shaxsiy ish rejasi yaratilmagan (2026-2027 o'quv yili)",
 		"Yangi hujjat: Ogohlantirish — Davomat haqida (2026-12-05)",
-		"Ustama: 1 ta band ochiq, oy tugashiga 21 kun",
+		"Ustama: 1 ta band ochiq, 20-dekabrgacha 10 kun", // due by the 20th, not the month's end
 	} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("Kutayotgan lacks %q:\n%s", want, joined)
@@ -423,6 +423,9 @@ func TestMCPMirrorsPageRules(t *testing.T) {
 			t.Errorf("rules.js no longer has %s; update mcpday.go to match", re)
 		}
 	}
+	if !strings.Contains(read("lib/ustama.js"), fmt.Sprintf("const DUE_DAY = %d;", bonusDueDay)) {
+		t.Error("DUE_DAY in ustama.js differs from bonusDueDay in mcpday.go")
+	}
 	if !strings.Contains(read("app.js"), fmt.Sprintf("DOC_FRESH_DAYS = %d", docFreshDays)) {
 		t.Error("DOC_FRESH_DAYS differs")
 	}
@@ -432,4 +435,37 @@ func newTestServer(t *testing.T, h *Server) *httptest.Server {
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	return srv
+}
+
+// the bonus items are due by the 20th: the alert three days before, a quiet line once it has passed
+func TestBonusDueBy20th(t *testing.T) {
+	data := &oxu.Data{Periods: []oxu.KPIPeriod{{Label: "2026 — Dekabr", Items: []oxu.KPIItem{
+		{Title: "Ochiq dars o'tkazish", Max: "5", Min: "0"}, {Title: "Rektor ustamasi", Max: "15", Min: "0"},
+	}}}}
+	for _, c := range []struct{ day, want, level string }{
+		{"2026-12-05", "Ustama: 1 ta band ochiq, 20-dekabrgacha 15 kun", "keyinroq"},
+		{"2026-12-15", "Ustama: 1 ta band ochiq, 20-dekabrgacha 5 kun", "shoshilinch"},
+		{"2026-12-18", "Ustama muddati 2 kundan keyin (20-dekabr): 1 ta band ochiq", "shoshilinch"},
+		{"2026-12-19", "Ustama muddati ertaga (20-dekabr): 1 ta band ochiq", "shoshilinch"},
+		{"2026-12-20", "Ustama muddati bugun (20-dekabr): 1 ta band ochiq", "shoshilinch"},
+		{"2026-12-24", "Ustama: 20-dekabr muddati o'tdi, 1 ta band ochiq qoldi", "keyinroq"},
+	} {
+		in := &dayInputs{t: c.day, now: "09:00", data: data}
+		found := false
+		for _, task := range in.pending(pendingInputs{}) {
+			if task.Bolim != "Ustama" {
+				continue
+			}
+			found = true
+			if task.Matn != c.want || task.Daraja != c.level {
+				t.Errorf("%s: got %q (%s), want %q (%s)", c.day, task.Matn, task.Daraja, c.want, c.level)
+			}
+		}
+		if !found {
+			t.Errorf("%s: no Ustama line", c.day)
+		}
+	}
+	if got := bonusDue("2026-01-03"); got != "20-yanvar" {
+		t.Errorf("bonusDue = %q", got)
+	}
 }

@@ -1,6 +1,7 @@
 "use strict";
 // The pure logic moved out of app.js must compute exactly what it did inside it. expected.json was
 // recorded from the old app.js in a browser (demo --with-site, fixed dates); input.json is what it read.
+// One deliberate change since: ustamaOpen.days counts to the 20th (the bonus deadline), not to the month's end.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const Timetable = require("../web/lib/timetable.js");
