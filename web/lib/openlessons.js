@@ -11,9 +11,10 @@
 
   const newestFirst = (a, b) => (b.date || "").localeCompare(a.date || "") || (Number(b.para) || 0) - (Number(a.para) || 0);
 
-  // only the latest open lesson needs a report: the newest held one, if its report is not written yet
+  // only the latest open lesson of this month needs a report: the bonus asks for it this month only, and
+  // an earlier month's bonus is settled. The newest held one, if its report is not written yet
   function reportDue(list, t, over) {
-    const last = (list || []).filter((o) => isHeld(o, t, over)).sort(newestFirst)[0];
+    const last = (list || []).filter((o) => (o.date || "").startsWith(t.slice(0, 7)) && isHeld(o, t, over)).sort(newestFirst)[0];
     return last && !last.written ? last : null;
   }
 

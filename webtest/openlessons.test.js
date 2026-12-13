@@ -19,12 +19,20 @@ test("only the latest held open lesson waits for its report", () => {
   // a lesson still ahead is not held: the latest held one before it counts
   const ahead = [{ code: "9", date: "2026-12-20", para: "3", status: "Tasdiqlangan", written: false }, ...list];
   assert.equal(O.reportDue(ahead, "2026-12-12").code, "1354523");
-  // today's lesson is held only once its para is over
-  assert.equal(O.reportDue(list, "2026-12-10", () => false).code, "1183828");
+  // today's lesson is held only once its para is over; before that December has none held, and
+  // November's report is not asked for: last month's bonus is settled
+  assert.equal(O.reportDue(list, "2026-12-10", () => false), null);
   assert.equal(O.reportDue(list, "2026-12-10", () => true).code, "1354523");
   // a lesson the site has not approved is not counted
   assert.equal(O.reportDue([{ date: "2026-12-01", para: "1", status: "Kutilmoqda", written: false }], "2026-12-12"), null);
   assert.equal(O.reportDue(undefined, "2026-12-12"), null);
+});
+
+test("only this month's open lesson waits for its report: the bonus needs it for this month only", () => {
+  // in January, December's unwritten report is not asked for
+  assert.equal(O.reportDue(list, "2027-01-05"), null);
+  const jan = [{ code: "2", date: "2027-01-04", para: "3", status: "Tasdiqlangan", written: false }, ...list];
+  assert.equal(O.reportDue(jan, "2027-01-05").code, "2");
 });
 
 test("stage names are read for what the site can show", () => {

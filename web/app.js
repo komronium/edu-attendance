@@ -3127,7 +3127,7 @@ async function loadDay() {
     ready ? ["#/ilmiy-kpi", "check", ready + " ta ish saytga yuklashga tayyor"] : null,
     // the year's personal work plan is an obligation of its own; the site makes it, so the link goes there
     data && data.plan && !data.plan.exists ? [SITE + "/shaxsiy_ish_reja/reja.asp", "alert", "Shaxsiy ish rejasi yaratilmagan" + (data.plan.year ? " (" + data.plan.year + " o'quv yili)" : "")] : null,
-    // only the latest held open lesson needs its report (bayonnoma), written on the site; older ones are left alone
+    // only this month's latest held open lesson needs its report (bayonnoma), for this month's bonus; older ones are left alone
     ...(() => {
       const due = reportDue(data && data.open_lessons, t, openLessonOver(t, now));
       return due ? [[SITE + "/ochiq_dars_elon.asp", "alert", "Ochiq dars bayonnomasi yozilmagan: " + dayText(due.date) + ", " + cleanText(due.group || due.subject || "")]] : [];
