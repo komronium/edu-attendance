@@ -251,7 +251,9 @@
   .ctx-sync:has(#topbar-sync[hidden]):has(#quick-sync[hidden]) { display: none; }
 
   /* ------------------------------------------------------------ main + page header */
-  main { width: 100%; max-width: var(--page-max); min-width: 0; margin: 0 auto; padding: 24px 28px 64px; display: grid; gap: 20px; align-content: start; }
+  main { width: 100%; max-width: var(--page-max); min-width: 0; margin: 0 auto; padding: 24px 28px 64px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-content: start; overflow-wrap: break-word; }
+  /* nothing on a page is wider than the page: a long name wraps, a card keeps to the screen */
+  main > *, .card { min-width: 0; max-width: 100%; }
   main:focus { outline: none; }
   .page-header { display: grid; gap: 18px; }
   .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s4); flex-wrap: wrap; }
@@ -1154,7 +1156,8 @@
   .ustama-meta { font-size: var(--t-micro); font-weight: var(--fw-medium); color: var(--text-secondary); }
   .ustama-meta .neg { color: var(--status-danger-fg); font-weight: var(--fw-semibold); }
   .ustama-hist { display: grid; gap: 8px; padding-left: 20px; border-left: 1px solid var(--border-subtle); justify-items: start; }
-  .ustama-hist .mini-cols { width: auto; grid-auto-columns: minmax(76px, auto); gap: 14px; justify-content: start; }
+  .ustama-hist { min-width: 0; justify-items: stretch; }
+  .ustama-hist .mini-cols { width: 100%; max-width: 480px; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
   .ustama-hist .mcol-track { max-width: 28px; height: 58px; border-radius: var(--r-xs); }
   .month-lead-top { display: flex; align-items: center; gap: var(--s5); }
   .month-score-wrap { display: flex; align-items: baseline; flex: none; }
@@ -1318,9 +1321,9 @@
   .tile.link { color: var(--text-primary); transition: background-color .13s var(--ease-out); }
   .tile.link:hover { background: var(--bg-subtle); text-decoration: none; }
   .settings { display: grid; grid-template-columns: minmax(0, 1fr) var(--rail); gap: 20px; align-items: start; }
-  .settings-main, .settings-side { display: grid; gap: 18px; min-width: 0; }
+  .settings-main, .settings-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; min-width: 0; }
   .account-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
-  .sync { display: grid; gap: var(--s3); }
+  .sync { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
   .sync.alert { border-color: var(--status-danger-border); }
   .sync-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s4); }
   .sync-head h2 { display: flex; align-items: center; gap: var(--s2); }
@@ -1438,7 +1441,9 @@
   .syl-item.is-next .syl-txt { font-weight: var(--fw-semibold); color: var(--text-primary); }
   .syl-next-tag { margin-left: auto; }
   .syl-item.is-todo .syl-txt { color: var(--text-muted); }
-  .no-list-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+  .no-list-card { min-width: 0; }
+  .no-list-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; max-width: 100%; }
+  .no-list-row button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
   tr.no-list button { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-sm); }
   tr.no-list button .icon { width: 13px; height: 13px; }
   td small.age { display: block; font-size: var(--t-xs); font-weight: var(--fw-medium); }
@@ -1630,7 +1635,7 @@
     .timetable .slot b { font-size: var(--t-micro); overflow-wrap: normal; }
     .timetable .slot small { font-size: var(--t-micro); }
     .timetable .state-line { font-size: var(--t-micro); letter-spacing: -.01em; }
-    .lead, .split, .settings, .ustama-hero.has-hist, .kpi-hero, .s-lead { grid-template-columns: 1fr; }
+    .lead, .split, .settings, .ustama-hero.has-hist, .kpi-hero, .s-lead { grid-template-columns: minmax(0, 1fr); }
     .ustama-hist { padding-left: 0; border-left: 0; padding-top: 14px; border-top: 1px solid var(--border-subtle); }
     .facts-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .fact + .fact { border-left: 0; }
@@ -1754,8 +1759,25 @@
     .login-hero { padding: 28px; }
     .login-panel { padding: 28px; }
   }
+  @media (max-width: 400px) {
+    .side-nav { gap: 0; }
+    .side-nav a, .more-btn { padding: 0 3px; }
+  }
   @media (max-width: 560px) {
     #open-palette, #quick-sync, #theme-toggle { display: none; }
+    /* a student's numbers: three equal columns under the name instead of one row wider than the screen */
+    .profile-stats, .profile-nums { width: 100%; min-width: 0; }
+    .profile-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); border-left: 0; }
+    .profile-nums .tile { min-width: 0; padding: 4px 10px; }
+    .profile-nums .tile:first-child { padding-left: 0; }
+    /* the sync card: its buttons go under the title and wrap */
+    .sync-head { flex-wrap: wrap; }
+    .sync-head > * { min-width: 0; }
+    .sync-actions { flex: 1 1 100%; flex-wrap: wrap; }
+    .sync-actions > * { max-width: 100%; white-space: normal; }
+    .semester-form { grid-template-columns: minmax(0, 1fr); }
+    .new-semester { flex-wrap: wrap; }
+    .new-semester > button { flex: 1 1 100%; }
     .plan-row { grid-template-columns: 72px minmax(0, 1fr) auto; grid-template-areas: "time body body" "time room act"; gap: 8px 12px; padding: 12px 14px; }
     .plan-time { grid-area: time; align-self: start; }
     .plan-body { grid-area: body; }

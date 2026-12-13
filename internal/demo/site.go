@@ -36,12 +36,12 @@ func Snapshot(start, today time.Time) *oxu.Data {
 		{"Ma`lumotlar tuzilmasi va algoritmlar", "Amaliy", "K4-ATT-25", "4-o'quv bino, 306-informatika xonasi", time.Friday, 5, "", ""},
 		{"Tibbiyotda axborot texnologiyalar", "Amaliy", "14-OHI-26", "7-o'quv bino, 202-kompyuter xonasi", time.Wednesday, 7, "", ""},
 		{"Tibbiyotda axborot texnologiyalar", "Amaliy", "23-OHI-26_yopildi_24.09.2026", "7-o'quv bino, 202-kompyuter xonasi", time.Thursday, 7, day(start), day(start.AddDate(0, 0, 10))},
-		{"Bulutli texnologiyalar", "Ma`ruza", "S1-KT-22, S3-KT-22", "4-o'quv bino, 404-ma`ruzalar xonasi", time.Monday, 6, day(sesFrom), day(sesTo)},
-		{"Bulutli texnologiyalar", "Ma`ruza", "S1-KT-22, S3-KT-22", "4-o'quv bino, 404-ma`ruzalar xonasi", time.Thursday, 6, day(sesFrom), day(sesTo)},
-		{"Bulutli texnologiyalar", "Amaliy", "S1-KT-22", "4-o'quv bino, 308-kompyuter xonasi", time.Saturday, 4, day(sesFrom), day(sesTo)},
-		{"Bulutli texnologiyalar", "Amaliy", "S3-KT-22", "4-o'quv bino, 308-kompyuter xonasi", time.Wednesday, 5, day(sesFrom), day(sesTo)},
+		{"Bulutli texnologiyalar va taqsimlangan tizimlar", "Ma`ruza", "S1-KT-22, S3-KT-22", "4-o'quv bino, 404-ma`ruzalar xonasi", time.Monday, 6, day(sesFrom), day(sesTo)},
+		{"Bulutli texnologiyalar va taqsimlangan tizimlar", "Ma`ruza", "S1-KT-22, S3-KT-22", "4-o'quv bino, 404-ma`ruzalar xonasi", time.Thursday, 6, day(sesFrom), day(sesTo)},
+		{"Bulutli texnologiyalar va taqsimlangan tizimlar", "Amaliy", "S1-KT-22", "4-o'quv bino, 308-kompyuter xonasi", time.Saturday, 4, day(sesFrom), day(sesTo)},
+		{"Bulutli texnologiyalar va taqsimlangan tizimlar", "Amaliy", "S3-KT-22", "4-o'quv bino, 308-kompyuter xonasi", time.Wednesday, 5, day(sesFrom), day(sesTo)},
 		// on the course's own para: a timetable clash, as the real one on Mondays
-		{"Bulutli texnologiyalar", "Amaliy", "S1-KT-22", "4-o'quv bino, 308-kompyuter xonasi", time.Monday, 4, day(sesFrom), day(sesTo)},
+		{"Bulutli texnologiyalar va taqsimlangan tizimlar", "Amaliy", "S1-KT-22", "4-o'quv bino, 308-kompyuter xonasi", time.Monday, 4, day(sesFrom), day(sesTo)},
 	}
 	// the site publishes the schedule only two weeks ahead
 	last := today.AddDate(0, 0, 14)
@@ -75,9 +75,9 @@ func Snapshot(start, today time.Time) *oxu.Data {
 			{Group: "K4-ATT-25", Subject: "Ma`lumotlar tuzilmasi va algoritmlar", Type: "Mustaqil ta'lim", Hours: "60", Students: "24", Total: "60"},
 			{Group: "14-OHI-26", Subject: "Tibbiyotda axborot texnologiyalar", Type: "Amaliy", Hours: "30", Students: "18", Total: "30"},
 			{Group: "23-OHI-26_yopildi_24.09.2026", Subject: "Tibbiyotda axborot texnologiyalar", Type: "Amaliy", Hours: "16", Students: "15", Total: "16"},
-			{Group: "S1-KT-22, S3-KT-22", Subject: "Bulutli texnologiyalar", Type: "Ma`ruza", Hours: "16", Students: "40", Total: "16"},
-			{Group: "S1-KT-22", Subject: "Bulutli texnologiyalar", Type: "Amaliy", Hours: "8", Students: "20", Total: "8"},
-			{Group: "S3-KT-22", Subject: "Bulutli texnologiyalar", Type: "Amaliy", Hours: "8", Students: "20", Total: "8"},
+			{Group: "S1-KT-22, S3-KT-22", Subject: "Bulutli texnologiyalar va taqsimlangan tizimlar", Type: "Ma`ruza", Hours: "16", Students: "40", Total: "16"},
+			{Group: "S1-KT-22", Subject: "Bulutli texnologiyalar va taqsimlangan tizimlar", Type: "Amaliy", Hours: "8", Students: "20", Total: "8"},
+			{Group: "S3-KT-22", Subject: "Bulutli texnologiyalar va taqsimlangan tizimlar", Type: "Amaliy", Hours: "8", Students: "20", Total: "8"},
 		}}
 	kpi := &oxu.KPI{
 		K: "6.00", Category: "C", Threshold: "17.00", Rank: "37", Of: "773",
@@ -169,5 +169,10 @@ func Snapshot(start, today time.Time) *oxu.Data {
 		Months: []oxu.Month{
 			{Month: months[prev.Month()-1], Result: "35", Percent: "35%", Status: "Hisoblangan"},
 			{Month: months[prev.AddDate(0, -1, 0).Month()-1], Result: "20", Percent: "20%", Status: "Hisoblangan"},
+			// six months, as the site shows after a semester: the history must still fit a phone
+			{Month: months[prev.AddDate(0, -2, 0).Month()-1], Result: "40", Percent: "40%", Status: "Hisoblangan"},
+			{Month: months[prev.AddDate(0, -3, 0).Month()-1], Result: "55", Percent: "55%", Status: "Hisoblangan"},
+			{Month: months[prev.AddDate(0, -4, 0).Month()-1], Result: "30", Percent: "30%", Status: "Hisoblangan"},
+			{Month: months[prev.AddDate(0, -5, 0).Month()-1], Result: "45", Percent: "45%", Status: "Hisoblangan"},
 		}}
 }
