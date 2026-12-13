@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -29,13 +30,13 @@ import (
 )
 
 const csp = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; " +
-	"img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+	"img-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 const loginPage = `<!doctype html>
 <html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#F2F3F5"><title>ustoz · Kirish</title>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml"><script src="/theme.js"></script><link rel="stylesheet" href="/css/tokens.css"><link rel="stylesheet" href="/app.css"></head>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="manifest" href="/manifest.webmanifest"><script src="/theme.js"></script><link rel="stylesheet" href="/css/tokens.css"><link rel="stylesheet" href="/app.css"></head>
 <body class="login"><div class="login-shell">
 <section class="login-hero" aria-label="attendance haqida">
 <div class="login-brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><b>ustoz</b></div>
@@ -169,6 +170,27 @@ func New(cfg Config) (*Server, error) {
 		idx.gz = gzipBytes(body)
 		s.assets["index.html"] = idx
 	}
+	// the service worker names its cache after every other file, so any change to them gives a new
+	// cache and the old one is dropped
+	if sw, ok := s.assets["sw.js"]; ok {
+		names := make([]string, 0, len(s.assets))
+		for p := range s.assets {
+			if p != "sw.js" {
+				names = append(names, p)
+			}
+		}
+		sort.Strings(names)
+		all := sha256.New()
+		for _, p := range names {
+			io.WriteString(all, p+":"+s.assets[p].hash+"\n")
+		}
+		body := bytes.ReplaceAll(sw.body, []byte("__CACHE_VERSION__"), []byte(hex.EncodeToString(all.Sum(nil)[:8])))
+		sum := sha256.Sum256(body)
+		sw.body, sw.hash = body, hex.EncodeToString(sum[:8])
+		sw.etag = `"` + sw.hash + `"`
+		sw.gz = gzipBytes(body)
+		s.assets["sw.js"] = sw
+	}
 	s.routes()
 	return s, nil
 }
@@ -180,6 +202,8 @@ func contentType(name string) string {
 		return "font/woff2"
 	case ".md":
 		ct = "text/markdown"
+	case ".webmanifest":
+		return "application/manifest+json"
 	default:
 		ct = mime.TypeByExtension(path.Ext(name))
 	}
@@ -278,8 +302,16 @@ func clientIP(r *http.Request) string {
 	return host
 }
 
+// installable are the three things a phone reads to install the app, before anyone logs in: the
+// manifest, its icons and the service worker. Nothing else is opened for them.
+var installable = map[string]bool{
+	"/manifest.webmanifest": true, "/sw.js": true,
+	"/icons/icon-192.png": true, "/icons/icon-512.png": true, "/icons/maskable-192.png": true, "/icons/maskable-512.png": true,
+}
+
 func isPublic(p string) bool {
-	return strings.HasPrefix(p, "/fonts/") || strings.HasPrefix(p, "/app.css") || strings.HasPrefix(p, "/css/") || p == "/theme.js" || p == "/public.js" || p == "/favicon.svg"
+	return strings.HasPrefix(p, "/fonts/") || strings.HasPrefix(p, "/app.css") || strings.HasPrefix(p, "/css/") || p == "/theme.js" || p == "/public.js" || p == "/favicon.svg" ||
+		installable[p]
 }
 
 func (s *Server) get(w http.ResponseWriter, r *http.Request) {

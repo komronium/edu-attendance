@@ -245,6 +245,57 @@ const FLOWS = {
     if (!(await evaluate(`document.getElementById("more-btn").classList.contains("is-current")`))) out.push("Yana not marked when its page is open");
     return out;
   },
+  // a phone can install the app: before login only the manifest, its icons and the service worker open;
+  // /api and the pages still ask for the login; Chrome finds nothing missing to install it
+  async "installable on a phone"() {
+    const out = [];
+    const port3 = appPort + 3, base3 = `http://127.0.0.1:${port3}`;
+    const third = spawn(binary, ["demo", "--port", String(port3)], { stdio: "ignore" });
+    try {
+      await waitFor(base3 + "/healthz");
+      for (const p of ["/manifest.webmanifest", "/sw.js", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-192.png", "/icons/maskable-512.png"]) {
+        const r = await fetch(base3 + p, { redirect: "manual" });
+        if (r.status !== 200) out.push(p + " without login: " + r.status);
+      }
+      const api = await fetch(base3 + "/api/day", { redirect: "manual" });
+      if (api.status !== 401) out.push("/api without login: " + api.status + ", want 401");
+      for (const p of ["/", "/app.js", "/index.html"]) {
+        const r = await fetch(base3 + p, { redirect: "manual" });
+        if (r.status !== 303) out.push(p + " without login: " + r.status + ", want a redirect to /login");
+      }
+      const sw = await (await fetch(base3 + "/sw.js")).text();
+      if (sw.includes("__CACHE_VERSION__")) out.push("sw.js cache is not named by the version");
+    } finally { third.kill(); }
+    await open("#/", { w: 412, h: 915 });
+    for (let i = 0; i < 40 && !(await evaluate(`navigator.serviceWorker.getRegistration().then((r) => !!(r && r.active))`)); i++) await sleep(100);
+    if (!(await evaluate(`navigator.serviceWorker.getRegistration().then((r) => !!(r && r.active))`))) out.push("the service worker did not start");
+    const m = await send("Page.getAppManifest");
+    if (!m.result || m.result.errors?.length || !m.result.data) out.push("manifest: " + JSON.stringify(m.result?.errors || m.error));
+    const inst = await send("Page.getInstallabilityErrors");
+    const errs = (inst.result?.installabilityErrors || []).map((e) => e.errorId);
+    if (inst.error || errs.length) out.push("Chrome says not installable: " + (errs.join(", ") || JSON.stringify(inst.error)));
+    const api2 = await evaluate(`fetch("/api/day").then((r) => r.headers.get("Cache-Control"))`);
+    if (api2 !== "no-store") out.push("/api answers may be stored: " + api2);
+    // offline, a page is the plain "Aloqa yo'q": a server of its own is stopped under an open page
+    const port4 = appPort + 4, base4 = `http://127.0.0.1:${port4}`;
+    const fourth = spawn(binary, ["demo", "--no-login", "--port", String(port4)], { stdio: "ignore" });
+    try {
+      await waitFor(base4 + "/healthz");
+      await send("Page.navigate", { url: base4 + "/" });
+      for (let i = 0; i < 60 && !(await evaluate(`navigator.serviceWorker.getRegistration().then((r) => !!(r && r.active))`)); i++) await sleep(100);
+      await send("Page.reload", {}); await sleep(800);   // now the worker controls the page
+    } finally { fourth.kill(); }
+    await sleep(300);
+    await send("Page.navigate", { url: base4 + "/" }); await sleep(800);
+    const seen = await evaluate(`document.querySelector("h1")?.textContent || document.body?.innerText.slice(0, 80)`);
+    if (seen !== "Aloqa yo'q") out.push("offline page is not 'Aloqa yo'q': " + seen);
+    await open("#/", { w: 412, h: 915 });
+    const kept = await evaluate(`caches.keys().then(async (ks) => (await Promise.all(ks.map(async (k) => (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname)))).flat())`);
+    const wrong = (kept || []).filter((p) => !/^\/(?:(?:css|fonts|lib|icons)\/|[a-z]+\.(?:css|js)$|favicon\.svg$|manifest\.webmanifest$)/.test(p));
+    if (wrong.length) out.push("the cache holds more than static files: " + wrong.join(", "));
+    if (!(kept || []).length) out.push("the cache is empty");
+    return out;
+  },
   // E2E-5, BUG-06: a session that ends while a sheet is being filled asks for the password in place
   async "session ends in place"() {
     const port2 = appPort + 2, base2 = `http://127.0.0.1:${port2}`;
