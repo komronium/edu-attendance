@@ -865,9 +865,9 @@ func (in *dayInputs) pending(p pendingInputs) []mcpTask {
 			}
 			add(true, text, "", site+"/shaxsiy_ish_reja/reja.asp", nil)
 		}
-		var due []string
+		var due []string // this month's only: the report counts for this month's bonus, earlier months are settled
 		for _, o := range in.data.Open {
-			if !o.Written && tasdiq.MatchString(o.Status) && (o.Date < t || (o.Date == t && in.paraOver(o.Date, atoi(o.Para)))) {
+			if !o.Written && strings.HasPrefix(o.Date, t[:7]) && tasdiq.MatchString(o.Status) && (o.Date < t || (o.Date == t && in.paraOver(o.Date, atoi(o.Para)))) {
 				due = append(due, o.Date+", "+o.Para+"-para: "+o.Subject+", "+o.Group)
 			}
 		}

@@ -519,3 +519,29 @@ func TestBonusOpenFollowsItemRules(t *testing.T) {
 		t.Errorf("January: %d open, want 5", n)
 	}
 }
+
+// the open lesson report is needed for this month's bonus only (reportDue in openlessons.js)
+func TestOpenLessonReportThisMonthOnly(t *testing.T) {
+	data := &oxu.Data{Open: []oxu.OpenLesson{
+		{Date: "2026-12-10", Para: "3", Subject: "Algoritmlash", Group: "2-ATT-25", Status: "Tasdiqlangan"},
+		{Date: "2026-11-23", Para: "7", Subject: "Algoritmlash", Group: "K4-ATT-25", Status: "Tasdiqlangan"},
+	}}
+	for _, c := range []struct{ day, want string }{
+		{"2026-12-12", "Ochiq dars bayonnomasi yozilmagan: 1 ta"},
+		{"2027-01-05", ""},
+	} {
+		in := &dayInputs{t: c.day, now: "09:00", data: data}
+		got := ""
+		for _, task := range in.pending(pendingInputs{}) {
+			if strings.HasPrefix(task.Matn, "Ochiq dars bayonnomasi") {
+				got = task.Matn
+				if len(task.Tafsilot) != 1 || !strings.HasPrefix(task.Tafsilot[0], "2026-12-10") {
+					t.Errorf("%s: details %v", c.day, task.Tafsilot)
+				}
+			}
+		}
+		if got != c.want {
+			t.Errorf("%s: got %q, want %q", c.day, got, c.want)
+		}
+	}
+}
