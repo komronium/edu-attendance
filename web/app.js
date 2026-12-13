@@ -2518,10 +2518,27 @@ async function kpiView() {
 
   const inBand = (b) => active.filter((w) => w.band === b.name).length;
   const hasAny = (b) => Number(b.count) > 0 || inBand(b) > 0;
+  // a band's figures (web/UI-RULES.md 3, 4): whole numbers whole, one decimal at most, units in the header
+  const numText = (v) => (v === "" || v === null || v === undefined || isNaN(Number(v)) ? (v || "–") : h1(Number(v)));
+  const label = (td, text) => { td.dataset.label = text; return td; };
+  // one badge per band: a minimum not met is bad; a full cap, a met minimum or points earned are good;
+  // works under way are a warning; a band with nothing is neutral
+  const bandStatus = (b) => {
+    const count = Number(b.count) || 0, sc = Number(b.score) || 0, cap = Number(b.limit) || 0;
+    if (b.min && count < Number(b.min)) return h("span", { title: "Kamida " + b.min + " ta kerak" }, badge("Talab: " + b.min + " ta", "bad", "alert"));
+    if (cap > 0 && sc >= cap) return badge("Cheklov to'ldi", "ok", "check");
+    if (b.min) return badge("Talab bajarilgan", "ok", "check");
+    if (sc > 0) return badge("Ball olingan", "ok");
+    if (inBand(b)) return badge(inBand(b) + " ta jarayonda", "warn");
+    return badge("Ish yo'q");
+  };
   const row = (b) => h("tr", { class: hasAny(b) ? null : "off" },
-    h("td", { class: "strong" }, b.name, b.min ? [" ", badge("Talab: " + b.min, Number(b.count) >= Number(b.min) ? "ok" : null)] : null, inBand(b) ? [" ", badge(inBand(b) + " ta jarayonda", "neutral")] : null),
-    h("td", { class: "num", text: b.weight }), h("td", { class: "num", text: b.count }), h("td", { class: "num strong", text: b.score }), h("td", { class: "w-rate" }, Number(b.limit) > 0
-      ? h("span", { class: "rate" }, meter(100 * (Number(b.score) || 0) / Number(b.limit), Number(b.score) > 0 ? "ok" : null), h("b", { class: "muted", text: b.limit })) : h("span", { class: "muted", text: b.limit || "–" })));
+    h("td", { class: "strong" }, b.name, inBand(b) && (Number(b.score) || 0) > 0 ? h("small", { class: "item-note muted", text: inBand(b) + " ta ish jarayonda" }) : null),
+    label(h("td", { class: "num", text: numText(b.weight) }), "Vazn, ball"),
+    label(h("td", { class: "num", text: numText(b.count) }), "Soni, ta"),
+    label(h("td", { class: "num strong", text: numText(b.score) }), "Ball"),
+    label(h("td", { class: "num muted", text: Number(b.limit) > 0 ? numText(b.limit) : "–" }), "Cheklov, ball"),
+    label(h("td", { class: "status-cell" }, bandStatus(b)), "Holat"));
   const others = kpi.papers.filter((p) => !works.some((w) => sameWork(p.title, w.title)));
 
   const worksCard = h("section", { class: "card flush", "aria-labelledby": "works-h" }, h("h2", { id: "works-h", class: "card-title", text: "Ishlarim" }),
@@ -2531,15 +2548,17 @@ async function kpiView() {
     // the lead: the score and the requirement summary; each band's share of its cap is a meter in the table
     h("section", { class: "card kpi-hero", "aria-label": "Ball" },
       h("div", { class: "month-lead-top" },
-        h("div", { class: "month-score-wrap" }, h("b", { class: "month-big", text: score.toFixed(2) }), h("span", { class: "month-unit", text: "ball" })),
+        h("div", { class: "month-score-wrap" }, h("b", { class: "month-big num", text: h1(score) }), h("span", { class: "month-unit", text: "ball" })),
         h("div", {}, h("p", { class: "strong", text: required.length ? (required.every((b) => Number(b.count) >= Number(b.min)) ? "Minimal talablar bajarilgan" : required.filter((b) => Number(b.count) < Number(b.min)).length + " ta minimal talab bajarilmagan") : "To'plangan ball" }),
           h("p", { class: "muted", text: [approved + " ta ish saytda tasdiqlangan", works.length ? active.length + " ta jarayonda" + (ready.length ? ", " + ready.length + " tasi yuklashga tayyor" : "") : null].filter(Boolean).join(" · ") })))),
     greenCard(kpi),
     works.length ? worksCard : null,
     h("div", { class: "split" },
-      h("div", { class: "card flush" }, h("table", {},
+      h("div", { class: "card flush" }, h("table", { class: "kpi-bands cards-sm" },
         h("caption", { class: "sr-only", text: "Ilmiy KPI bandlari" }),
-        h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Band" }), ["Vazn", "Soni", "Ball"].map((x) => h("th", { scope: "col", class: "num", text: x })), h("th", { scope: "col", class: "w-rate", text: "Cheklovdan" }))),
+        h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Band" }),
+          [["Vazn", "ball"], ["Soni", "ta"], ["Ball", null], ["Cheklov", "ball"]].map(([x, u]) => h("th", { scope: "col", class: "num", title: x === "Cheklov" ? "Shu banddan olish mumkin bo'lgan eng ko'p ball" : null }, x, u ? h("span", { class: "unit", text: u }) : null)),
+          h("th", { scope: "col", text: "Holat" }))),
         h("tbody", {}, [...kpi.bands.filter(hasAny), ...kpi.bands.filter((b) => !hasAny(b))].map(row)))),
       h("aside", { class: "rail sticky" },
         h("section", { class: "card", "aria-labelledby": "papers-h" }, h("h2", { id: "papers-h", text: "Saytdagi ishlar" }),
@@ -2555,7 +2574,7 @@ async function kpiView() {
 function greenCard(kpi) {
   const p = KpiPlan.greenPlan(kpi);
   if (!p) return null;
-  const fmt = (v) => (Math.round(v * 100) / 100).toString();
+  const fmt = (v) => h1(v);
   const lead = p.gap > 0 ? "Yashilga chiqish uchun yana " + fmt(p.gap) + " ball kerak" : "Yashil zonadasiz";
   const pathTitle = { capped: "Cheklovli bandlar bilan", mixed: "Cheklovli bandlar + bitta Scopus maqola", scopus: "Bitta Scopus maqola bilan" };
   return h("section", { class: "card green-plan", "aria-labelledby": "green-h" },
@@ -2822,28 +2841,22 @@ async function monthsView() {
       say("Band qaytarildi", true);
     }
   };
-  // one name per state, the same as the toast and the home page use
+  // one badge per item (web/UI-RULES.md 1): done is ok, under way warn, not started neutral; an item still open
+  // with under three days to the 20th (or past it) is bad. What else is known goes to the grey lines under the name.
+  const dueSoon = () => isNow && left && left.days < 3;
+  const isDone = (i) => ticked.has(i.title) || (kind(i) === "lms" && !!lmsNow && lmsNow.state === "approved")
+    || (kind(i) === "article" && !!cover) || (kind(i) === "mentor" && mentor(i).count === MENTOR_GROUPS.length);
+  const isStarted = (i) => kind(i) === "mentor" ? mentor(i).count > 0 : (kind(i) === "lms" && !!lmsNow && lmsNow.state === "waiting") || stepNow(i) > 0;
   const statusOf = (i) => {
-    const list = stepsOf(i), now = stepNow(i);
     if (graded(i)) return badge("Tasdiqlandi", "ok", "check");
     if (skipped(i)) return badge("Bajarib bo'lmaydi");
-    if (kind(i) === "mentor" && !ticked.has(i.title)) {
-      const m = mentor(i);
-      return m.risk ? badge("−5% xavfi: 0 / 2", "bad", "alert") : badge(m.count + " / 2 · −5% yo'q", "warn");
-    }
-    if (kind(i) === "lms" && lmsNow && lmsNow.state === "approved") return badge("Semestr bo'yi bajarilgan", "ok", "check");
-    if (kind(i) === "lms" && lmsNow && lmsNow.state === "waiting") return badge("Tasdiq kutilmoqda", "neutral", "clock");
-    if (kind(i) === "article" && cover && cover.from !== month) return badge("O'tgan oy maqolasi hisoblanadi", "ok", "check");
-    if (ticked.has(i.title)) return badge("Saytda kutilmoqda", "neutral", "clock");
-    if (now > 0) return badge("Jarayonda", "warn");
-    return badge("Bajarilmagan");
+    if (isDone(i)) return badge("Bajarildi", "ok", "check");
+    const word = isStarted(i) ? "Jarayonda" : "Boshlanmagan";
+    if (dueSoon()) return badge(left.days < 0 ? "Muddati o'tdi" : word, "bad", "alert");
+    return isStarted(i) ? badge(word, "warn") : badge(word);
   };
-  const progressCell = (i) => {
-    const list = stepsOf(i), now = stepNow(i);
-    if (graded(i)) return h("span", { class: "tick-done", title: "Tasdiqlandi" }, icon("check"));
-    if (list.length) {
-      return h("span", { class: "prog-pill" + (now === list.length ? " full" : "") + (skipped(i) ? " off" : ""), text: now + "/" + list.length });
-    }
+  const checkBox = (i) => {
+    if (graded(i) || stepsOf(i).length) return null;
     const box = h("input", { class: "check", type: "checkbox", "aria-label": i.title + ": bajardim", checked: ticked.has(i.title), disabled: skipped(i) });
     box.addEventListener("change", async () => {
       if (await act(() => api("PUT", "/api/kpi-marks", { period: month, item: i.title, done: box.checked }))) monthsView(); else box.checked = !box.checked;
@@ -2872,41 +2885,49 @@ async function monthsView() {
   // one more line from what the app knows: the debts behind NB, the article that counts, the open lesson's video
   const detail = (i) => {
     if (graded(i) || skipped(i)) return null;
-    const line = (text, cls) => h("small", { class: "item-note " + (cls || "muted") }, text);
+    const line = (text) => h("small", { class: "item-note muted" }, text);
+    const waits = ticked.has(i.title) && onSite ? line("Saytda tasdiq kutilmoqda.") : null;
     switch (kind(i)) {
       case "nb": {
         const d = thisSemester(debts);
-        return line("Manba: " + COURSE.group + " qarzlari: " + d.missed + " ta NB, " + d.retaken + " tasi qayta topshirilgan, " + d.owed + " tasi qolgan.");
+        return [line("Manba: " + COURSE.group + " qarzlari: " + d.missed + " ta NB, " + d.retaken + " tasi qayta topshirilgan, " + d.owed + " tasi qolgan."), waits];
       }
       case "article":
-        return cover ? line(capital(MONTHS[Number(cover.from.slice(5)) - 1]) + " maqolasi (" + shortDate(cover.date) + ") " + (cover.from === month ? "bu va keyingi oyga" : "bu oyga ham") + " hisoblanadi. Keyingisi " + MONTHS[Number(cover.next.slice(5)) - 1] + "da kerak.")
-          : line("Bu oy uchun tizimga yuklangan mahalliy OAK maqola yo'q.", "warn-text");
+        // one uploaded article counts for its month and the next
+        return cover ? line(capital(MONTHS[Number(cover.from.slice(5)) - 1]) + " maqolasi (" + shortDate(cover.date) + ")" + (cover.from === month ? ", " + MONTHS[Number(cover.next.slice(5)) - 1] + "ga ham hisoblanadi." : ": " + MONTHS[Number(month.slice(5)) - 1] + "ga ham hisoblanadi. Keyingisi " + MONTHS[Number(cover.next.slice(5)) - 1] + "da kerak."))
+          : line("Bu oy uchun tizimga yuklangan mahalliy OAK maqola yo'q.");
       case "foreign":
-        if (!openItem || !videoStage) return null;
-        return stepNow(openItem) >= videoStage ? line("Ochiq darsga bog'liq: bu oyning ochiq darsi videoga olingan.")
-          : line("Ochiq darsga bog'liq: avval bu oyning ochiq darsi o'tilib, videoga olinishi kerak.", "warn-text");
+        if (!openItem || !videoStage) return waits;
+        return [stepNow(openItem) >= videoStage ? line("Bu oyning ochiq darsi videoga olingan.") : line("Avval bu oyning ochiq darsi o'tilib, videoga olinishi kerak."), waits];
       case "lms":
-        return isNow ? null : line("Semestrlik band: holati faqat joriy oy uchun saytdan o'qiladi.");
+        // a semester item: once approved it is closed until the semester ends
+        if (!isNow) return line("Holati faqat joriy oy uchun saytdan o'qiladi.");
+        return lmsNow && lmsNow.state === "approved" ? line("Bu semestr uchun yopilgan: resurslar saytda tasdiqlangan.")
+          : lmsNow && lmsNow.state === "waiting" ? line("Tasdiqqa yuborilgan, saytda tasdiq kutilmoqda.") : null;
     }
-    return null;
+    return waits;
   };
+  // a share of the month's bonus, in percent: tabular, right-aligned, signed when it is earned or lost
+  const pctText = (v) => (v > 0 ? "+" : "") + h1(v) + "%";
+  const shareCell = (i, cls) => label(h("td", { class: "num" }, graded(i) ? [h("b", { text: pctText(Number(i.value) || 0) }), h("span", { class: "muted", text: " / " + h1(Number(i.max) || 0) })]
+    : h("span", { class: "muted", text: skipped(i) ? "–" : h1(Number(i.max) || 0) })), "Ulush, %");
+  const label = (td, text) => { td.dataset.label = text; return td; };
   const earnRow = (i) => h("tr", { class: skipped(i) ? "off" : null },
-    h("td", { class: "w-check" }, progressCell(i)),
-    h("td", {}, title(i, "strong"), note(i), detail(i), stepper(i)),
-    h("td", { class: "status-cell" }, statusOf(i), actions(i)),
-    h("td", { class: "num nowrap" }, graded(i) ? [h("b", { text: i.value }), h("span", { class: "muted", text: " / " + i.max })] : h("span", { class: "muted", text: skipped(i) ? "–" : i.max })));
+    h("td", { class: "item-cell" }, h("div", { class: "item-head" }, checkBox(i), title(i, "strong")), note(i), detail(i), stepper(i)),
+    label(h("td", { class: "status-cell" }, statusOf(i), actions(i)), "Holat"),
+    shareCell(i));
 
-  const otherRow = (i) => h("tr", {}, h("td", { class: "w-check" }, graded(i) ? h("span", { class: "tick-done", title: "Tasdiqlandi" }, icon("check")) : h("span", { class: "tick-wait", title: "Oy oxirida" }, icon("clock"))),
-    h("td", {}, title(i, "strong")),
-    h("td", { class: "nowrap" }, graded(i) ? badge("Tasdiqlandi", "ok") : h("span", { class: "muted", text: "Oy oxirida" })),
-    h("td", { class: "num nowrap" }, graded(i) ? [h("b", { text: i.value }), h("span", { class: "muted", text: " / " + i.max })] : h("span", { class: "muted", text: i.max })));
+  const otherRow = (i) => h("tr", {},
+    h("td", { class: "item-cell" }, title(i, "strong")),
+    label(h("td", { class: "status-cell" }, graded(i) ? badge("Tasdiqlandi", "ok", "check") : badge("Kutilmoqda")), "Holat"),
+    shareCell(i));
 
   const hits = penalties.filter((i) => onSite && Number(i.value) < 0), clean = penalties.filter((i) => !hits.includes(i));
   const fines = h("section", { class: "card", "aria-labelledby": "fines-h" },
-    h("div", { class: "rail-head" }, h("h2", { id: "fines-h", text: "Jarimalar" }), h("b", { class: fined < 0 ? "minus" : "muted", text: hrs(fined) + "%" })),
-    hits.length ? h("ul", { class: "plain fines" }, hits.map((i) => h("li", {}, title(i), h("b", { class: "minus", text: i.value })))) : null,
+    h("div", { class: "rail-head" }, h("h2", { id: "fines-h", text: "Jarimalar" }), h("b", { class: "num " + (fined < 0 ? "minus" : "muted"), text: pctText(fined) })),
+    hits.length ? h("ul", { class: "plain fines" }, hits.map((i) => h("li", {}, title(i), h("b", { class: "minus num", text: pctText(Number(i.value) || 0) })))) : null,
     h("details", { class: "fold-line" }, h("summary", { text: onSite ? clean.length + " ta bandda jarima yo'q" : "Sayt hali baholamagan, " + clean.length + " ta band" }),
-      h("ul", { class: "plain fines" }, clean.map((i) => h("li", {}, title(i, "muted"), h("span", { class: "muted nowrap", text: "gacha " + i.min }))))));
+      h("ul", { class: "plain fines" }, clean.map((i) => h("li", {}, title(i, "muted"), h("span", { class: "muted nowrap num", text: "gacha " + pctText(Number(i.min) || 0) }))))));
   // the site lists the months newest first without a year: count back from this one
   const monthYears = (() => {
     let y = Number(today().slice(0, 4)), prev = null;
@@ -2918,7 +2939,7 @@ async function monthsView() {
   const spansYears = new Set(monthYears).size > 1;
   const history = months.length ? h("section", { class: "card", "aria-labelledby": "hist-h" }, h("h2", { id: "hist-h", text: "Oylar tarixi" }),
     h("ul", { class: "plain history" }, months.map((m, n) => h("li", {},
-      h("span", { class: "strong", text: m.month + (spansYears ? " " + monthYears[n] : "") }), meter(Math.min(100, parseFloat(m.percent) || 0)), h("b", { text: m.percent }),
+      h("span", { class: "strong", text: m.month + (spansYears ? " " + monthYears[n] : "") }), meter(Math.min(100, parseFloat(m.percent) || 0), "neutral"), h("b", { class: "num", text: m.percent }),
       h("small", { class: "muted", text: monthState(m).label }))))) : null;
 
   const fill = h("i"), soft = h("i", { class: "soft" });
@@ -2930,41 +2951,47 @@ async function monthsView() {
   if (!items.length) return show(head, h("p", { class: "sub" }, "Bandlarni ko'rish uchun ", h("a", { href: "#/sozlamalar", text: "Sozlamalarda qayta sinxronlang" }), "."), history);
 
   const left = month === thisMonth ? ustamaOpen(data, marks, month, progress) : null;
-  // the lead: the confirmed percentage once, and what is still open, in one sentence
-  // when the month is closing, the red line above already says what is open: the lead then says progress only
-  const openLine = left && left.count && left.days < 0 ? dueDate() + " muddati o'tdi: " + left.count + " ta band ochiq qoldi"
-    : left && left.count && left.days <= 3 ? "Bandlarni " + (left.days === 0 ? "bugun" : left.days === 1 ? "ertaga" : left.days + " kun ichida") + " yakunlang"
-    : left && left.count ? left.count + " ta band ochiq · " + hrs(left.points) + " ball · " + dueDate() + "gacha " + left.days + " kun"
+  // the lead: the share once, what is still open, and the deadline (the 20th) once
+  const openLine = left && left.count ? left.count + " ta band ochiq · yana " + hrs(left.points) + "% gacha"
     : doable.length && doneCount === doable.length ? "Mening hamma bandlarim bajarilgan" : doable.length - doneCount + " ta band ochiq";
+  const dueLine = left ? (() => {
+    const when = left.days < 0 ? "muddati o'tdi" : left.days === 0 ? "bugun" : left.days === 1 ? "ertaga" : left.days + " kun qoldi";
+    const tone = !left.count ? "neutral" : left.days < 3 ? "bad" : "neutral";
+    return h("p", { class: "due-line " + tone, role: tone === "bad" ? "alert" : null }, tone === "bad" ? icon("alert") : null, h("span", { class: "num", text: dueDate() + " · " + when }));
+  })() : null;
   const shownScore = onSite ? approved : pending;
   const recentMonths = months.slice(0, 6).reverse();
   const monthCols = recentMonths.length >= 3 ? miniColumns(recentMonths.map((m, idx) => {
     const val = Math.min(100, parseFloat(m.percent) || 0);
-    return { label: m.month.slice(0, 3), value: hrs(val) + "%", pct: val, tone: val >= 50 ? "ok" : "primary", active: idx === recentMonths.length - 1, title: m.month + ": " + m.percent };
+    return { label: m.month.slice(0, 3), value: hrs(val) + "%", pct: val, tone: val >= 50 ? "ok" : "neutral", active: idx === recentMonths.length - 1, title: m.month + ": " + m.percent };
   })) : null;
-  // the deadline (the 20th) coming with open items is where money is lost: said first, in red
-  const closing = left && left.count && left.days >= 0 && left.days <= 3 ? h("section", { class: "notice-line bad", role: "alert" }, icon("alert"),
-    h("p", {}, h("b", { text: "Ustama muddati " + dueWhen(left.days) + " (" + dueDate() + "): " }), h("span", { text: left.count + " ta band ochiq, " + hrs(left.points) + " ball" }))) : null;
-  show(head, closing,
+  // the month's sums under the items, when there is more than the lead's one figure: tabular, right-aligned,
+  // signed, in percent. The lead's figure is not repeated alone.
+  const sumRow = (text, v, tone) => h("tr", { class: "sum-row" }, h("th", { scope: "row", colspan: "2", text }),
+    label(h("td", { class: "num" }, h("span", { class: "delta " + tone, text: pctText(v) })), "%"));
+  const sums = onSite && (fined || pending) ? h("tfoot", {},
+    sumRow("Tasdiqlangan", approved, approved > 0 ? "ok" : "neutral"),
+    fined ? sumRow("shundan jarimalar", fined, "bad") : null,
+    pending ? sumRow("Saytda kutilmoqda", pending, "neutral") : null,
+    pending ? sumRow("Jami", approved + pending, "neutral") : null) : null;
+  show(head,
     h("section", { class: "card ustama-hero" + (monthCols ? " has-hist" : ""), "aria-label": "Oy natijasi" },
       h("div", { class: "ustama-lead" },
         h("div", { class: "ustama-figure" },
-          h("b", { class: "month-big", text: hrs(shownScore) + "%" }),
+          h("b", { class: "month-big num", text: hrs(shownScore) + "%" }),
           h("span", { class: "muted", text: onSite ? "tasdiqlangan" : "kutilmoqda" })),
         h("div", { class: "ustama-copy" },
           h("p", { class: "strong", text: openLine }),
-          h("p", { class: "muted", text: (onSite ? "Tasdiqlangan ustama" : "Kutilayotgan ustama") + (onSite && pending ? " · +" + hrs(pending) + "% saytda kutilmoqda" : "") + (onSite && pending ? " · jami " + hrs(approved + pending) + "%" : "") }),
-          h("p", { class: "ustama-meta" },
-            doneCount + " / " + doable.length + " bajarilgan",
-            " · Jarimalar: ",
-            h("span", { class: fined < 0 ? "neg" : null, text: hrs(fined) + "%" })),
+          dueLine,
+          h("p", { class: "ustama-meta num", text: doneCount + " / " + doable.length + " band bajarilgan" }),
           h("span", { class: "bars tall", "aria-hidden": "true" }, fill, soft))),
       monthCols ? h("div", { class: "ustama-hist" }, h("span", { class: "fact-label", text: "So'nggi oylar dinamikasi" }), monthCols) : null),
-    h("div", { class: "card flush" }, h("table", { class: "kpi-items" },
+    h("div", { class: "card flush" }, h("table", { class: "kpi-items cards-sm" },
       h("caption", { class: "sr-only", text: "Oylik ustama bandlari" }),
-      h("thead", {}, h("tr", {}, h("th", { scope: "col", class: "w-check", text: "Bajarildi" }), h("th", { scope: "col", text: "Ustama bandi" }), h("th", { scope: "col", text: "Holat" }), h("th", { scope: "col", class: "num", text: "Ball" }))),
-      h("tbody", {}, h("tr", { class: "group" }, h("th", { colspan: "4", scope: "colgroup", text: "Men bajaradigan bandlar" })), mineItems.map(earnRow)),
-      others.length ? h("tbody", {}, h("tr", { class: "group" }, h("th", { colspan: "4", scope: "colgroup", text: "Oy oxirida tasdiqlanadi" })), others.map(otherRow)) : null)),
+      h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Ustama bandi" }), h("th", { scope: "col", text: "Holat" }), h("th", { scope: "col", class: "num" }, "Ulush", h("span", { class: "unit", text: "%" })))),
+      h("tbody", {}, h("tr", { class: "group" }, h("th", { colspan: "3", scope: "colgroup", text: "Men bajaradigan bandlar" })), mineItems.map(earnRow)),
+      others.length ? h("tbody", {}, h("tr", { class: "group" }, h("th", { colspan: "3", scope: "colgroup", text: "Oy oxirida tasdiqlanadi" })), others.map(otherRow)) : null,
+      sums)),
     h("details", { class: "fold-line", "data-key": "months-more" }, h("summary", { text: "Jarimalar va oylar tarixi" }),
       h("div", { class: "month-more" }, fines, history)));
 }
