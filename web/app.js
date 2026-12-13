@@ -1263,15 +1263,26 @@ function state(text, iconName, cls) {
     short ? [h("span", { class: "full", text }), h("span", { class: "short", "aria-hidden": "true", text: short })] : text);
 }
 
-// a card has the subject's colour: full when attendance is taken, a lighter shade otherwise
-function cardLines(subject, type, group, room, status) {   // room and status share the last line: a week should fit one screen
+// a card (web/UI-RULES.md 2, 4): the subject's colour only as its left edge; the name, then group, type and
+// room once in one grey line, then one badge for the attendance
+function cardLines(subject, type, group, room, status) {
   const title = cleanText(subject);
-  const meta = cleanText([group, type].filter(Boolean).join(" · "));   // the group first: on a narrow card it is what must survive
-  const cleanRoom = cleanText(room);
-  // the timetable shows the short name on one line; the home page has the room for the whole name
-  return [h("b", { title }, h("span", { class: "name-full", text: title }), h("span", { class: "name-short", text: shortSubject(subject) })), h("small", { text: meta, title: meta }),
-    cleanRoom || status ? h("span", { class: "slot-foot" }, cleanRoom ? h("small", { class: "slot-room", text: cleanRoom, title: cleanRoom }) : null, status) : null];
+  const meta = cleanText([group, type, room].filter(Boolean).join(" · "));   // the group first: on a narrow card it is what must survive
+  // the timetable shows the short name; the day list on a phone has the room for the whole name
+  return [h("b", { title }, h("span", { class: "name-full", text: title }), h("span", { class: "name-short", text: shortSubject(subject) })), h("small", { class: "slot-meta", text: meta, title: meta }),
+    status ? h("span", { class: "slot-foot" }, status) : null];
 }
+// the card's one badge: taken ok, over and not taken bad, under way warn, still to come neutral
+function slotBadge(text, tone, st, iconName) {
+  const b = badge(text, tone, iconName);
+  b.dataset.st = st;
+  return b;
+}
+const comingBadge = (e) => {
+  const st = planStage(planOf(e)), times = PARA_TIMES[e.para], now = nowTime();
+  if (e.date === today() && times && times[0] <= now && now <= times[1]) return slotBadge("Hozir", "neutral", "coming");
+  return slotBadge(st === "ready" ? "Reja tayyor" : st === "planned" ? "Reja bor" : "Kelgusi", "neutral", "coming");
+};
 async function setCancelled(e, cancelled) {
   const subject = e.kind === "site" ? canonSubject(e.lesson.subject) : e.subject || COURSE.subject;
   if (!(await act(() => api("PUT", "/api/cancelled", { date: e.date, para: e.para, subject, cancelled })))) return;
@@ -1304,11 +1315,11 @@ function courseCard(e, color) {
   const t = today(), s = e.session, over = paraOver(e, t, nowTime());
   const lines = (status) => cardLines(COURSE.subject, COURSE.type, COURSE.group, COURSE.room, status);
   if (s) return h("a", { class: "slot " + color + (s.finished_at ? " taken" : over ? " is-missing" : ""), href: "#/dars/" + s.id },
-    lines(s.finished_at ? state(s.came + "/" + s.total, "st-done", "ok") : over ? state("Tugatilmagan", "st-active", "bad") : state("Olinmoqda", "st-active", "active")));
+    lines(s.finished_at ? slotBadge(s.came + "/" + s.total, "ok", "taken", "check") : over ? slotBadge("Tugatilmagan", "bad", "missing") : slotBadge("Olinmoqda", "warn", "active")));
   const label = shortDate(e.date) + ", " + e.para + "-para";
-  if (e.date > t) return h("button", { type: "button", class: "slot " + color, "aria-label": COURSE.subject + ", " + label + ": dars rejasi", onclick: () => openPlan(e, route) }, lines(planStateIfAny(planOf(e))));
+  if (e.date > t) return h("button", { type: "button", class: "slot " + color, "aria-label": COURSE.subject + ", " + label + ": dars rejasi", onclick: () => openPlan(e, route) }, lines(comingBadge(e)));
   return h("button", { type: "button", class: "slot " + color + (over ? " is-missing" : ""), "aria-label": COURSE.subject + ", " + label + ": davomatni boshlash", onclick: () => startCourse(e) },
-    lines(over ? state("Olinmagan", "st-missed", "bad") : state("Davomatni boshlash", "st-todo", "active")));
+    lines(over ? slotBadge("Olinmagan", "bad", "missing") : comingBadge(e)));
 }
 // how far through the para the clock is, drawn across today's cell
 function nowLine(p, now) {
@@ -1323,7 +1334,8 @@ function siteCard(l, ctx, color, e) {
   const st = Timetable.siteStatus(l, ctx, today(), nowTime());
   const taken = st === "taken", coming = e && st === "coming";
   // "Noma'lum": the lesson ended after the site's list was last read, so the app cannot know
-  const status = coming ? planStateIfAny(planOf(e)) : taken ? state("Olingan", "st-done", "ok") : st === "missing" ? state("Olinmagan", "st-missed", "bad") : st === "unknown" ? state("Noma'lum", "st-unknown", "unknown") : null;
+  const status = coming ? comingBadge(e) : taken ? slotBadge("Olingan", "ok", "taken", "check") : st === "missing" ? slotBadge("Olinmagan", "bad", "missing")
+    : st === "unknown" ? slotBadge("Noma'lum", "neutral", "unknown") : e ? comingBadge(e) : null;
   const lines = cardLines(l.subject, fmtType(l.type), l.group, fmtRoom(l.room), status);
   const cls = "slot " + color + (taken ? " taken" : st === "missing" ? " is-missing" : "");
   if (coming) return h("button", { type: "button", class: cls, "aria-label": l.subject + ", " + shortDate(l.date) + ", " + l.para + "-para: dars rejasi", onclick: () => openPlan(e, route) }, lines);
@@ -1444,21 +1456,24 @@ const clashMap = (list) => new Map(Timetable.clashes(list).flatMap((c) => c.entr
 const clashNames = (c) => c.entries.map((e) => { const i = entryInfo(e); return cleanText([i.name, i.type, i.group].filter(Boolean).join(" · ")); });
 const clashWhen = (c) => capital(longDay(c.date)) + ", " + c.para + "-para" + (PARA_TIMES[c.para] ? " (" + PARA_TIMES[c.para].join("–") + ")" : "");
 function clashBadge(c) {
-  return h("span", { class: "clash-badge", title: "Bir vaqtda " + c.entries.length + " ta dars: " + clashNames(c).join(" va ") }, icon("alert"), "Ustma-ust");
+  const b = badge("To'qnashuv", "warn", "alert");
+  b.classList.add("clash-badge");
+  b.title = "Bir vaqtda " + c.entries.length + " ta dars: " + clashNames(c).join(" va ");
+  return b;
 }
 // the clashes among the given entries, each one spelled out; null when there are none
 // in full on Jadval; elsewhere (href given) one line that links there, so a clash is said once
 function clashNotice(list, title, href) {
   const found = Timetable.clashes(list);
   if (!found.length) return null;
-  if (href) return h("section", { class: "notice-line bad", role: "alert" }, icon("alert"),
-    h("p", {}, h("b", { text: "Ustma-ust: " }), h("span", { text: found.length + " marta ikki dars bir vaqtda · " }), h("a", { href, text: "Jadvalda ko'rish" })));
+  if (href) return h("section", { class: "notice-line warn", role: "alert" }, icon("alert"),
+    h("p", {}, h("b", { text: "To'qnashuv: " }), h("span", { text: found.length + " marta ikki dars bir vaqtda · " }), h("a", { href, text: "Jadvalda ko'rish" })));
   const rule = "Bir vaqtda ikki guruhga kira olmaysiz. Jadvalni o'quv bo'limi bilan aniqlang; o'tilmaydigan darsni jadvalda «Dars bo'lmadi» deb belgilang.";
   const one = (c) => [h("b", { text: clashWhen(c) }), " ", h("span", { text: clashNames(c).join(" va ") })];
-  return h("section", { class: "notice-line bad", role: "alert", title: rule },
+  return h("section", { class: "notice-line warn", role: "alert", title: rule },
     icon("alert"),
-    found.length === 1 ? h("p", {}, h("b", { text: "Ustma-ust: " }), one(found[0]))
-      : h("details", {}, h("summary", {}, h("b", { text: title || found.length + " ta ustma-ust dars" })), h("ul", { class: "plain" }, found.map((c) => h("li", {}, one(c))))));
+    found.length === 1 ? h("p", {}, h("b", { text: "To'qnashuv: " }), one(found[0]))
+      : h("details", {}, h("summary", {}, h("b", { text: title || found.length + " ta to'qnashuv" })), h("ul", { class: "plain" }, found.map((c) => h("li", {}, one(c))))));
 }
 
 async function classContext() {   // the timetable as the other pages see it, for finding the next lesson of a class
@@ -1724,7 +1739,7 @@ async function plansView(mode) {
     const pick = () => { rp.day = d === lead ? null : d; plansView(); };
     const dbar = h("span", { class: "day-bar", "aria-hidden": "true" }, h("i"));
     dbar.firstChild.style.setProperty("--v", list.length ? Math.round(100 * r / list.length) : 0);
-    return h("button", { type: "button", class: "day-pick" + (clash ? " clash" : r === list.length ? " done" : ""), title: clash ? clash + " ta ustma-ust dars" : null, "aria-pressed": String(d === shown), onclick: pick },
+    return h("button", { type: "button", class: "day-pick" + (clash ? " clash" : r === list.length ? " done" : ""), title: clash ? clash + " ta to'qnashuv" : null, "aria-pressed": String(d === shown), onclick: pick },
       h("b", { text: (relDay(d) ? capital(relDay(d)) : capital(weekday(d))) }),
       h("small", { text: shortDate(d) }),
       dbar,
@@ -1802,6 +1817,7 @@ async function scheduleView() {
     h("span", {}, h("b", { text: String(count) }), " ta dars"), h("span", {}, h("b", { text: String(count * HOURS_PER_PARA) }), " soat"),
     h("span", {}, h("b", { text: String(held) }), " ta o'tildi"),
     unknownNow ? h("span", { class: "muted", title: "Sinxronlangandan keyin o'tgan darslar: davomati saytda olinganmi, noma'lum" }, h("b", { text: String(unknownNow) }), " ta noma'lum") : null);
+  const card = (e) => mark(e.kind === "site" ? withCancel(siteCard(e.lesson, ctx, colorOf(e.lesson.subject), e), e) : e.session ? courseCard(e, colorOf(COURSE.subject)) : withCancel(courseCard(e, colorOf(COURSE.subject)), e), e);
   const dayTotal = (d) => { const n = entries.filter((e) => e.date === d).length; return h("td", { class: d === t ? "today" : null, text: n ? n + " dars · " + n * HOURS_PER_PARA + " soat" : "–" }); };
   const table = h("div", { class: "card flush" }, h("table", { class: "timetable" },
     h("caption", { class: "sr-only", text: "Haftalik dars jadvali" }),
@@ -1817,11 +1833,24 @@ async function scheduleView() {
       }))),
     h("tfoot", {}, h("tr", {}, h("th", { scope: "row", class: "para-col", text: "Jami" }), shownDays.map(dayTotal))),
     h("tbody", {}, rows.map((p) => h("tr", { class: entries.some((e) => e.para === p) ? null : "quiet" },
-      h("th", { scope: "row", class: "para-col" }, h("span", { class: "mono", text: p + "-para" }), PARA_TIMES[p] ? h("small", { class: "mono", text: PARA_TIMES[p].join("–") }) : null),
+      h("th", { scope: "row", class: "para-col" }, h("span", { text: p + "-para" }), PARA_TIMES[p] ? h("small", { text: PARA_TIMES[p].join("–") }) : null),
       shownDays.map((d) => h("td", { class: (d === t ? "today" : d < t ? "past" : "") + (d === t && nowPara(p) ? " now" : "") + (clashAt.has(d + "|" + p) ? " clash" : "") },
         d === t && nowPara(p) ? nowLine(p, now) : null,
         clashAt.has(d + "|" + p) ? clashBadge(clashAt.get(d + "|" + p)) : null,
-        entries.filter((e) => e.date === d && e.para === p).map((e) => mark(e.kind === "site" ? withCancel(siteCard(e.lesson, ctx, colorOf(e.lesson.subject), e), e) : e.session ? courseCard(e, colorOf(COURSE.subject)) : withCancel(courseCard(e, colorOf(COURSE.subject)), e), e)))))))));
+        entries.filter((e) => e.date === d && e.para === p).map(card))))))));
+  // on a phone the week is a list of days instead of the grid: today open (else the first day with lessons)
+  const openDay = days.includes(t) ? t : (shownDays.find((d) => entries.some((e) => e.date === d)) || "");
+  const dayList = h("div", { class: "day-list" }, shownDays.map((d) => {
+    const list = entries.filter((e) => e.date === d).sort((a, b) => a.para - b.para);
+    const clashed = [...new Set(list.map((e) => e.para))].some((p) => clashAt.has(d + "|" + p));   // said on the closed day too
+    const head = [h("span", { class: "day-name", text: capital(weekday(d)) + ", " + shortDate(d) }), d === t ? badge("Bugun") : null, clashed ? badge("To'qnashuv", "warn", "alert") : null,
+      h("span", { class: "day-count muted", text: list.length ? list.length + " dars · " + list.length * HOURS_PER_PARA + " soat" : "dars yo'q" })];
+    if (!list.length) return h("div", { class: "day quiet" + (d === t ? " today" : "") }, head);
+    const paraRows = [...new Set(list.map((e) => e.para))].map((p) => h("div", { class: "day-para" + (clashAt.has(d + "|" + p) ? " clash" : "") },
+      h("span", { class: "day-time" }, h("b", { text: p + "-para" }), PARA_TIMES[p] ? h("small", { text: PARA_TIMES[p].join("–") }) : null),
+      h("div", { class: "day-cards" }, clashAt.has(d + "|" + p) ? clashBadge(clashAt.get(d + "|" + p)) : null, list.filter((e) => e.para === p).map(card))));
+    return h("details", { class: "day" + (d === t ? " today" : ""), open: d === openDay }, h("summary", {}, head), paraRows);
+  }));
 
   const noSite = !entries.some((e) => e.kind === "site");
   const inWeek = [...new Set(entries.map((e) => e.kind === "site" ? e.lesson.subject : COURSE.subject))].sort((a, b) => colorOf(a).localeCompare(colorOf(b)));   // the same order every week
@@ -1857,10 +1886,11 @@ async function scheduleView() {
         h("button", { type: "button", text: "Bu hafta", disabled: jw.offset === 0, onclick: move(0, "Keyingi hafta") }),
         h("button", { type: "button", "aria-label": "Keyingi hafta", title: "Keyingi hafta (→)", onclick: move(1, "Keyingi hafta") }, icon("forward"))))),
     jw.offset === 0 ? next : null,
-    clashNotice(entries, clashCount ? "Bu haftada " + clashCount + " ta ustma-ust dars" : ""),
+    clashNotice(entries, clashCount ? "Bu haftada " + clashCount + " ta to'qnashuv" : ""),
     open ? missing : null,
     data && !unsavedList ? h("p", { class: "sub" }, "Davomat olingan yoki olinmaganini ko'rish uchun ", h("a", { href: "#/sozlamalar", text: "Sozlamalarda qayta sinxronlang" }), ".") : null,
     table,
+    dayList,
     legend,
     open ? null : missing,
     undo,
@@ -3056,7 +3086,7 @@ async function lessonReminder() {
     const site = e.kind === "site", clash = clashAt.get(Timetable.clashKey(e));
     // a clash is one reminder that names every lesson on the para, not one of them at random
     const pop = clash
-      ? new Notification("Ustma-ust: " + e.para + "-para " + left + " daqiqadan keyin", { body: clashNames(clash).join("\n"), tag: "lesson-" + key, requireInteraction: true })
+      ? new Notification("To'qnashuv: " + e.para + "-para " + left + " daqiqadan keyin", { body: clashNames(clash).join("\n"), tag: "lesson-" + key, requireInteraction: true })
       : new Notification((site ? e.lesson.subject : COURSE.subject) + ", " + left + " daqiqadan keyin", {
         body: [e.para + "-para, " + times[0], site ? e.lesson.group : COURSE.group, site ? fmtRoom(e.lesson.room) : COURSE.room].filter(Boolean).join(" · "), tag: "lesson-" + key });
     pop.onclick = () => { window.focus(); location.hash = "#/"; pop.close(); };
@@ -3155,7 +3185,7 @@ async function loadDay() {
     syncText && status.state !== "none" ? ["#/sozlamalar", "alert", syncText, "warn"] : null,
     // a clash that repeats every week is one item: the weekday and para, then its dates
     ...[...Map.groupBy(clashesAhead, (c) => weekday(c.date) + "|" + c.para).values()].map((list) => ["#/jadval", "alert",
-      "Ustma-ust: " + (list.length > 1 ? "har " + weekday(list[0].date) : capital(relDay(list[0].date) || weekday(list[0].date))) + ", " + list[0].para + "-para", "warn"]),
+      "To'qnashuv: " + (list.length > 1 ? "har " + weekday(list[0].date) : capital(relDay(list[0].date) || weekday(list[0].date))) + ", " + list[0].para + "-para", "warn"]),
     // both kinds of missing attendance are one item: the course's own lessons, then the site's
     (todo || gaps) ? ["#/jadval", "alert", "Davomat olinmagan: " + (todo + gaps) + " ta dars" + (todo && gaps ? " (" + COURSE.group + ": " + todo + ", saytda: " + gaps + ")" : todo ? " (" + COURSE.group + ")" : " (saytda)"), "bad"] : null,
     todayUnplanned.length ? ["#/reja", "alert", "Bugun " + paras(todayUnplanned) + ": reja yo'q", "warn"] : null,
