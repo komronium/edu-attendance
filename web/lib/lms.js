@@ -60,6 +60,42 @@
     ].filter(Boolean);
   }
 
-  const Lms = { videoState, liveModules, moduleSummary, lmsTasks, subjectTasks };
+  // the half-year a date falls in: autumn runs September to January, spring February to August, both
+  // named by the study year's first year ("2026-kuz" is autumn 2026, "2026-bahor" is spring 2027)
+  function currentTerm(t) {
+    const y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7));
+    return m >= 9 ? y + "-kuz" : m === 1 ? (y - 1) + "-kuz" : (y - 1) + "-bahor";
+  }
+
+  // a module's half-year from its title: the group's year of entry (S1-ATT-24) and its semester number
+  // (5-semestr); null when the title does not say
+  function termOf(title) {
+    const g = /\b[A-Z]*\d*-[A-Z]+-(\d{2})\b/.exec(title || ""), n = /(\d+)\s*-\s*semestr/i.exec(title || "");
+    if (!g || !n) return null;
+    const sem = Number(n[1]), year = 2000 + Number(g[1]) + Math.floor((sem - 1) / 2);
+    return year + (sem % 2 ? "-kuz" : "-bahor");
+  }
+
+  // the bonus item "LMS video" is for a semester: every topic of this semester's modules made, with its video,
+  // sent for review and approved on the site. Once approved it is done in each month of the semester;
+  // "waiting" is sent and not yet approved. The stages are LMS_STEPS (RULE_STEPS.lms in rules.js).
+  const LMS_STEPS = ["Semestrning barcha mavzulari yaratildi", "Har mavzuga video olindi", "Tasdiqqa yuborildi", "Tizimda tasdiqlandi"];
+  function lmsBonus(lms, t) {
+    const now = currentTerm(t);
+    const mods = liveModules(lms).filter((m) => { const term = termOf(m.title); return !term || term === now; });
+    const topics = mods.flatMap((m) => m.topic_list || []);
+    const any = topics.length > 0;
+    const done = [
+      any && mods.every((m) => Number(m.plan) > 0 && (m.topic_list || []).length >= Number(m.plan)),
+      any && topics.every((x) => x.video),
+      any && topics.every((x) => x.state === "review" || x.state === "approved"),
+      any && topics.every((x) => x.state === "approved"),
+    ];
+    let step = 0;
+    while (step < done.length && done[step]) step++;
+    return { state: step === done.length ? "approved" : step === done.length - 1 ? "waiting" : "open", step, done };
+  }
+
+  const Lms = { videoState, liveModules, moduleSummary, lmsTasks, subjectTasks, currentTerm, termOf, LMS_STEPS, lmsBonus };
   if (typeof module !== "undefined" && module.exports) module.exports = Lms; else root.Lms = Lms;
 })(typeof self !== "undefined" ? self : this);

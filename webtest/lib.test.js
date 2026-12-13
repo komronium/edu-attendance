@@ -119,24 +119,18 @@ test("bonus: due by the 20th of the month", () => {
   assert.deepEqual(["2026-12-01", "2026-12-17", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-31"].map(Ustama.daysToDue), [19, 3, 1, 0, -1, -11]);
 });
 
-test("bonus items: the owner's stages and notes for the open lesson, the foreign methods video and NB", () => {
-  const open = Rules.defaultSteps("Ochiq dars o'tkazish");
-  assert.equal(open.length, 6);
-  assert.match(open[1], /kuzatuvchi.*videoga/);
-  assert.match(open[open.length - 1], /Telegram/);
-  const foreign = Rules.defaultSteps("Xorijiy OTM metodlari");
-  assert.deepEqual(foreign, ["Ochiq dars videosi montaj qilindi", "Kafedra mas'uliga berildi", "Instagramga qo'yildi, havola olindi", "4000+ ko'rish yig'ildi", "Havola Google Sheets'ga qo'shildi"]);
+test("bonus items: the general names keep their stages, the owner's items carry notes", () => {
   // NB is matched before the general "kontent" name it may carry
-  const nb = Rules.defaultSteps("NB platforma kontentlari");
-  assert.deepEqual(nb, ["Talabalar NB ni daftarda topshirdi", "Maxsus jadval (sheets) to'ldirildi", "Rahbariyatga topshirildi"]);
+  assert.equal(Rules.itemKind("NB platforma kontentlari"), "nb");
   assert.equal(Rules.isNbItem("Talabalarning qayta o'zlashtirishi"), true);
   assert.equal(Rules.isNbItem("LMS uchun video kontent"), false);
-  assert.deepEqual(Rules.defaultSteps("LMS uchun video kontent"), ["Tayyorlandi", "Tizimga yuklandi"]);
+  assert.deepEqual(Rules.defaultSteps("Kontent tayyorlash"), ["Tayyorlandi", "Tizimga yuklandi"]);
   assert.deepEqual(Rules.defaultSteps("Metodik ishlanma"), ["Tayyorlandi", "Joriy etildi", "Joylashtirildi"]);
   assert.match(Rules.itemNote("Ochiq dars o'tkazish"), /Oyiga 1 ta/);
   assert.match(Rules.itemNote("Xorijiy OTM metodlari"), /ochiq dars videosidan/);
-  assert.match(Rules.itemNote("NB platforma kontentlari"), /yana NB kelishi mumkin/);
-  assert.equal(Rules.itemNote("Ilmiy maqola tayyorlash"), "");
+  assert.match(Rules.itemNote("NB platforma kontentlari"), /20-sanaga yaqin/);
+  assert.match(Rules.itemNote("Maqola"), /keyingi oyga/);
+  assert.equal(Rules.itemNote("Metodik ishlanma"), "");
 });
 
 test("plans: a topic counts as taught once its lesson is over, unless it was only partly done", () => {

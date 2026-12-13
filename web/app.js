@@ -1,7 +1,7 @@
 "use strict";
 // pure logic lives in web/lib (tested by node --test); the page binds it to today and the clock
 const { TZ, WEEKDAYS, MONTHS, PARA_TIMES, shiftDay, dowOf, weekday, longDay, shortDate, monthTitle, capital, inputDay, periodKey, periodTitle } = Dates;
-const { COURSE, HOURS_PER_PARA, canonSubject, fmtRoom, fmtType, isSirtqi, normTitle, sameWork, plainName, workSteps, defaultSteps, isNbItem, itemNote, GRADED_BY_OTHERS, SKIPPED } = Rules;
+const { COURSE, HOURS_PER_PARA, canonSubject, fmtRoom, fmtType, isSirtqi, normTitle, sameWork, plainName, workSteps, defaultSteps, stepsFor, itemKind, MENTOR_GROUPS, isNbItem, itemNote, GRADED_BY_OTHERS, SKIPPED } = Rules;
 const { cancelKey, entriesFor, paraOver, courseGaps, nextEntry, entryInfo, sameClass, nextOfClass } = Timetable;
 const { PARA_SLACK, needPct, total, lineKey, sessionWindows, groupByPeriod } = Load;
 const { ustamaFigure } = Ustama;
@@ -33,21 +33,8 @@ function openLessonAuto(data, title, steps, manual, month) {
   const t = today();
   return openLessonStep(steps, manual, data && data.open_lessons, month, t, openLessonOver(t, nowTime()));
 }
-// the month's ticks, with the open-lesson item added once the site has carried it through its last stage
-function withSiteMarks(data, marks, progress, customSteps, month) {
-  const ticked = new Set(marks.filter((m) => m.period === month).map((m) => m.item));
-  const titles = new Set(((data && data.periods) || []).flatMap((p) => p.items || []).map((i) => i.title).filter(isOpenLessonItem));
-  const added = [];
-  for (const title of titles) {
-    if (ticked.has(title)) continue;
-    const reached = (progress || []).find((p) => p.period === month && p.item === title);
-    if (reached && reached.step === SKIPPED) continue;
-    const steps = (customSteps || {})[title] ?? defaultSteps(title);
-    const auto = openLessonAuto(data, title, steps, reached ? reached.step : 0, month);
-    if (auto && auto.step === steps.length) added.push({ period: month, item: title, site: true });
-  }
-  return added.length ? [...marks, ...added] : marks;
-}
+// the month's ticks as the rules read them: what the site settles (open lesson, article, LMS) is ticked
+const siteMarks = (data, marks, progress, month) => Ustama.effectiveMarks(data, marks, progress, month, today(), openLessonOver(today(), nowTime()));
 const planHeld = (p) => Plans.planHeld(p, today(), nowTime());
 const planTaught = (p) => Plans.planTaught(p, today(), nowTime());
 const coveredTopics = (info, sessions) => Plans.coveredTopics([...planCache.plans.values()], info, sessions, today(), nowTime());
@@ -2692,14 +2679,15 @@ const kf = { month: "" };
 
 async function monthsView() {
   const show = painter(monthsView, null);   // paints only while this is still the page
-  const [{ data }, { marks: ownMarks, progress, steps: customSteps }] = await Promise.all([api("GET", "/api/oxu"), api("GET", "/api/kpi-marks")]);
+  const [{ data }, { marks: ownMarks, progress, steps: customSteps }, debts] = await Promise.all([api("GET", "/api/oxu"), api("GET", "/api/kpi-marks"), api("GET", "/api/retakes"),
+    semesterNow.loaded ? null : loadSemester()]);
   const periods = (data && data.periods) || [], months = (data && data.months) || [];
   if (!periods.length && !months.length) return needSync("Ustama", show);
 
   const thisMonth = today().slice(0, 7);
   const keys = [...new Set([thisMonth, ...periods.map((p) => periodKey(p.label)).filter(Boolean)])].sort().reverse();
   const month = keys.includes(kf.month) ? kf.month : thisMonth;
-  const marks = withSiteMarks(data, ownMarks, progress, customSteps, month);   // the open lesson ticks itself from the site
+  const marks = siteMarks(data, ownMarks, progress, month);   // the open lesson, the article and the LMS tick themselves from the site
   const sitePeriod = periods.find((p) => periodKey(p.label) === month);
   // a month the site has not opened yet is tracked on the latest list of items
   const template = sitePeriod || periods[periods.length - 1];
@@ -2717,7 +2705,9 @@ async function monthsView() {
   const fined = onSite ? penalties.reduce((n, i) => n + (Number(i.value) || 0), 0) : 0;
 
   const reached = new Map(progress.filter((p) => p.period === month).map((p) => [p.item, p.step]));
-  const skipped = (i) => !graded(i) && reached.get(i.title) === SKIPPED;
+  // the mentor lessons can always be held, and the LMS item is the site's: neither is put aside
+  const skippable = (i) => itemKind(i.title) !== "mentor" && itemKind(i.title) !== "lms";
+  const skipped = (i) => !graded(i) && skippable(i) && reached.get(i.title) === SKIPPED;
   const doable = mineItems.filter((i) => !skipped(i));
   const doneCount = doable.filter((i) => graded(i) || ticked.has(i.title)).length;
   const title = (i, cls) => {
@@ -2727,14 +2717,34 @@ async function monthsView() {
     return h("details", { class: "item" }, h("summary", { class: cls || null }, h("span", { text: i.title }), chev), h("ul", {}, i.criteria.map((c) => h("li", { text: c }))));
   };
 
-  const stepsOf = (i) => customSteps[i.title] ?? defaultSteps(i.title);
-  const siteSteps = (i) => skipped(i) || graded(i) ? null : openLessonAuto(data, i.title, stepsOf(i), reached.get(i.title) ?? 0, month);
+  const stepsOf = (i) => stepsFor(i.title, customSteps);
+  const kind = (i) => itemKind(i.title);
+  const isNow = month === thisMonth;
+  // what the site settles: the LMS item this semester, the article of this month or the last
+  const lmsNow = isNow ? Lms.lmsBonus(data && data.lms, today()) : null;
+  const cover = Ustama.articleCover(data && data.kpi && data.kpi.papers, month);
+  const mentor = (i) => Ustama.mentorState(reached.get(i.title) ?? 0);
+  // a stage the site shows done, per stage; null when the site says nothing about the item
+  const siteSteps = (i) => {
+    if (skipped(i) || graded(i)) return null;
+    const n = stepsOf(i).length;
+    if (kind(i) === "lms") return lmsNow ? { step: lmsNow.step, auto: lmsNow.done } : null;
+    if (kind(i) === "article" && cover) return { step: n, auto: stepsOf(i).map(() => true) };
+    return openLessonAuto(data, i.title, stepsOf(i), reached.get(i.title) ?? 0, month);
+  };
   const stepNow = (i) => {
     const n = stepsOf(i).length;
     if (graded(i)) return n;
     if (skipped(i)) return 0;
+    if (kind(i) === "mentor") return mentor(i).count;
+    if (kind(i) === "lms") return lmsNow ? lmsNow.step : ticked.has(i.title) ? n : 0;
     const own = Math.min(n, reached.get(i.title) ?? (ticked.has(i.title) ? n : 0)), auto = siteSteps(i);
     return auto ? Math.max(own, auto.step) : own;
+  };
+  // the mentor lessons: each group is ticked on its own; both held ticks the item
+  const saveMentor = async (i, n) => {
+    const step = Ustama.mentorToggle(reached.get(i.title) ?? 0, n);
+    if (await act(async () => { await api("PUT", "/api/kpi-progress", { period: month, item: i.title, step, done: step === 3 }); return true; })) monthsView();
   };
   // finishing the last stage is the same as ticking the item, and stepping back from it unticks it
   const saveStep = async (i, step) => {
@@ -2761,12 +2771,20 @@ async function monthsView() {
   const stepper = (i) => {
     const list = stepsOf(i), now = stepNow(i), auto = siteSteps(i);
     if (!list.length) return null;
+    if (kind(i) === "mentor") {
+      const { held } = graded(i) ? { held: list.map(() => true) } : mentor(i);
+      return h("ol", { class: "track", "aria-label": "Guruhlar: " + held.filter(Boolean).length + " / " + list.length }, list.map((name, n) =>
+        h("li", { class: held[n] ? "done" : "todo" },
+          h("button", { type: "button", disabled: graded(i), "aria-pressed": String(held[n]), title: held[n] ? "Bekor qilish: " + MENTOR_GROUPS[n] : "O'tildi deb belgilash: " + MENTOR_GROUPS[n],
+            onclick: () => saveMentor(i, n) }, h("span", { class: "dot" }, held[n] ? icon("check") : null), h("span", { class: "step-name", text: name })))));
+    }
+    const siteOnly = kind(i) === "lms" && isNow;   // the LMS item is read from the site, not ticked here
     return h("ol", { class: "track" + (skipped(i) ? " off" : ""), "aria-label": "Bosqichlar: " + now + " / " + list.length }, list.map((name, n) => {
       const state = n < now ? "done" : n === now ? "current" : "todo";
-      const fromSite = !!(auto && auto.auto[n] && n < now);   // the site shows it: a click would not undo it
+      const fromSite = siteOnly || !!(auto && auto.auto[n] && n < now);   // the site shows it: a click would not undo it
       return h("li", { class: state },
         h("button", { type: "button", disabled: graded(i) || skipped(i) || fromSite, "aria-pressed": String(n < now),
-          title: fromSite ? "digital.oxu.uz ochiq darslar ro'yxatidan" : n < now ? "Bekor qilish: «" + name + "» va keyingilari" : "Bajarildi deb belgilash" + (n > now ? " (oldingilari bilan)" : ""),
+          title: fromSite ? (kind(i) === "lms" ? "digital.oxu.uz LMS dan" : kind(i) === "article" ? "digital.oxu.uz da yuklangan maqoladan" : "digital.oxu.uz ochiq darslar ro'yxatidan") : n < now ? "Bekor qilish: «" + name + "» va keyingilari" : "Bajarildi deb belgilash" + (n > now ? " (oldingilari bilan)" : ""),
           onclick: () => saveStep(i, n < now ? n : n + 1) }, h("span", { class: "dot" }, n < now ? icon("check") : null), h("span", { class: "step-name", text: name })));
     }));
   };
@@ -2793,6 +2811,13 @@ async function monthsView() {
     const list = stepsOf(i), now = stepNow(i);
     if (graded(i)) return chip("Tasdiqlandi", "ok", "check");
     if (skipped(i)) return chip("Bajarib bo'lmaydi");
+    if (kind(i) === "mentor" && !ticked.has(i.title)) {
+      const m = mentor(i);
+      return m.risk ? chip("−5% xavfi: 0 / 2", "bad", "alert") : chip(m.count + " / 2 · −5% yo'q", "warn");
+    }
+    if (kind(i) === "lms" && lmsNow && lmsNow.state === "approved") return chip("Semestr bo'yi bajarilgan", "ok", "check");
+    if (kind(i) === "lms" && lmsNow && lmsNow.state === "waiting") return chip("Tasdiq kutilmoqda", "live", "clock");
+    if (kind(i) === "article" && cover && cover.from !== month) return chip("O'tgan oy maqolasi hisoblanadi", "ok", "check");
     if (ticked.has(i.title)) return chip("Saytda kutilmoqda", "live", "clock");
     if (now > 0) return chip("Jarayonda", "warn");
     return chip("Bajarilmagan");
@@ -2815,8 +2840,8 @@ async function monthsView() {
     return h("div", { class: "row-actions" },
       h("div", { class: "row-more" },
         skipped(i) ? h("button", { type: "button", class: "step-edit show", text: "Qaytarish", onclick: () => skip(i, false) })
-          : h("button", { type: "button", class: "step-edit", text: "Bajarib bo'lmaydi", title: "Bu oy bajarilmaydi: ochiq bandlar va eslatmalardan chiqadi", onclick: () => skip(i, true) }),
-        skipped(i) ? null : h("button", { type: "button", class: "step-edit", text: list.length ? "Bosqichlar" : "+ Bosqichlar", "aria-label": i.title + ": bosqichlarni tahrirlash", onclick: () => editSteps(i) })));
+          : skippable(i) && !(kind(i) === "article" && cover) ? h("button", { type: "button", class: "step-edit", text: "Bajarib bo'lmaydi", title: "Bu oy bajarilmaydi: ochiq bandlar va eslatmalardan chiqadi", onclick: () => skip(i, true) }) : null,
+        skipped(i) || kind(i) ? null : h("button", { type: "button", class: "step-edit", text: list.length ? "Bosqichlar" : "+ Bosqichlar", "aria-label": i.title + ": bosqichlarni tahrirlash", onclick: () => editSteps(i) })));
   };
 
   // what the owner said the item takes, under its name; the NB item points at the course's debts, where the retakes are
@@ -2825,9 +2850,33 @@ async function monthsView() {
     if (!text) return null;
     return h("small", { class: "muted item-note" }, text, isNbItem(i.title) ? [" ", h("a", { href: "#/guruh/qarzlar", text: "Qarzlar ro'yxati" })] : null);
   };
+  // the open lesson's stage this month, for the item that uses its video
+  const openItem = mineItems.find((x) => kind(x) === "open");
+  const videoStage = openItem ? stepsOf(openItem).indexOf("Videoga olindi") + 1 : 0;
+  // one more line from what the app knows: the debts behind NB, the article that counts, the open lesson's video
+  const detail = (i) => {
+    if (graded(i) || skipped(i)) return null;
+    const line = (text, cls) => h("small", { class: "item-note " + (cls || "muted") }, text);
+    switch (kind(i)) {
+      case "nb": {
+        const d = thisSemester(debts);
+        return line("Manba: " + COURSE.group + " qarzlari: " + d.missed + " ta NB, " + d.retaken + " tasi qayta topshirilgan, " + d.owed + " tasi qolgan.");
+      }
+      case "article":
+        return cover ? line(capital(MONTHS[Number(cover.from.slice(5)) - 1]) + " maqolasi (" + shortDate(cover.date) + ") " + (cover.from === month ? "bu va keyingi oyga" : "bu oyga ham") + " hisoblanadi. Keyingisi " + MONTHS[Number(cover.next.slice(5)) - 1] + "da kerak.")
+          : line("Bu oy uchun tizimga yuklangan mahalliy OAK maqola yo'q.", "warn-text");
+      case "foreign":
+        if (!openItem || !videoStage) return null;
+        return stepNow(openItem) >= videoStage ? line("Ochiq darsga bog'liq: bu oyning ochiq darsi videoga olingan.")
+          : line("Ochiq darsga bog'liq: avval bu oyning ochiq darsi o'tilib, videoga olinishi kerak.", "warn-text");
+      case "lms":
+        return isNow ? null : line("Semestrlik band: holati faqat joriy oy uchun saytdan o'qiladi.");
+    }
+    return null;
+  };
   const earnRow = (i) => h("tr", { class: skipped(i) ? "off" : null },
     h("td", { class: "w-check" }, progressCell(i)),
-    h("td", {}, title(i, "strong"), note(i), stepper(i)),
+    h("td", {}, title(i, "strong"), note(i), detail(i), stepper(i)),
     h("td", { class: "status-cell" }, statusOf(i), actions(i)),
     h("td", { class: "num nowrap" }, graded(i) ? [h("b", { text: i.value }), h("span", { class: "muted", text: " / " + i.max })] : h("span", { class: "muted", text: skipped(i) ? "–" : i.max })));
 
@@ -3021,7 +3070,7 @@ async function loadDay() {
     api("GET", "/api/oxu"), api("GET", "/api/sessions"), api("GET", "/api/course-plan"), api("GET", "/api/cancelled"), api("GET", "/api/oxu/status"),
     api("GET", "/api/notifications"), api("GET", "/api/retakes"), api("GET", "/api/kpi-works"), api("GET", "/api/kpi-marks"), api("GET", "/api/semester"), api("GET", "/api/students"), api("GET", "/api/lms-videos"), api("GET", "/api/load-plans"), loadPlans()]);
   const t = today(), now = nowTime();
-  const marks = withSiteMarks(data, ownMarks, progress, customSteps, t.slice(0, 7));   // the open lesson ticks itself from the site
+  const marks = siteMarks(data, ownMarks, progress, t.slice(0, 7));   // the open lesson, the article and the LMS tick themselves from the site
   planCache.sessions = sessions;
   const cancelled = new Set(cancelledList.map((c) => cancelKey(c.date, c.para, c.subject)));
   const ctx = lessonContext(sessions, data, cancelled);
