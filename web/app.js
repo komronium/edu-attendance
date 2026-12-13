@@ -3530,6 +3530,8 @@ document.getElementById("theme-toggle")?.addEventListener("click", () => {
   paintTheme();
 });
 paintTheme();
+// installable on a phone: the service worker keeps only the static files (see sw.js)
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => { /* the app works without it */ });
 
 /* ------------------------------------------------------------ search and keyboard */
 const palette = document.getElementById("palette"), paletteInput = document.getElementById("palette-input"), paletteList = document.getElementById("palette-list");
