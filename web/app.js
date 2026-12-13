@@ -115,6 +115,24 @@ function nowTime() { return timeText(Date.now() / 1000); }
 function paraText(p) { return p ? (COURSE.slotOf[p] || p) + "-para" : ""; }
 // a course lesson's attendance: taken, still being taken, or left unfinished after the para ended
 const sessionEntry = (s) => ({ kind: "course", date: s.date, para: COURSE.slotOf[s.para] || s.para, appPara: s.para, session: s });
+// a student's attendance thresholds, as the code has used them: at risk below 75% once there are 4 lessons
+// (Talabalar, Bugun), a warning below 85% (the meters and the lesson trend); a debt is a lesson missed and not
+// yet retaken, and it waits too long after 14 days (Qarzlar)
+const RISK_RATE = 75, WATCH_RATE = 85, RISK_LESSONS = 4, DEBT_DAYS = 14;
+const rateTone = (rate) => (rate < RISK_RATE ? "bad" : rate < WATCH_RATE ? "warn" : "ok");
+// a student's one badge: archived, at risk, owing, attendance under watch, else fine
+function studentBadge(x) {
+  if (!x.active) return badge("Arxiv");
+  if (x.lessons >= RISK_LESSONS && x.rate < RISK_RATE) return badge("Xavf", "bad", "alert");
+  if (x.owed > 0) return badge(x.owed + " ta qarz", "warn");
+  if (x.lessons >= RISK_LESSONS && x.rate < WATCH_RATE) return badge("Kuzatuvda", "warn");
+  return badge("Me'yorda", "ok");
+}
+// one set of marks for a student in a lesson, on every page: came, missed, missed and retaken
+const MARKS = { came: ["Keldi", "ok", "check"], missed: ["Kelmadi", "bad", "x"], retaken: ["Topshirdi", "ok", "undo"] };
+const markOf = (r) => (r.present ? "came" : r.retake_at ? "retaken" : "missed");
+const attMark = (key) => badge(...MARKS[key]);
+const cellLabel = (td, text) => { td.dataset.label = text; return td; };
 function sessionChip(s) {
   return s.finished_at ? badge("Olingan", "ok", "check") : paraOver(sessionEntry(s), today(), nowTime()) ? badge("Tugatilmagan", "warn") : badge("Olinmoqda", "neutral");
 }
@@ -652,16 +670,16 @@ async function lessonsView() {
     if (!g || g.key !== key) groups.push(g = { key, items: [] });
     g.items.push(s);
   }
-  return list.length ? h("div", { class: "card flush" }, h("table", {},
+  return list.length ? h("div", { class: "card flush" }, h("table", { class: "lessons cards-sm" },
     h("caption", { class: "sr-only", text: "Darslar ro'yxati" }),
-    h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Sana" }), h("th", { scope: "col", text: "Para" }), h("th", { scope: "col", text: "Mavzu" }), h("th", { scope: "col", class: "num", text: "Keldi" }))),
+    h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Sana" }), h("th", { scope: "col", text: "Para" }), h("th", { scope: "col", text: "Mavzu" }), h("th", { scope: "col", class: "num" }, "Keldi", h("span", { class: "unit", text: "talaba" })))),
     groups.map((g) => h("tbody", {},
       h("tr", { class: "group" }, h("th", { colspan: "4", scope: "colgroup", text: monthTitle(g.key) })),
       g.items.map((s) => linkRow("#/dars/" + s.id, [
         h("td", { class: "nowrap" }, h("span", { class: "date-cell" }, h("a", { class: "strong", href: "#/dars/" + s.id, text: dayText(s.date) }), h("span", { class: "muted", text: relDay(s.date) || weekday(s.date).slice(0, 3) }))),
         h("td", { class: "nowrap muted mono", text: paraText(s.para) }),
         topicCell(s),
-        h("td", { class: "num nowrap" }, s.finished_at ? h("b", { class: "came" + (s.total && s.came / s.total < 0.8 ? " low" : ""), title: (s.total - s.came) + " ta talaba kelmadi", text: s.came + "/" + s.total }) : sessionChip(s))]))))))
+        cellLabel(h("td", { class: "num nowrap" }, s.finished_at ? h("b", { class: "came delta " + (s.total && rateTone(100 * s.came / s.total) !== "ok" ? rateTone(100 * s.came / s.total) : "neutral"), title: (s.total - s.came) + " ta talaba kelmadi", text: s.came + "/" + s.total }) : sessionChip(s)), "Keldi, talaba")]))))))
     : emptyState("calendar", "Hali davomat olinmagan", "Yuqoridagi tugma bilan birinchi dars davomatini boshlang.", null, "primary");
   };
   const table = [tableOf(sessions),
@@ -675,21 +693,21 @@ async function lessonsView() {
         h("div", { class: "att-trend-vals" },
           h("b", { class: "att-trend-avg", text: seats ? pct1(100 * came / seats) : "–" }),
           h("span", { class: "muted small", text: "o'rtacha " + avgCame + " / " + avgSeats + " talaba" }))),
-      h("span", { class: "fact-note", text: recentAtt.length + " ta dars · 75% xavf chegarasi" })),
+      h("span", { class: "fact-note", text: recentAtt.length + " ta dars · " + RISK_RATE + "% xavf chegarasi" })),
     miniColumns(recentAtt.map((s) => {
       const r = s.total ? 100 * s.came / s.total : 0;
       return {
         label: s.date.slice(8, 10) + "/" + s.date.slice(5, 7),
         value: s.came + "/" + s.total,
         pct: r,
-        tone: r < 75 ? "bad" : r < 85 ? "warn" : "ok",
+        tone: rateTone(r),
         href: "#/dars/" + s.id,
         title: dayText(s.date) + ": " + s.came + "/" + s.total + " (" + Math.round(r) + "%)",
         ariaLabel: dayText(s.date) + " darsi davomati: " + s.came + " / " + s.total + " talaba",
       };
-    }), { refPct: 75 })) : null;
+    }), { refPct: RISK_RATE })) : null;
 
-  const lead = [sessions.length + " ta dars", seats ? pct(100 * came / seats) + " davomat" : null, sessions.length > finished.length ? sessions.length - finished.length + " tasi tugatilmagan" : null].filter(Boolean).join(" · ");
+  const lead = [sessions.length + " ta dars", seats && !attTrend ? pct(100 * came / seats) + " davomat" : null, sessions.length > finished.length ? sessions.length - finished.length + " tasi tugatilmagan" : null].filter(Boolean).join(" · ");
   show(pageHead("Darslar", COURSE.subject + " · " + lead, actions), staleNote, attTrend, table);
 }
 
@@ -725,7 +743,7 @@ async function lessonView(id) {
     fAbs.replaceChildren("Kelmadi", h("span", { class: "seg-n", text: String(away.length) }));
     fPre.replaceChildren("Keldi", h("span", { class: "seg-n", text: String(came) }));
     absentList.replaceChildren(...(away.length
-      ? [h("p", { class: "label", text: "Kelmadi: " + away.length }),
+      ? [h("p", { class: "label", text: "Kelmadi:" }),
         h("div", { class: "absent-pills" }, away.map((x) => h("button", { type: "button", class: "absent-pill", title: x.name + ": keldi deb qaytarish", "aria-label": x.name + ": keldi deb qaytarish", onclick: () => togglers.get(x.id)?.() }, h("span", { text: x.name }), icon("undo"))))]
       : [h("p", { class: "all-clear small" }, icon("check"), "Hamma talaba keldi")]));
   };
@@ -735,7 +753,6 @@ async function lessonView(id) {
   const finder = [];
   const rows = s.students.map((st, i) => {
     const btn = h("button", { type: "button", class: "state" });
-    const tag = badge("Topshirgan");
     const grade = h("input", { class: "grade", type: "text", inputmode: "decimal", value: st.grade ?? "", placeholder: "–", "aria-label": st.name + " bahosi", autocomplete: "off" });
     grades.push(grade);
     grade.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); (grades[i + 1] || grade).focus(); } });
@@ -760,14 +777,15 @@ async function lessonView(id) {
     btn.addEventListener("click", toggle);
     const tr = h("tr", { class: "tap", onclick: (e) => { if (!e.target.closest("button, input")) toggle(); } },
       h("td", { class: "n muted", text: String(i + 1) }),
-      h("td", {}, h("span", { class: "person-cell" }, studentAvatar(st.name, "sm"), h("span", { class: "strong", text: st.name }), tag)),
+      h("td", {}, h("span", { class: "person-cell" }, studentAvatar(st.name, "sm"), h("span", { class: "strong", text: st.name }))),
       h("td", { class: "w-state" }, btn),
       h("td", { class: "w-grade" }, grade));
     const paint = () => {
       btn.setAttribute("aria-pressed", String(!!st.present));
-      btn.setAttribute("aria-label", st.name + ": " + (st.present ? "keldi" : "kelmadi"));
-      btn.replaceChildren(...(st.present ? [icon("check"), "Keldi"] : [icon("x"), "Kelmadi"]));
-      tag.hidden = !st.retake_at;
+      const [word, tone, ic] = MARKS[markOf(st)];
+      btn.setAttribute("aria-label", st.name + ": " + (st.present ? "keldi" : st.retake_at ? "kelmadi, qarzni topshirgan" : "kelmadi"));
+      btn.className = "state " + tone;
+      btn.replaceChildren(icon(ic), word);
       tr.classList.toggle("absent", !st.present);
     };
     paints.push(paint);
@@ -929,21 +947,21 @@ function addLate(id, missing) {
 
 /* ------------------------------------------------------------ students */
 const sf = { key: "owed", dir: -1, q: "", filter: "all" };
-const STUDENT_COLS = [["name", "Ism"], ["lessons", "Darslar"], ["came", "Keldi"], ["missed", "Qoldirdi"], ["retaken", "Topshirdi"], ["owed", "Qarz"], ["rate", "Davomat"], ["points", "Ball"], ["average", "O'rtacha"]];
+const STUDENT_COLS = [["name", "Ism"], ["lessons", "Darslar", "ta"], ["came", "Keldi", "ta"], ["missed", "Qoldirdi", "NB"], ["retaken", "Topshirdi", "NB"], ["owed", "Qarz", "NB"], ["rate", "Davomat", "%"], ["points", "Ball"], ["average", "O'rtacha"]];
 
 async function studentsView() {
   const show = painter(studentsView, null);   // paints only while this is still the page
   const { students } = await api("GET", "/api/students");
   const active = students.filter((s) => s.active).length;
   const owedCount = students.filter((s) => s.active && s.owed > 0).length;
-  const riskCount = students.filter((s) => s.active && s.lessons >= 4 && s.rate < 75).length;
+  const riskCount = students.filter((s) => s.active && s.lessons >= RISK_LESSONS && s.rate < RISK_RATE).length;
   const archCount = students.length - active;
   if (sf.filter === "archived" && !archCount) sf.filter = "all";
   const tbody = h("tbody");
   const head = h("tr");
   const nothing = emptyState("search", "Bu tanlovda talaba topilmadi", "Qidiruv so'zini yoki yuqoridagi filtrni o'zgartirib ko'ring.");
   nothing.hidden = true;
-  const table = h("div", { class: "card flush" }, h("table", { class: "students" }, h("caption", { class: "sr-only", text: "Talabalar ro'yxati" }), h("thead", {}, head), tbody));
+  const table = h("div", { class: "card flush" }, h("table", { class: "students cards-sm" }, h("caption", { class: "sr-only", text: "Talabalar ro'yxati" }), h("thead", {}, head), tbody));
 
   // the grade columns appear once anyone has a grade: two columns of dashes say nothing
   const graded = students.some((s) => s.graded || s.average !== null);
@@ -951,7 +969,7 @@ async function studentsView() {
   if (!graded && (sf.key === "points" || sf.key === "average")) sf.key = "owed";
   const filterBar = h("div", { class: "seg-row", role: "group", "aria-label": "Talabalar filtri" });
   const paintFilters = () => {
-    const opts = [["all", "Hammasi", students.length], ["owed", "Qarzli", owedCount], ["risk", "Xavfli (<75%)", riskCount],
+    const opts = [["all", "Hammasi", students.length], ["owed", "Qarzli", owedCount], ["risk", "Xavfli (<" + RISK_RATE + "%)", riskCount],
       archCount ? ["archived", "Arxiv", archCount] : null].filter(Boolean);
     filterBar.replaceChildren(...opts.map(([key, text, n]) => h("button", { type: "button", class: "seg", "aria-pressed": String(sf.filter === key),
       onclick: () => { sf.filter = key; paintFilters(); render(); } }, text, h("span", { class: "seg-n", text: String(n) }))));
@@ -967,24 +985,21 @@ async function studentsView() {
       return sf.dir * (x - y);
     };
     const matchFilter = (s) => sf.filter === "owed" ? s.active && s.owed > 0
-      : sf.filter === "risk" ? s.active && s.lessons >= 4 && s.rate < 75
+      : sf.filter === "risk" ? s.active && s.lessons >= RISK_LESSONS && s.rate < RISK_RATE
       : sf.filter === "archived" ? !s.active : true;
     const list = students.filter((s) => matchFilter(s) && (!q || s.name.toLowerCase().includes(q))).sort((a, b) => b.active - a.active || cmp(a, b));
-    head.replaceChildren(...cols.map(([key, text], i) => h("th", { scope: "col", class: (i ? "num" : "") + (key === "rate" ? " w-rate" : ""), "aria-sort": sf.key === key ? (sf.dir > 0 ? "ascending" : "descending") : null },
+    head.replaceChildren(...cols.map(([key, text, unit], i) => h("th", { scope: "col", class: (i ? "num" : "") + (key === "rate" ? " w-rate" : ""), "aria-sort": sf.key === key ? (sf.dir > 0 ? "ascending" : "descending") : null },
       h("button", { type: "button", class: "sort", onclick: () => { if (sf.key === key) sf.dir = -sf.dir; else { sf.key = key; sf.dir = key === "name" ? 1 : -1; } render(); } },
-        text, sf.key === key ? icon(sf.dir > 0 ? "up" : "down") : null))));
+        text, unit ? h("span", { class: "unit", text: unit }) : null, sf.key === key ? icon(sf.dir > 0 ? "up" : "down") : null))));
     tbody.replaceChildren(...list.map((s) => {
-      const atRisk = s.active && s.lessons >= 4 && s.rate < 75;
+      const num = (v, lab) => cellLabel(h("td", { class: "num" + (v ? "" : " muted"), text: String(v) }), lab);
       return linkRow("#/talaba/" + s.id, [
-        h("td", {}, h("span", { class: "person-cell" }, studentAvatar(s.name, "sm"), h("a", { class: "strong", href: "#/talaba/" + s.id, text: s.name }), s.active ? null : badge("Arxiv"), atRisk ? badge("Xavf", "bad", "alert") : null)),
-        h("td", { class: "num", text: String(s.lessons) }),
-        h("td", { class: "num", text: String(s.came) }),
-        h("td", { class: "num" + (s.missed ? "" : " muted"), text: String(s.missed) }),
-        h("td", { class: "num" + (s.retaken ? "" : " muted"), text: String(s.retaken) }),
-        h("td", { class: "num" }, s.owed ? badge(String(s.owed), "bad") : h("span", { class: "muted", text: "0" })),
-        h("td", { class: "num w-rate" }, h("span", { class: "rate" }, meter(s.rate, s.lessons ? (s.rate < 75 ? "low" : s.rate < 85 ? "mid" : "ok") : null), h("b", { text: pct(s.rate) }))),
-        graded ? h("td", { class: "num" + (s.graded ? "" : " muted"), text: s.graded ? fmtNum(s.points) : "–" }) : null,
-        graded ? h("td", { class: "num" + (s.average === null ? " muted" : ""), text: s.average === null ? "–" : fmtNum(s.average) }) : null].filter(Boolean), s.active ? null : "off");
+        h("td", {}, h("span", { class: "person-cell" }, studentAvatar(s.name, "sm"), h("a", { class: "strong", href: "#/talaba/" + s.id, text: s.name }), studentBadge(s))),
+        num(s.lessons, "Darslar, ta"), num(s.came, "Keldi, ta"), num(s.missed, "Qoldirdi, NB"), num(s.retaken, "Topshirdi, NB"),
+        cellLabel(h("td", { class: "num" + (s.owed ? " strong" : " muted"), text: String(s.owed) }), "Qarz, NB"),
+        cellLabel(h("td", { class: "num w-rate" }, h("span", { class: "rate" }, meter(s.rate, s.lessons ? METER_TONE[rateTone(s.rate)] : null), h("b", { text: String(Math.round(s.rate)) }))), "Davomat, %"),
+        graded ? cellLabel(h("td", { class: "num" + (s.graded ? "" : " muted"), text: s.graded ? fmtNum(s.points) : "–" }), "Ball") : null,
+        graded ? cellLabel(h("td", { class: "num" + (s.average === null ? " muted" : ""), text: s.average === null ? "–" : fmtNum(s.average) }), "O'rtacha") : null].filter(Boolean), s.active ? null : "off");
     }));
     table.hidden = !list.length;
     nothing.hidden = list.length > 0;
@@ -1092,18 +1107,16 @@ async function studentView(id) {
   // a column of dashes says nothing: grades and retake dates appear once there is one
   const graded = s.history.some((r) => r.grade !== null), hasRetakeCol = s.history.some((r) => !r.present);
   const colCount = 4 + (graded ? 1 : 0) + (hasRetakeCol ? 1 : 0);
-  const stateOf = (r) => r.present ? h("span", { class: "muted", text: "Keldi" }) : r.retake_at ? badge("Topshirdi", "ok", "check") : badge("Qarz", "bad", "x");
 
   const profileHero = h("section", { class: "card profile-hero", "aria-label": "Talaba ko'rsatkichlari" },
     h("div", { class: "profile-id" },
       studentAvatar(s.name, "lg"),
       h("div", { class: "profile-meta" },
-        h("div", { class: "profile-badges" }, !s.active ? badge("Arxivda") : null,
-          s.owed ? badge(s.owed + " ta qarz", "bad") : badge("Qarz yo'q", "ok", "check")),
-        h("p", { class: "sub", text: s.lessons ? s.lessons + " ta darsda qatnashuv statistikasi" : "Hali darslar belgilanmagan" }))),
+        h("div", { class: "profile-badges" }, studentBadge(s)),
+        s.lessons ? null : h("p", { class: "sub", text: "Hali darslar belgilanmagan" }))),
     h("div", { class: "profile-stats" },
       h("div", { class: "profile-nums" },
-        tile("Davomat", s.lessons ? pct(s.rate) : "–", s.lessons ? s.came + " / " + s.lessons + " dars" : null),
+        tile("Davomat", s.lessons ? pct(s.rate) : "–", s.lessons ? s.came + "/" + s.lessons + " dars" : null),
         tile("Qoldirdi", s.missed), tile("Topshirdi", s.retaken), tile("Qolgan qarz", s.owed),
         s.graded ? tile("O'rtacha baho", fmtNum(s.average), "Jami: " + fmtNum(s.points)) : null)));
 
@@ -1111,7 +1124,7 @@ async function studentView(id) {
     pageHead(s.name, s.active ? "Faol talaba" : "Arxivda"),
     profileHero,
     h("div", { class: "split" },
-      h("div", {}, s.history.length ? h("div", { class: "card flush" }, h("table", {},
+      h("div", {}, s.history.length ? h("div", { class: "card flush" }, h("table", { class: "att-history cards-sm" },
         h("caption", { class: "sr-only", text: "Talaba davomat tarixi" }),
         h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Sana" }), h("th", { scope: "col", text: "Para" }), h("th", { scope: "col", text: "Mavzu" }), h("th", { scope: "col", text: "Holat" }),
           graded ? h("th", { scope: "col", class: "num", text: "Baho" }) : null, hasRetakeCol ? h("th", { scope: "col", class: "right", text: "Qayta topshirish" }) : null)),
@@ -1121,9 +1134,9 @@ async function studentView(id) {
             h("td", { class: "nowrap" }, h("a", { class: "strong", href: "#/dars/" + r.session_id, text: dayText(r.date) })),
             h("td", { class: "nowrap muted mono", text: paraText(r.para) }),
             h("td", { class: "clip" + (r.topic ? "" : " muted"), text: r.topic || "Mavzu yozilmagan" }),
-            h("td", {}, stateOf(r)),
-            graded ? h("td", { class: "num" + (r.grade === null ? " muted" : ""), text: r.grade === null ? "–" : fmtNum(r.grade) }) : null,
-            hasRetakeCol ? h("td", { class: "right nowrap" }, r.present ? h("span", { class: "muted", text: "–" })
+            cellLabel(h("td", {}, attMark(markOf(r))), "Holat"),
+            graded ? cellLabel(h("td", { class: "num" + (r.grade === null ? " muted" : ""), text: r.grade === null ? "–" : fmtNum(r.grade) }), "Baho") : null,
+            hasRetakeCol ? h("td", { class: "right nowrap" }, r.present ? null
               : r.retake_at ? h("span", { class: "muted", text: retakeText(r) })
               : h("button", { type: "button", class: "small", text: "Qabul qilish", onclick: () => openRetakeSheet({ session_id: r.session_id, student_id: id, name: s.name, date: r.date, para: r.para, topic: r.topic }, rooms, () => studentView(id), customQ) })) : null].filter(Boolean),
             isOwed ? "has-subrow" : null);
@@ -1172,8 +1185,8 @@ async function retakesView() {
     const rowCls = [x.active ? null : "off", withQ ? "has-q" : null].filter(Boolean).join(" ") || null;
     return h("tr", { class: rowCls },
       h("td", {}, h("span", { class: "person-cell" }, studentAvatar(x.name, "sm"), h("a", { class: "strong person", href: "#/talaba/" + x.student_id, text: x.name }))),
-      h("td", { class: "nowrap" }, h("span", { class: "date-cell" }, h("a", { href: "#/dars/" + x.session_id, text: dayText(x.date) }), h("span", { class: "muted mono", text: paraText(x.para) })),
-        !x.retake_at && ageOf(x.date) > 14 ? h("small", { class: "warn-text age", title: "Qoldirilganiga " + ageOf(x.date) + " kun bo'ldi", text: ageOf(x.date) + " kun kutmoqda" }) : null),
+      cellLabel(h("td", { class: "nowrap" }, h("span", { class: "date-cell" }, h("a", { href: "#/dars/" + x.session_id, text: dayText(x.date) }), h("span", { class: "muted", text: paraText(x.para) })),
+        h("span", { class: "debt-state", title: x.retake_at ? null : "Qoldirilganiga " + ageOf(x.date) + " kun bo'ldi" }, x.retake_at ? attMark("retaken") : badge(ageOf(x.date) + " kun", ageOf(x.date) > DEBT_DAYS ? "bad" : "warn", ageOf(x.date) > DEBT_DAYS ? "alert" : null))), "Dars"),
       withQ
         ? h("td", { class: "debt-topic" },
             h("div", { class: "debt-topic-title" + (x.topic ? "" : " muted"), text: x.topic || "Mavzu yozilmagan" }),
@@ -1190,9 +1203,7 @@ async function retakesView() {
 
   const rowEls = items.map((x, i) => [plainName(x.name), rows[i]]);
   const shareBtn = h("button", { type: "button", text: "Talabalar uchun havola", onclick: () => shareSheet() });
-  const headSub = h("span", { class: "week-sum" }, h("span", { text: COURSE.group }),
-    h("span", { class: r.owed ? "neg" : "pos" }, h("b", { text: String(r.owed) }), " ta qolgan"),
-    h("span", {}, h("b", { text: String(r.retaken) }), " ta topshirilgan"), h("span", {}, h("b", { text: String(r.missed) }), " ta jami"));
+  const headSub = COURSE.group + " · qoldirilgan darslar va qayta topshirish";
   // search by name narrows the rows in place, without drawing the page again
   const noDebt = h("tr", { class: "q-none", hidden: true }, h("td", { colspan: "4", class: "muted roster-none", text: "Bu ism bo'yicha qarz topilmadi." }));
   const debtFound = h("p", { class: "sr-only", role: "status" });
@@ -1212,7 +1223,7 @@ async function retakesView() {
         qToggle,
         current.older ? h("button", { type: "button", class: "seg older-toggle", "aria-pressed": String(rf.older), title: "Oldingi semestrlarning qarzlari ham", text: "Oldingi semestrlar (" + current.older + ")", onclick: () => { rf.older = !rf.older; retakesView(); } }) : null, daySel),
       debtFound,
-      rows.length ? h("div", { class: "card flush" }, h("table", {},
+      rows.length ? h("div", { class: "card flush" }, h("table", { class: "debts cards-sm" },
         h("caption", { class: "sr-only", text: "Qarzlar ro'yxati" }),
         h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Talaba" }), h("th", { scope: "col", text: "Dars" }), h("th", { scope: "col", text: rf.showQ && rf.status !== "done" ? "Mavzu va savollar" : "Mavzu" }), h("th", { scope: "col", class: "right", text: "Qayta topshirish" }))),
         h("tbody", {}, rows, noDebt)))
