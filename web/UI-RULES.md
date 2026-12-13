@@ -35,6 +35,8 @@ qanday foydalanishni belgilaydi. Faqat ko'rinish haqida: ma'lumot va hisob-kitob
 - Bir ustunda bir xil aniqlik: hammasi butun yoki hammasi bitta kasr (`55.2`). `6.00` emas, `6`.
 - Ishora faqat farq ustunida: `+2.9` / `−1.1` (minus belgisi `−`), nol `0`. Farqning rangi tondan olinadi:
   oldinda `ok`, biroz orqada `warn`, ancha orqada `bad`, nol `neutral`. Chegaralar har sahifada bir xil.
+- Yuklama chegaralari (`paceTone`, `deltaTone` app.js da): 1 paradan (2 soat) kam farq rejada: chiziq `ok`,
+  farq raqami `neutral`. 1–3 para (2–6 soat) orqada `warn`, undan ko'p `bad`. 1 paradan ko'p oldinda `ok`.
 - Taxminiy son `~` bilan bitta shaklda: `~326`.
 
 ## 4. Birlik

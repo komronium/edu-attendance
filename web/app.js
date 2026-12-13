@@ -1870,17 +1870,21 @@ async function scheduleView() {
 
 /* ------------------------------------------------------------ teaching load */
 
-function verdictText(diff) {
-  if (diff === null || diff === undefined) return "";
-  if (Math.abs(diff) < PARA_SLACK) return "Rejada";
-  return h1(Math.abs(diff)) + " soat " + (diff < 0 ? "orqadasiz" : "oldindasiz");
+// a pace difference in hours as a status tone (web/UI-RULES.md 2, 3): within one para of the calendar is
+// on plan, up to three paras behind is a warning, more is a danger; ahead is good
+const PACE_WARN = 3 * PARA_SLACK;
+function paceTone(diff) {
+  if (diff === null || diff === undefined) return "neutral";
+  return diff > -PARA_SLACK ? "ok" : diff > -PACE_WARN ? "warn" : "bad";
 }
-const verdictClass = (diff) => (diff === null || diff === undefined || Math.abs(diff) < PARA_SLACK ? "" : diff < 0 ? " neg" : " pos");
+// the same for the number in a Farq column: on plan reads as neutral, not as good
+const deltaTone = (diff) => (diff === null || diff === undefined || Math.abs(diff) < PARA_SLACK ? "neutral" : diff > 0 ? "ok" : paceTone(diff));
+const METER_TONE = { ok: "ok", warn: "mid", bad: "low", neutral: null };
 // a track with what was held, and a mark where the calendar says it should be today
 // soon: the part already in the timetable but not held yet, drawn striped after it
-function paceBar(pct, need, cls, soon) {
+function paceBar(pct, need, cls, soon, tone) {
   const v = Math.max(0, Math.min(100, pct || 0)), q = Math.max(0, Math.min(100 - v, soon || 0));
-  const bar = h("span", { class: "pace-bar" + (cls ? " " + cls : ""), "aria-hidden": "true" }, h("i"), q ? h("s") : null, need === null || need === undefined ? null : h("u"));
+  const bar = h("span", { class: "pace-bar" + (cls ? " " + cls : "") + " " + (tone || "neutral"), "aria-hidden": "true" }, h("i"), q ? h("s") : null, need === null || need === undefined ? null : h("u"));
   bar.style.setProperty("--v", v);
   if (q) bar.style.setProperty("--q", q);
   if (need !== null && need !== undefined) bar.style.setProperty("--need", Math.max(0, Math.min(100, need)));
@@ -2007,58 +2011,68 @@ async function loadView() {
     if (mode !== "exclude") { hoursInput.focus(); hoursInput.select(); }
   }
 
-  const diffCell = (l, sum) => h("td", { class: "num" + (settled(l) ? "" : verdictClass(sum.diff)), text: sum.diff === null || settled(l) ? "" : signed(sum.diff) });
-  const rate = (l, sum) => h("span", { class: "rate" }, paceBar(sum.pct, settled(l) ? null : needPct(sum), null, sum.plan ? 100 * (l.queued || 0) * HOURS_PER_PARA / sum.plan : 0), h("b", { text: pct1(sum.pct) }));
+  // a row's cells (web/UI-RULES.md): plan, held, one bar for how far it got, and the difference in hours;
+  // what is left and what is in the timetable live in the bar and its title, not in columns of their own
+  const label = (td, text) => { td.dataset.label = text; return td; };
+  const diffCell = (l, sum) => {
+    const off = sum.diff === null || settled(l);
+    return label(h("td", { class: "num" }, off ? h("span", { class: "muted", text: "–" })
+      : h("span", { class: "delta " + deltaTone(sum.diff), text: Math.abs(sum.diff) < 0.05 ? "0" : signed(sum.diff) })), "Farq, soat");
+  };
+  const barTone = (l, sum) => (settled(l) ? (l.finished && !l.closed && !l.sub ? "ok" : "neutral") : paceTone(sum.diff));
+  const rate = (l, sum) => {
+    const queuedH = (l.queued || 0) * HOURS_PER_PARA, need = settled(l) ? null : needPct(sum);
+    const tip = [pct1(sum.pct) + " o'tildi", queuedH ? "jadvalda yana " + hrs(queuedH) + " soat" : null, need === null ? null : "bugun kerak " + pct1(need)].filter(Boolean).join(" · ");
+    return h("span", { class: "rate", title: tip },
+      paceBar(sum.pct, need, null, sum.plan ? 100 * queuedH / sum.plan : 0, barTone(l, sum)),
+      h("span", { class: "sr-only", text: tip }));
+  };
   const planCell = (l) => {
     const showOrig = (l.own || l.sub || l.closed) && l.sitePlan !== undefined && l.sitePlan !== l.plan;
-    return h("span", { class: "plan-cell" },
-      showOrig ? h("s", { class: "plan-orig num", title: "Saytda " + hrs(l.sitePlan) + " soat", text: hrs(l.sitePlan) }) : null,
-      h("button", { type: "button", class: "plan-edit" + (l.own || l.sub ? " own" : ""), text: hrs(l.plan),
-        title: showOrig ? "Tuzatilgan · saytda " + hrs(l.sitePlan) + " soat" : "Reja va holatni sozlash",
+    return h("span", { class: "plan-cell", title: showOrig ? "Saytda " + hrs(l.sitePlan) + " soat, tuzatilgan " + hrs(l.plan) + " soat" : null },
+      h("button", { type: "button", class: "plan-edit" + (l.own || l.sub ? " own" : ""), text: (l.course ? "~" : "") + hrs(l.plan),
+        title: showOrig ? null : "Reja va holatni sozlash",
         "aria-label": l.group + " (" + l.type + ") reja soatini sozlash",
-        onclick: (e) => { e.stopPropagation(); openLoadEdit(l); } }));
+        onclick: (e) => { e.stopPropagation(); openLoadEdit(l); } }),
+      showOrig ? h("small", { class: "plan-note" }, "saytda ", h("span", { class: "plan-orig num", text: hrs(l.sitePlan) })) : null);
   };
-  const heldCell = (l) => {
-    const held = heldOf(l);
-    return h("td", { class: "num" + quiet(held) },
-      h("span", { class: "load-held-main", text: hrs(held) }),
-      l.noAtt ? h("small", { class: "load-sub-warn", text: hrs(l.noAtt) + " davomatsiz" }) : null,
-      l.unknown ? h("small", { class: "load-sub-unk", title: "Sinxronlangandan keyin o'tgan: davomati olinganmi, noma'lum", text: hrs(l.unknown) + " noma'lum" }) : null);
-  };
-  const leftCell = (l) => h("td", { class: "num" + quiet(l.left) },
-    h("span", { text: hrs(l.left) }),
-    l.over ? h("small", { class: "load-over", text: "+" + hrs(l.over) + " ortiqcha" }) : null);
   const numbers = (l, sum, planNode, actionNode) => [
-    h("td", { class: "num" }, planNode ?? hrs(l.plan)),
-    heldCell(l),
-    leftCell(l),
-    h("td", { class: "num" + quiet(l.queued), title: l.queued ? l.queued + " ta dars jadvalda, hali o'tilmagan" : null, text: l.queued ? hrs(l.queued * HOURS_PER_PARA) : "–" }),
-    h("td", { class: "w-rate" }, rate(l, sum)),
+    label(h("td", { class: "num" }, planNode ?? hrs(l.plan)), "Reja, soat"),
+    label(h("td", { class: "num" + quiet(heldOf(l)), text: hrs(heldOf(l)) }), "O'tilgan, soat"),
+    label(h("td", { class: "w-rate" }, rate(l, sum)), "Bajarilishi"),
     diffCell(l, sum),
     h("td", { class: "w-act" }, actionNode || null)];
 
+  // one badge per row: a substitute or closed row says so (its numbers read differently), then the state
+  // that asks for something, then a finished row; the hours behind each stay in the grey line below
+  const rowBadge = (l) => l.sub ? badge("O'rniga")
+    : l.closed ? badge("Yopilgan")
+    : l.noAtt ? h("span", { title: hrs(l.noAtt) + " soat: dars o'tilgan, lekin saytda davomat saqlanmagan" }, badge("Davomatsiz", "warn"))
+    : l.over ? h("span", { title: "Rejadan " + hrs(l.over) + " soat ko'p o'tilgan" }, badge("Ortiqcha", "warn"))
+    : !l.course && l.left === 0 ? badge("Tugagan", "ok", "check")
+    : null;
+  // the rest of what is known about a row is grey text under its name
+  const rowFacts = (l, byPeriod) => [
+    l.noAtt ? hrs(l.noAtt) + " soat davomatsiz" : null,
+    l.unknown ? hrs(l.unknown) + " soat noma'lum" : null,
+    l.over ? "+" + hrs(l.over) + " soat ortiqcha" : null,
+    l.course && !l.sub ? "taxminiy reja" : null,
+    !byPeriod && l.sirtqi && !l.closed && !l.finished && !l.sub ? "sirtqi" + (l.window ? " · " + shortDate(l.window.first) + " – " + shortDate(l.window.last) : "") : null,
+  ].filter(Boolean);
+
   const line = (l, byPeriod) => {
     const sirtqiTip = l.sirtqi ? (l.window ? "O'qish davri: " + shortDate(l.window.first) + " – " + shortDate(l.window.last) + ". Farq shu davr ish kunlari bo'yicha." : "Hali dars bo'lmagan: farq 0 dan hisoblanadi.") : null;
-    const sep = byPeriod ? null : " ";
-    const chips = [
-      l.sub ? [sep, badge("O'rniga", "neutral")] : null,
-      l.own && !l.sub ? [sep, h("span", { class: "badge", title: l.sitePlan !== undefined ? "Saytda " + hrs(l.sitePlan) + " soat" : "Qo'lda tuzatilgan", text: "Tuzatilgan" })] : null,
-      l.closed ? [sep, badge("Yopilgan")] : null,
-      l.course && !l.sub ? [sep, badge("Taxminiy")] : null,
-      l.over ? [sep, badge("+" + hrs(l.over) + " ortiqcha", "warn")] : null,
-      !byPeriod && l.sirtqi && !l.closed && !l.finished && !l.sub ? [sep, h("span", { class: "badge", title: sirtqiTip, text: "Sirtqi" + (l.window ? " · " + shortDate(l.window.first) + " – " + shortDate(l.window.last) : "") })] : null,
-      !l.closed && !l.course && !l.sub && l.left === 0 ? [sep, badge("Tugagan", null, "check")] : null,
-    ];
     const editBtn = h("button", { type: "button", class: "ctx-icon load-edit-btn", title: "Reja va holatni sozlash", "aria-label": l.group + " (" + l.type + ") yuklamasini sozlash", onclick: (e) => { e.stopPropagation(); openLoadEdit(l); } }, icon("edit"));
-    const noteLine = l.note ? h("small", { class: "who-note", text: l.note }) : null;
+    const facts = rowFacts(l, byPeriod);
+    const sub = byPeriod || facts.length
+      ? h("small", { class: "who-sub" }, byPeriod ? [h("span", { class: "dot" }), cleanText(l.subject)] : null, facts.length ? (byPeriod ? " · " : "") + facts.join(" · ") : null)
+      : null;
     return h("tr", { class: "line" + (byPeriod ? " " + colorOf(l.subject) : "") + (l.closed ? " off" : "") + (l.course ? " tap" : ""), onclick: l.course ? (e) => { if (!e.target.closest("input, button")) openLoadEdit(l); } : null },
-      h("td", { class: "who", title: byPeriod ? sirtqiTip : null },
-        byPeriod ? [
-          h("div", { class: "who-main" }, l.group, chips),
-          h("small", { class: "who-sub" }, h("span", { class: "dot" }), cleanText(l.subject)),
-          noteLine,
-        ] : [h("div", { class: "who-main" }, l.group, chips), noteLine]),
-      h("td", { class: "nowrap muted", text: l.type }),
+      h("td", { class: "who", title: sirtqiTip },
+        h("div", { class: "who-main" }, h("span", { class: "who-name", text: l.group }), rowBadge(l)),
+        sub,
+        l.note ? h("small", { class: "who-note", text: l.note }) : null),
+      label(h("td", { class: "nowrap muted load-type", text: l.type }), "Turi"),
       numbers(l, Pace.summary([l], frac), planCell(l), editBtn));
   };
 
@@ -2113,7 +2127,7 @@ async function loadView() {
   let forecast = null;
   if (W.projected !== null && all.plan && P.daysLeft > 0) {
     const short = all.plan - W.projected;
-    forecast = (short >= PARA_SLACK ? ["bad", "Shu sur'atda semestr oxirida " + est + h1(Math.min(all.plan, W.projected)) + " soat bo'ladi (" + est + h1(short) + " s yetmaydi)."]
+    forecast = (short >= PARA_SLACK ? ["bad", "Shu sur'atda semestr oxirida " + est + h1(Math.min(all.plan, W.projected)) + " soat bo'ladi (" + est + h1(short) + " soat yetmaydi)."]
       : ["ok", "Shu sur'atda reja semestr oxirigacha to'liq bajariladi."]);
   }
   if (all.left > 0) {
@@ -2131,55 +2145,51 @@ async function loadView() {
   const totalCustom = editedCount + excludedLines.length;
   const openLeft = Math.max(0, all.left - sums.queued * HOURS_PER_PARA);
   const typeSummary = P.types.map((x) => (x.type || "Boshqa") + " " + (x.est ? "~" : "") + h1(x.sum.plan)).join(" · ");
-  const paceTone = all.diff === null ? null : all.diff <= -PARA_SLACK ? "bad" : all.diff >= PARA_SLACK ? "ok" : null;
-  const spotBadgeCls = "spot-badge " + (paceTone === "bad" ? "is-bad" : paceTone === "ok" ? "is-done" : "is-next");
-  const verdictPillText = all.diff === null ? pct1(all.pct) + " bajarildi" : verdictText(all.diff);
+  const heroTone = all.diff === null ? "neutral" : paceTone(all.diff);
+  const heroWord = all.diff === null ? "Boshlanmagan" : Math.abs(all.diff) < PARA_SLACK ? "Rejada" : all.diff > 0 ? "Oldinda" : "Orqada";
+  const spotBadgeCls = "spot-badge " + ({ ok: "is-done", warn: "is-warn", bad: "is-bad" }[heroTone] || "is-next");
 
-  const kpi = (label, val, unit, noteNode, tone) => h("div", { class: "load-kpi" + (tone ? " is-" + tone : "") },
+  const kpi = (label, val, unit, noteNode, tone) => h("div", { class: "load-kpi" + (tone && tone !== "neutral" ? " is-" + tone : "") },
     h("span", { class: "load-kpi-label", text: label }),
     h("p", { class: "load-kpi-num num" }, h("b", { class: "load-kpi-val", text: val }), unit ? h("span", { class: "load-kpi-unit", text: unit }) : null),
     noteNode ? h("span", { class: "load-kpi-note" }, noteNode) : null);
 
-  const heldNote = [Math.round(all.held / HOURS_PER_PARA) + " ta dars", sums.noAtt ? [" · ", h("span", { class: "load-kpi-warn", text: hrs(sums.noAtt) + " s davomatsiz" })] : null];
+  // the deck says each figure once: the share held up top, the hours in the four cells below
+  const heldNote = Math.round(all.held / HOURS_PER_PARA) + " ta dars";
   const leftNote = all.left > 0
-    ? est + Math.ceil(all.left / HOURS_PER_PARA) + " ta dars · jadvalda " + hrs(sums.queued * HOURS_PER_PARA) + " s" + (openLeft >= PARA_SLACK ? " · ochiq " + est + h1(openLeft) + " s" : "")
+    ? est + Math.ceil(all.left / HOURS_PER_PARA) + " ta dars · jadvalda " + hrs(sums.queued * HOURS_PER_PARA) + " soat" + (openLeft >= PARA_SLACK ? " · ochiq " + est + h1(openLeft) + " soat" : "")
     : "Reja to'liq bajarilgan";
   const todayNote = all.diff === null ? "Semestr hali boshlanmagan"
     : Math.abs(all.diff) < PARA_SLACK ? "Bugungi reja bilan teng"
-    : signed(all.diff) + " soat " + (all.diff < 0 ? "orqada" : "oldinda");
+    : h1(Math.abs(all.diff)) + " soat " + (all.diff < 0 ? "orqada" : "oldinda");
 
   const heroDeck = h("section", { class: "card load-hero-deck", "aria-label": "Umumiy yuklama" },
     h("div", { class: "load-hero-top" },
       h("div", { class: "load-hero-headline" },
         h("b", { class: "load-hero-pct num", text: pct1(all.pct) }),
-        h("div", { class: "load-hero-ratio-col" },
-          h("p", { class: "load-hero-ratio num" }, h("b", { text: h1(all.held) }), h("span", { class: "load-hero-of", text: " / " + est + h1(all.plan) + " soat" })),
-          h("p", { class: "load-hero-lessons num", text: Math.round(all.held / HOURS_PER_PARA) + " ta dars o'tildi · jami " + est + Math.ceil(all.plan / HOURS_PER_PARA) + " ta dars" }))),
-      h("div", { class: "load-hero-status" },
-        h("span", { class: spotBadgeCls, text: verdictPillText }),
-        h("span", { class: "load-hero-days num", text: P.day + "/" + P.days + " ish kuni" }))),
+        h("span", { class: "load-hero-of", text: "rejadan o'tildi" })),
+      h("span", { class: spotBadgeCls, text: heroWord })),
     h("div", { class: "load-hero-progress" },
-      paceBar(all.pct, need, "big", queuedPct),
+      paceBar(all.pct, need, "big", queuedPct, heroTone),
       h("div", { class: "load-hero-legend" },
-        h("span", {}, h("i", { class: "k-done" }), "O'tildi " + pct1(all.pct)),
-        sums.queued ? h("span", {}, h("i", { class: "k-soon" }), "Jadvalda " + hrs(sums.queued * HOURS_PER_PARA) + " soat") : null,
+        h("span", {}, h("i", { class: "k-done " + heroTone }), "O'tildi"),
+        sums.queued ? h("span", {}, h("i", { class: "k-soon" }), "Jadvalda") : null,
         need === null ? null : h("span", {}, h("i", { class: "k-need" }), "Bugun kerak " + est + pct1(need)),
         forecast ? h("span", { class: "load-hero-forecast", text: forecast[1] }) : null)),
     h("div", { class: "load-kpis", "aria-label": "Yuklama ko'rsatkichlari" },
       kpi("O'tilgan", h1(all.held), "soat", heldNote),
       kpi("O'tishim kerak", all.left > 0 ? est + h1(all.left) : "0", "soat", leftNote, all.left === 0 && all.plan > 0 ? "ok" : null),
       kpi("Jami reja", est + h1(all.plan), "soat", (typeSummary || "Guruhlar rejasi") + (totalCustom ? " · " + totalCustom + " tuzatilgan" : "")),
-      kpi("Bugungi reja", all.expected !== null ? est + h1(all.expected) : "–", all.expected !== null ? "soat" : null, todayNote, paceTone)));
+      kpi("Bugungi reja", all.expected !== null ? est + h1(all.expected) : "–", all.expected !== null ? "soat" : null, todayNote, heroTone)));
 
   const breakdownCard = h("section", { class: "card load-breakdown", "aria-label": "Dars turlari va haftalik sur'at" },
     P.types.map(({ type, sum: x, est: e }) => {
-      const tone = x.diff !== null && x.diff <= -PARA_SLACK ? "low" : "ok";
       return h("div", { class: "load-br-cell" },
         h("div", { class: "type-bar-head" },
           h("b", { text: type || "Boshqa" }),
           h("span", { class: "num", text: h1(x.held) + " / " + (e ? "~" : "") + h1(x.plan) + " soat" })),
-        meter(x.pct, tone),
-        h("small", { class: "muted", text: pct1(x.pct) + (x.diff === null ? "" : " · " + (Math.abs(x.diff) < PARA_SLACK ? "rejada" : signed(x.diff) + " soat")) }));
+        meter(x.pct, METER_TONE[paceTone(x.diff)]),
+        h("small", { class: "muted num", text: x.diff === null ? "Semestr hali boshlanmagan" : Math.abs(x.diff) < PARA_SLACK ? "Rejada" : h1(Math.abs(x.diff)) + " soat " + (x.diff < 0 ? "orqada" : "oldinda") }));
     }),
     h("div", { class: "load-br-cell" },
       h("div", { class: "type-bar-head" },
@@ -2218,12 +2228,12 @@ async function loadView() {
     heroDeck,
     breakdownCard,
     loadToolbar,
-    h("div", { class: "card flush" }, h("table", { class: "load" },
+    h("div", { class: "card flush" }, h("table", { class: "load cards-sm" },
       h("caption", { class: "sr-only", text: "Semestr yuklamasi jadvali" }),
       h("thead", {}, h("tr", {}, h("th", { scope: "col", text: lf.group === "period" ? "Davr va guruh" : "Fan va guruh" }), h("th", { scope: "col", text: "Turi" }),
-        [["Reja", "Reja (max soat) — xato bo'lsa bosib tahrirlash mumkin"], ["O'tilgan"], ["Qolgan"], ["Jadvalda", "Jadvalda bor, hali o'tilmagan darslar, soatda"]].map(([x, tip]) => h("th", { scope: "col", class: "num", title: tip || null, text: x })),
-        h("th", { scope: "col", class: "w-rate", text: "Bajarilishi" }),
-        h("th", { scope: "col", class: "num", title: "O'tilgan soat minus shu kungacha o'tilishi kerak bo'lgan soat. Tugagan, yopilgan va o'rniga kirilgan guruhlarda ko'rsatilmaydi.", text: "Farq" }),
+        [["Reja", "Reja (max soat) — xato bo'lsa bosib tahrirlash mumkin"], ["O'tilgan"]].map(([x, tip]) => h("th", { scope: "col", class: "num", title: tip || null }, x, h("span", { class: "unit", text: "soat" }))),
+        h("th", { scope: "col", class: "w-rate", title: "To'q qism o'tilgani, och qism jadvaldagi hali o'tilmagan darslar, tik chiziqcha bugungi kerakli nuqta", text: "Bajarilishi" }),
+        h("th", { scope: "col", class: "num", title: "O'tilgan soat minus shu kungacha o'tilishi kerak bo'lgan soat. Tugagan, yopilgan va o'rniga kirilgan guruhlarda ko'rsatilmaydi." }, "Farq", h("span", { class: "unit", text: "soat" })),
         h("th", { scope: "col", class: "w-act" }, h("span", { class: "sr-only", text: "Sozlash" })))),
       groups)),
     excludedCard,
@@ -2236,12 +2246,13 @@ async function loadView() {
           ["O'tilgan soat", "Dars jadvalidan hisoblanadi: 1 para = 2 soat. Sayt bu raqamni bermaydi."],
           ["Farq", "O'tilgan soat minus shu kungacha kerak bo'lgan soat. Kerakli soat = reja × (o'tgan ish kunlari ÷ semestr ish kunlari). Bu ilovaning hisobi, sayt raqami emas."],
           ["Ish kunlari", "Dushanba–shanba, yakshanbasiz. Semestr boshi va haftalar soni Sozlamalarda."],
-          ["Davomatsiz / Noma'lum", "Dars o'tgan lekin davomat saqlanmagan yoki oxirgi sinxronlashdan keyin tugagan soatlar O'tilgan ustuni ostida alohida ko'rsatiladi."],
-          ["Reja tuzatish va O'rniga", "Istalgan qatorning Reja soatini yoki qalamcha tugmasini bosib max soatni o'zgartiring, «O'rniga kirilgan» (2 soat) deb belgilang yoki hisobdan chiqaring."],
+          ["Davomatsiz / Noma'lum", "Dars o'tgan lekin davomat saqlanmagan yoki oxirgi sinxronlashdan keyin tugagan soatlar O'tilgan ichida, guruh nomi ostida alohida yoziladi."],
+          ["Reja tuzatish va O'rniga", "Istalgan qatorning Reja soatini yoki qalamcha tugmasini bosib max soatni o'zgartiring, «O'rniga kirilgan» (2 soat) deb belgilang yoki hisobdan chiqaring. Tuzatilgan reja ostida saytdagi soat kichik yozuvda turadi."],
           ["Sirtqi guruhlar", "S1-KT-22, SM7-KT-22 kabi guruhlar o'z o'qish davri bo'yicha o'lchanadi: birinchi darsidan jadvaldagi oxirgi darsigacha, kamida 3 hafta."],
           ["Yopilgan guruhlar", "Rejasi o'tilgan soatga teng olingan, taqqoslashga kirmaydi. Tugagan va o'rniga kirilgan guruhlarda farq ko'rsatilmaydi."],
           [COURSE.group, "Saytdagi yuklamada yo'q: rejasi taxminiy (~), o'tilgani shu ilovadagi tugatilgan darslardan."],
-          ["Bajarilishi chizig'i", "To'q qism o'tilgani, och qism jadvaldagi hali o'tilmagan darslar, tik chiziqcha bugungi kerakli nuqta."],
+          ["Bajarilishi chizig'i", "To'q qism o'tilgani, och qism jadvaldagi hali o'tilmagan darslar, tik chiziqcha bugungi kerakli nuqta. Ustiga olib borsangiz foizi chiqadi."],
+          ["Ranglar", "Yashil: rejada yoki oldinda (farq 1 paradan kam yoki oldinda). Sariq: 1–3 para orqada. Qizil: 3 paradan ko'p orqada. Kulrang: tugagan, yopilgan yoki o'rniga kirilgan."],
         ].map(([term, text]) => [h("dt", { text: term }), h("dd", { text })])))));
 }
 
@@ -2257,11 +2268,11 @@ function extraLoadCard(data) {
       h("div", {}, h("h2", { id: "extra-h", text: "Qo'shimcha yuklama" }),
         h("p", { class: "muted small", text: approved ? hrs(approved) + " soat tasdiqlangan · " + used.length + " ta bandda" : "Hali hech qaysi ish kiritilmagan · " + x.bands.length + " ta band" })),
       h("a", { href: SITE + "/yuklama/mening.asp", target: "_blank", rel: "noopener", text: "Saytda ish qo'shish" })),
-    h("table", {},
+    h("table", { class: "cards-sm" },
       h("caption", { class: "sr-only", text: "Qo'shimcha yuklama bandlari" }),
       h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Band" }), h("th", { scope: "col", class: "num", text: "Limit" }), h("th", { scope: "col", class: "num", text: "Tasdiqlangan" }))),
       h("tbody", {}, [...used, ...x.bands.filter((b) => !hoursOf(b.approved))].map((b) => h("tr", { class: hoursOf(b.approved) ? null : "off" },
-        h("td", { text: b.name }), h("td", { class: "num nowrap", text: b.limit }), h("td", { class: "num nowrap", text: b.approved }))))),
+        h("td", { text: b.name }), h("td", { class: "num nowrap", "data-label": "Limit", text: b.limit }), h("td", { class: "num nowrap", "data-label": "Tasdiqlangan", text: b.approved }))))),
     x.works.length ? h("ul", { class: "plain papers" }, x.works.map((w) => h("li", {},
       h("b", { text: w.work }), h("small", { text: [w.band, w.date, w.hours ? w.hours + " soat" : ""].filter(Boolean).join(" · ") }),
       badge(w.status || "–", /tasdiq/i.test(w.status) ? "ok" : /rad/i.test(w.status) ? "bad" : null, /tasdiq/i.test(w.status) ? "check" : null)))) : null);
