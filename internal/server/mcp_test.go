@@ -291,7 +291,7 @@ func TestMCPBugun(t *testing.T) {
 	joined := strings.Join(texts, "\n")
 	for _, want := range []string{
 		"Ustma-ust: 2026-12-14 (dushanba), 3-para",
-		"Davomat olinmagan: 2-ATT-25 · 4 ta dars; saytda · 1 ta dars",
+		"Davomat olinmagan: 5 ta dars (2-ATT-25: 4, saytda: 1)",
 		"Bugun 3, 4-para: reja yo'q", // para 3 is running: its plan still counts
 		"1 ta yangi bildirishnoma",
 		"Bugun 1 ta darsga hali tayyor emassiz",

@@ -767,14 +767,15 @@ func (in *dayInputs) pending(p pendingInputs) []mcpTask {
 		sort.Sort(sort.Reverse(sort.StringSlice(siteGaps)))
 	}
 	if len(courseGaps)+len(siteGaps) > 0 {
-		var parts []string
-		if len(courseGaps) > 0 {
-			parts = append(parts, course.Group+" · "+strconv.Itoa(len(courseGaps))+" ta dars")
+		// the same words as the page: the total, then where the lessons are
+		where := " (saytda)"
+		switch {
+		case len(courseGaps) > 0 && len(siteGaps) > 0:
+			where = " (" + course.Group + ": " + strconv.Itoa(len(courseGaps)) + ", saytda: " + strconv.Itoa(len(siteGaps)) + ")"
+		case len(courseGaps) > 0:
+			where = " (" + course.Group + ")"
 		}
-		if len(siteGaps) > 0 {
-			parts = append(parts, "saytda · "+strconv.Itoa(len(siteGaps))+" ta dars")
-		}
-		add(true, "Davomat olinmagan: "+strings.Join(parts, "; "), "Jadval", "", limit(append(courseGaps, siteGaps...), 12))
+		add(true, "Davomat olinmagan: "+strconv.Itoa(len(courseGaps)+len(siteGaps))+" ta dars"+where, "Jadval", "", limit(append(courseGaps, siteGaps...), 12))
 	}
 
 	// preparation: today's lessons still to come and tomorrow's
