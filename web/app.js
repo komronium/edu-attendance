@@ -3119,19 +3119,21 @@ async function loadDay() {
   const atRisk = students.filter((x) => x.active && x.lessons >= 4 && x.missed / x.lessons >= .25).length;
   const behind = P && P.all.diff !== null && P.all.diff <= -PARA_SLACK ? -P.all.diff : 0;
   const bonusClosing = bonus.count && bonus.days >= 0 && bonus.days <= 3;
-  const tasks = [   // [link, icon, text]; the alert ones lead
+  // [link, icon, text, tone]; the alert ones lead. The tone is how the item looks (web/UI-RULES.md 2): money lost
+  // and attendance not taken are "bad", the rest of the urgent ones "warn", news "neutral"
+  const tasks = [
     // money is lost when the month closes with open items: that outranks everything else
-    bonusClosing ? ["#/ustama", "alert", "Ustama muddati " + dueWhen(bonus.days) + " (" + dueDate() + "): " + bonus.count + " ta band ochiq"] : null,
+    bonusClosing ? ["#/ustama", "alert", "Ustama muddati " + dueWhen(bonus.days) + " (" + dueDate() + "): " + bonus.count + " ta band ochiq", "bad"] : null,
     // a sync that was never set up is a choice, not an emergency: it waits under "Keyinroq"
-    syncText && status.state !== "none" ? ["#/sozlamalar", "alert", syncText] : null,
+    syncText && status.state !== "none" ? ["#/sozlamalar", "alert", syncText, "warn"] : null,
     // a clash that repeats every week is one item: the weekday and para, then its dates
     ...[...Map.groupBy(clashesAhead, (c) => weekday(c.date) + "|" + c.para).values()].map((list) => ["#/jadval", "alert",
-      "Ustma-ust: " + (list.length > 1 ? "har " + weekday(list[0].date) : capital(relDay(list[0].date) || weekday(list[0].date))) + ", " + list[0].para + "-para"]),
+      "Ustma-ust: " + (list.length > 1 ? "har " + weekday(list[0].date) : capital(relDay(list[0].date) || weekday(list[0].date))) + ", " + list[0].para + "-para", "warn"]),
     // both kinds of missing attendance are one item: the course's own lessons, then the site's
-    (todo || gaps) ? ["#/jadval", "alert", "Davomat olinmagan: " + [todo ? COURSE.group + " · " + todo + " ta dars" : null, gaps ? "saytda · " + gaps + " ta dars" : null].filter(Boolean).join("; ")] : null,
-    todayUnplanned.length ? ["#/reja", "alert", "Bugun " + paras(todayUnplanned) + ": reja yo'q"] : null,
-    notes.unread ? ["#/bildirishnomalar", "alert", notes.unread + " ta yangi bildirishnoma"] : null,
-    bonus.count && bonus.days > 3 && bonus.days <= 7 ? ["#/ustama", "alert", "Ustama: " + bonus.count + " ta band ochiq, " + dueDate() + "gacha " + bonus.days + " kun"] : null,
+    (todo || gaps) ? ["#/jadval", "alert", "Davomat olinmagan: " + (todo + gaps) + " ta dars" + (todo && gaps ? " (" + COURSE.group + ": " + todo + ", saytda: " + gaps + ")" : todo ? " (" + COURSE.group + ")" : " (saytda)"), "bad"] : null,
+    todayUnplanned.length ? ["#/reja", "alert", "Bugun " + paras(todayUnplanned) + ": reja yo'q", "warn"] : null,
+    notes.unread ? ["#/bildirishnomalar", "alert", notes.unread + " ta yangi bildirishnoma", "neutral"] : null,
+    bonus.count && bonus.days > 3 && bonus.days <= 7 ? ["#/ustama", "alert", "Ustama: " + bonus.count + " ta band ochiq, " + dueDate() + "gacha " + bonus.days + " kun", "warn"] : null,
     notReady ? ["#/reja", "clock", "Bugun " + notReady + " ta darsga hali tayyor emassiz"] : null,
     tomorrowUnplanned.length ? ["#/reja", "clock", "Ertangi " + paras(tomorrowUnplanned) + ": reja yo'q"] : null,
     behind ? ["#/yuklama", "clock", "Yuklama rejadan " + P.est + h1(behind) + " soat orqada"] : null,
@@ -3142,11 +3144,11 @@ async function loadDay() {
     syncText && status.state === "none" ? ["#/sozlamalar", "clock", "Sinxronlash sozlanmagan: sayt ma'lumotlari yangilanmaydi"] : null,
     ready ? ["#/ilmiy-kpi", "check", ready + " ta ish saytga yuklashga tayyor"] : null,
     // the year's personal work plan is an obligation of its own; the site makes it, so the link goes there
-    data && data.plan && !data.plan.exists ? [SITE + "/shaxsiy_ish_reja/reja.asp", "alert", "Shaxsiy ish rejasi yaratilmagan" + (data.plan.year ? " (" + data.plan.year + " o'quv yili)" : "")] : null,
+    data && data.plan && !data.plan.exists ? [SITE + "/shaxsiy_ish_reja/reja.asp", "alert", "Shaxsiy ish rejasi yaratilmagan" + (data.plan.year ? " (" + data.plan.year + " o'quv yili)" : ""), "warn"] : null,
     // only this month's latest held open lesson needs its report (bayonnoma), for this month's bonus; older ones are left alone
     ...(() => {
       const due = reportDue(data && data.open_lessons, t, openLessonOver(t, now));
-      return due ? [[SITE + "/ochiq_dars_elon.asp", "alert", "Ochiq dars bayonnomasi yozilmagan: " + dayText(due.date) + ", " + cleanText(due.group || due.subject || "")]] : [];
+      return due ? [[SITE + "/ochiq_dars_elon.asp", "alert", "Ochiq dars bayonnomasi yozilmagan: " + dayText(due.date) + ", " + cleanText(due.group || due.subject || ""), "warn"]] : [];
     })(),
     // a document the site addressed to the teacher in the last two weeks: a warning is urgent
     ...recentDocuments(data, t).map((d) => [SITE + "/hujjat.asp?id=" + encodeURIComponent(d.id), /ogohlantirish/i.test(d.type) ? "alert" : "clock",
@@ -3154,7 +3156,10 @@ async function loadDay() {
     ...Lms.lmsTasks(data && data.lms, lmsVideos),
     ...Lms.subjectTasks(data && data.subjects),
   ].filter(Boolean);
-  const urgent = tasks.filter((x) => x[1] === "alert"), later = tasks.filter((x) => x[1] !== "alert");
+  // the urgent list shows its "bad" items first; which items are urgent is unchanged
+  const rank = { bad: 0, warn: 1, neutral: 2 };
+  const urgent = tasks.filter((x) => x[1] === "alert").map((x, i) => [x, i]).sort((a, b) => (rank[taskTone(a[0])] - rank[taskTone(b[0])]) || a[1] - b[1]).map(([x]) => x);
+  const later = tasks.filter((x) => x[1] !== "alert");
   return { t, now, tomorrow, data, sessions, coursePlan, cancelled, status, semester, students, ctx, colorOf, entries, upcoming,
     gapList, siteGaps, tasks, urgent, later, P, behind, bonus, bonusNow, bonusClosing, score, ready };
 }
@@ -3168,11 +3173,13 @@ function dayModel() {
   }
   return dayMemo.p;
 }
-const taskList = (list) => h("ul", { class: "plain tasks" }, list.map(([href, ic, text]) => h("li", { class: ic === "alert" ? "urgent" : null },
+// a task's look: its own tone, else an urgent one is a warning, a done one good, the rest neutral
+const taskTone = (x) => x[3] || (x[1] === "alert" ? "warn" : x[1] === "check" ? "ok" : "neutral");
+const taskList = (list) => h("ul", { class: "plain tasks" }, list.map((x) => { const [href, ic, text] = x, tone = taskTone(x); return h("li", { class: "is-" + tone + (ic === "alert" ? " urgent" : "") },
   h("a", { href, target: href.startsWith("http") ? "_blank" : null, rel: href.startsWith("http") ? "noopener" : null },
-    h("span", { class: "task-ico " + (ic === "alert" ? "tone-bad" : ic === "check" ? "tone-ok" : "tone-muted") }, icon(ic)),
+    h("span", { class: "task-ico tone-" + (tone === "neutral" ? "muted" : tone) }, icon(ic === "alert" && tone === "neutral" ? "bell" : ic)),
     h("span", { class: "task-text", text }),
-    h("span", { class: "task-go", "aria-hidden": "true" }, icon("forward"))))));
+    h("span", { class: "task-go", "aria-hidden": "true" }, icon("forward")))); }));
 
 // one lesson of the day in the schedule list
 function planStep(m, e, n, live) {
@@ -3197,6 +3204,7 @@ function planStep(m, e, n, live) {
   else if (!site && (running || over)) action = h("button", { type: "button", class: kind, "data-start": "1", text: "Davomatni boshlash", onclick: () => startCourse(e) });
   else if (site && e.lesson.url && !taken) action = h("a", { class: "button " + kind, href: SITE + e.lesson.url, target: "_blank", rel: "noopener", text: "Saytda ochish" });
   else if (!over) action = h("button", { type: "button", class: kind, text: planOf(e) ? "Rejani ochish" : "Reja tuzish", onclick: () => openPlan(e, homeView) });
+  if (live) action = null;   // the lesson in the dark deck above has its button there: one action, one place (web/UI-RULES.md 7)
   const color = m.colorOf ? m.colorOf(name) : "c1";
   return h("li", { class: "step " + color + (live ? " live" : "") + (taken ? " done" : "") + (missed ? " missed" : "") },
     h("div", { class: "step-time-col" }, h("b", { class: "step-time num", text: times ? times[0] : "–" }), h("small", { class: "step-para", text: e.para + "-para" })),
@@ -3287,7 +3295,7 @@ async function homeView() {
 
   const queue = h("section", { class: "card flush", "aria-labelledby": "todo-h" },
     h("div", { class: "card-head" }, h("h2", { id: "todo-h", text: "Navbat" }),
-      urgent.length ? badge(urgent.length + " shoshilinch", "bad") : later.length ? h("span", { class: "muted small", text: later.length + " ta reja" }) : null),
+      urgent.length ? badge(urgent.length + " shoshilinch", urgent.some((x) => taskTone(x) === "bad") ? "bad" : "warn") : later.length ? h("span", { class: "muted small", text: later.length + " ta reja" }) : null),
     h("div", { class: "card-body" }, !urgent.length && !later.length ? h("p", { class: "all-clear" }, icon("check"), "Hammasi joyida")
       : taskList([...urgent, ...later].slice(0, 6)),
       urgent.length + later.length > 6 ? h("a", { class: "list-more", href: "#/kutayotgan", text: "Hammasini ko'rish (" + (urgent.length + later.length) + ")" }) : null));
@@ -3296,6 +3304,9 @@ async function homeView() {
   const monday = shiftDay(t, -((dowOf(t) + 6) % 7));
   const week = [0, 1, 2, 3, 4, 5].map((i) => shiftDay(monday, i)), weekEntries = entriesFor(week, ctx);
   const weekHeld = weekEntries.filter((e) => paraOver(e, t, now)).length * HOURS_PER_PARA, weekAll = weekEntries.length * HOURS_PER_PARA;
+  // of the hours held, those whose attendance is taken: the day marks below say the same per day
+  const weekTaken = weekEntries.filter((e) => paraOver(e, t, now) && taken(e)).length * HOURS_PER_PARA;
+  const attTone = !weekHeld ? "neutral" : weekTaken >= weekHeld ? "ok" : "bad";
   const dayTile = (d) => {
     const list = weekEntries.filter((e) => e.date === d), past = list.filter((e) => paraOver(e, t, now));
     const all = list.length && list.every(taken), gap = past.some((e) => !taken(e) && !(e.kind === "site" && Timetable.siteStatus(e.lesson, ctx, t, now) === "unknown"));
@@ -3312,8 +3323,8 @@ async function homeView() {
     h("div", { class: "card-body week-body" },
       h("div", { class: "week-top" },
         h("p", {}, h("b", { class: "figure num", text: String(weekHeld) }), h("span", { class: "muted", text: " / " + weekAll + " soat o'tildi" })),
-        h("span", { class: "muted small num", text: weekAll ? Math.round(100 * weekHeld / weekAll) + "%" : "" })),
-      meter(weekAll ? 100 * weekHeld / weekAll : 0, "ink"),
+        weekHeld ? h("span", { class: "week-att num " + attTone, title: "O'tilgan soatlardan davomati olingani" }, "davomat: " + weekTaken + "/" + weekHeld) : null),
+      meter(weekHeld ? 100 * weekTaken / weekHeld : 0, METER_TONE[attTone] || "neutral"),
       h("ul", { class: "plain week-days" }, week.map(dayTile))));
 
   // ---- 4 KPI cards with inline progress indicators
@@ -3322,19 +3333,16 @@ async function homeView() {
   const fact = (href, label, value, note, tone, pctVal) => h("a", { class: "fact" + (tone ? " " + tone : ""), href },
     h("div", { class: "fact-top" }, h("span", { class: "fact-label", text: label }), icon("forward")),
     h("b", { class: "num", text: value }),
-    pctVal !== undefined && pctVal !== null ? meter(pctVal, tone === "bad" ? "low" : tone === "warn" ? "mid" : "ok") : null,
+    pctVal !== undefined && pctVal !== null ? meter(pctVal, METER_TONE[tone || "neutral"] || "neutral") : null,
     note ? h("span", { class: "fact-note", text: note }) : null);
   const facts = h("nav", { class: "facts-strip", "aria-label": "Qisqacha" },
-    fact("#/yuklama", "Yuklama", P ? pct1(P.all.pct) : "–", behind ? P.est + h1(behind) + " soat orqada" : P && P.all.expected !== null ? "rejada" : "sinxronlanmagan", behind ? "warn" : null, P ? P.all.pct : null),
+    fact("#/yuklama", "Yuklama", P ? pct1(P.all.pct) : "–", behind ? P.est + h1(behind) + " soat orqada" : P && P.all.expected !== null ? "rejada" : "sinxronlanmagan", P && P.all.diff !== null ? paceTone(P.all.diff) : null, P ? P.all.pct : null),
     fact("#/guruh", "Davomat", attRate !== null ? pct1(attRate) : "–", fin.length ? COURSE.group + " · " + fin.length + " ta dars" : "hali olinmagan", null, attRate),
     fact("#/ustama", "Ustama", bonusNow.known ? hrs(bonusNow.value) + "%" : "–", bonus.count ? bonus.count + " ta band ochiq" : "barchasi yakunlangan", bonusClosing ? "bad" : null, bonusNow.known ? bonusNow.value : null),
-    fact("#/ilmiy-kpi", "Ilmiy KPI", score.toFixed(2), ready ? ready + " ta ish tayyor" : "saytdagi joriy ball"));
+    fact("#/ilmiy-kpi", "Ilmiy KPI", h1(score), ready ? ready + " ta ish tayyor" : "saytdagi joriy ball"));
 
   const S = Pace.semester(semester.start, semester.weeks, t);
-  const semPill = S.weeks ? h("div", { class: "sem-pill", title: S.day + " / " + S.days + " ish kuni o'tdi" },
-    h("span", { class: "sem-pill-txt num", text: S.week + "/" + S.weeks + "-hafta" }),
-    meter(Math.round(100 * S.day / Math.max(1, S.days)), "ink")) : null;
-  const head = pageHead("Bugun", [capital(longDay(t)), S.week ? S.left + " ish kuni qoldi" : "semestr boshlanmagan"].join(" · "), semPill);
+  const head = pageHead("Bugun", [capital(longDay(t)), S.weeks && S.week ? S.week + "/" + S.weeks + "-hafta" : null, S.week ? S.left + " ish kuni qoldi" : "semestr boshlanmagan"].filter(Boolean).join(" · "));
   const suppressAge = status.state === "expired" || status.state === "wrong_account";
   show(suppressAge ? head : withAge(data, "unsaved", "Shundan keyin o'tgan darslar holati noma'lum.", head),
     h("div", { class: "lead" }, h("div", { class: "home-main" }, deck, planSheet), h("div", { class: "home-side" }, queue, weekSheet)),

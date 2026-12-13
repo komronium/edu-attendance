@@ -498,6 +498,7 @@
   .meter.mid i { background: var(--status-warning-bar); }
   .meter.low i { background: var(--status-danger-solid); }
   .meter.ink i { background: var(--brand-fill); }
+  .meter.neutral i { background: var(--tone-neutral-bar); }
   .meter.tall { height: 7px; margin: 8px 0 12px; }
   .rate { display: flex; align-items: center; gap: 10px; }
   .rate b { min-width: 4.8ch; text-align: right; font-size: var(--t-xs); font-weight: var(--fw-semibold); }
@@ -526,7 +527,8 @@
   .stat-ico .icon { width: 19px; height: 19px; stroke-width: 2; }
   .task-ico { width: 18px; height: 18px; display: grid; place-items: center; flex: none; margin-top: 2px; }
   .task-ico .icon { width: 15px; height: 15px; color: inherit; }
-  .task-ico.tone-bad { color: var(--status-danger-fg); }
+  .task-ico.tone-bad { color: var(--tone-bad-fg); }
+  .task-ico.tone-warn { color: var(--tone-warn-fg); }
   .task-ico.tone-ok { color: var(--status-success-fg); }
   .task-ico.tone-muted { color: var(--text-muted); }
   .tone-primary { background: var(--accent-soft); color: var(--accent); }
@@ -614,17 +616,6 @@
 
 @layer views {
   /* ------------------------------------------------------------ Bugun (daily command dashboard) */
-  .sem-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    padding: 6px 12px;
-    border-radius: var(--r-full);
-    background: var(--bg-subtle);
-    border: 1px solid var(--border-subtle);
-  }
-  .sem-pill-txt { font-size: var(--t-micro); font-weight: var(--fw-semibold); color: var(--text-secondary); white-space: nowrap; }
-  .sem-pill .meter { width: 68px; min-width: 68px; height: 5px; }
 
   .lead { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 18px; align-items: start; }
   .home-main, .home-side { display: grid; gap: 16px; align-content: start; min-width: 0; }
@@ -711,7 +702,8 @@
   .tasks a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: var(--r-sm); color: var(--text-secondary); font-size: var(--t-sm); font-weight: var(--fw-regular); line-height: 1.4; transition: background-color .13s var(--ease-out), color .13s var(--ease-out); }
   .tasks a:hover { background: var(--bg-subtle); color: var(--text-primary); text-decoration: none; }
   .tasks .urgent a { font-weight: var(--fw-medium); color: var(--text-primary); }
-  .tasks .urgent a:hover { background: var(--status-danger-bg); }
+  .tasks .is-bad a:hover { background: var(--tone-bad-bg); }
+  .tasks .is-warn a:hover { background: var(--tone-warn-bg); }
   .tasks .task-ico { margin-top: 0; }
   .task-text { flex: 1; min-width: 0; }
   .task-go { flex: none; display: inline-grid; place-items: center; color: var(--text-muted); opacity: .6; transition: transform .13s var(--ease-out), color .13s var(--ease-out), opacity .13s var(--ease-out); }
@@ -741,7 +733,9 @@
   .wday-mark i { width: 6px; height: 6px; border-radius: 50%; background: var(--border-control); }
   .wday.is-done .wday-mark { color: var(--status-success-fg); }
   .wday.is-missed .wday-mark { color: var(--status-danger-fg); }
-  .wday.is-todo .wday-mark { color: var(--accent); }
+  .wday.is-todo .wday-mark { color: var(--text-secondary); }
+  .week-att { font-size: var(--t-sm); font-weight: var(--fw-medium); white-space: nowrap; }
+  .week-att.ok { color: var(--tone-ok-fg); } .week-att.bad { color: var(--tone-bad-fg); } .week-att.neutral { color: var(--text-muted); }
   .wday-cnt { font-size: var(--t-micro); font-weight: var(--fw-medium); color: var(--text-muted); }
 
   /* Mercury-style unified 4-column metric strip */
