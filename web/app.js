@@ -2025,7 +2025,7 @@ async function loadView() {
     const tip = [pct1(sum.pct) + " o'tildi", queuedH ? "jadvalda yana " + hrs(queuedH) + " soat" : null, need === null ? null : "bugun kerak " + pct1(need)].filter(Boolean).join(" · ");
     return h("span", { class: "rate", title: tip },
       paceBar(sum.pct, need, null, sum.plan ? 100 * queuedH / sum.plan : 0, barTone(l, sum)),
-      h("span", { class: "sr-only", text: tip }));
+      h("small", { class: "rate-note", text: tip }));   // read aloud on a desktop, shown on a phone (no hover there)
   };
   const planCell = (l) => {
     const showOrig = (l.own || l.sub || l.closed) && l.sitePlan !== undefined && l.sitePlan !== l.plan;
@@ -2034,7 +2034,7 @@ async function loadView() {
         title: showOrig ? null : "Reja va holatni sozlash",
         "aria-label": l.group + " (" + l.type + ") reja soatini sozlash",
         onclick: (e) => { e.stopPropagation(); openLoadEdit(l); } }),
-      showOrig ? h("small", { class: "plan-note" }, "saytda ", h("span", { class: "plan-orig num", text: hrs(l.sitePlan) })) : null);
+      showOrig ? h("small", { class: "plan-note" }, "saytda ", h("span", { class: "plan-orig num", text: hrs(l.sitePlan) }), h("span", { class: "sm-only", text: ", tuzatilgan" })) : null);
   };
   const numbers = (l, sum, planNode, actionNode) => [
     label(h("td", { class: "num" }, planNode ?? hrs(l.plan)), "Reja, soat"),

@@ -1098,6 +1098,8 @@
   .facts .bad { font-weight: var(--fw-semibold); } .facts .bad .fact-dot { background: var(--status-danger-solid); }
   .facts .ok .fact-dot { background: var(--status-success-bar); } .facts .warn .fact-dot { background: var(--status-warning-bar); }
   .plan-cell { display: inline-grid; justify-items: end; gap: 0; }
+  /* what a desktop shows on hover, a phone shows as grey text (web/UI-RULES.md 8) */
+  .rate-note, .sm-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .plan-note { color: var(--text-muted); font-size: var(--t-micro); font-weight: var(--fw-regular); line-height: 1.2; white-space: nowrap; }
   .plan-edit { display: inline-flex; align-items: center; justify-content: flex-end; min-width: 32px; min-height: 32px; padding: 2px 6px; border: 0; border-bottom: 1px dashed var(--border-control); border-radius: var(--r-xs); background: none; font-weight: var(--fw-semibold); cursor: pointer; }
   .plan-edit.own { color: var(--accent); border-bottom-color: var(--brand-fill); }
@@ -1662,6 +1664,8 @@
     table.load tr > td[data-label]:not(.w-rate) { grid-row: 2; }
     table.load .w-rate { grid-column: 1 / -1; grid-row: 3; }
     table.load td.w-rate::before { display: none; }
+    table.load .rate-note, table.load .sm-only { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+    table.load .rate-note { display: block; margin-top: 4px; color: var(--text-muted); font-size: var(--t-micro); font-weight: var(--fw-regular); white-space: normal; }
     /* a subject or period total has no type: its figures stand under the same columns as the rows below */
     table.load tr.subject-row > td:nth-of-type(1) { grid-column: 2; }
     table.load tr.subject-row > td:nth-of-type(2) { grid-column: 3; }
