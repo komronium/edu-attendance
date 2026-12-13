@@ -128,7 +128,7 @@ test("bonus items: the general names keep their stages, the owner's items carry 
   assert.deepEqual(Rules.defaultSteps("Metodik ishlanma"), ["Tayyorlandi", "Joriy etildi", "Joylashtirildi"]);
   assert.match(Rules.itemNote("Ochiq dars o'tkazish"), /Oyiga 1 ta/);
   assert.match(Rules.itemNote("Xorijiy OTM metodlari"), /ochiq dars videosidan/);
-  assert.match(Rules.itemNote("NB platforma kontentlari"), /oy oxiriga yaqin/);
+  assert.match(Rules.itemNote("NB platforma kontentlari"), /20-sanaga yaqin/);
   assert.match(Rules.itemNote("Maqola"), /keyingi oyga/);
   assert.equal(Rules.itemNote("Metodik ishlanma"), "");
 });

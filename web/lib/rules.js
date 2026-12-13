@@ -92,7 +92,7 @@
     switch (itemKind(title)) {
       case "open": return "Oyiga 1 ta ochiq dars yetadi.";
       case "foreign": return "O'sha ochiq dars videosidan. Havola qo'shilgach, universitet ko'rib chiqadi.";
-      case "nb": return "ATT guruhlari NB ni daftarda topshiradi, tizimga kiritilmaydi. Jadval oy oxiriga yaqin to'ldiriladi: shu kungacha yana NB kelishi mumkin.";
+      case "nb": return "ATT guruhlari NB ni daftarda topshiradi, tizimga kiritilmaydi. Jadval 20-sanaga yaqin to'ldiriladi: shu kungacha yana NB kelishi mumkin.";
       case "article": return "Tizimga yuklangan 1 ta mahalliy OAK maqola joriy va keyingi oyga hisoblanadi.";
       case "mentor": return "Har guruhga oyiga 1 soat, talabalarning 75%+ qatnashishi kerak. +5% uchun ikkalasi; bittasi ham o'tilmasa −5%.";
       case "lms": return "Semestrlik band: semestr resurslari videolari bilan tasdiqlansa, semestr oxirigacha har oy bajarilgan.";
