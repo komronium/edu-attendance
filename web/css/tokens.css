@@ -153,6 +153,25 @@
     --ok: var(--status-success-fg);
     --bad: var(--status-danger-fg);
     --bad-soft: var(--status-danger-bg);
+
+    /* the four status tones (web/UI-RULES.md): badges, bars, figures and differences take their colour
+       from these and from nothing else; dark values follow the status colours above */
+    --tone-ok-fg: var(--status-success-fg);
+    --tone-ok-bg: var(--status-success-bg);
+    --tone-ok-border: var(--status-success-border);
+    --tone-ok-bar: var(--status-success-bar);
+    --tone-warn-fg: var(--status-warning-fg);
+    --tone-warn-bg: var(--status-warning-bg);
+    --tone-warn-border: var(--status-warning-border);
+    --tone-warn-bar: var(--status-warning-bar);
+    --tone-bad-fg: var(--status-danger-fg);
+    --tone-bad-bg: var(--status-danger-bg);
+    --tone-bad-border: var(--status-danger-border);
+    --tone-bad-bar: var(--status-danger-solid);
+    --tone-neutral-fg: var(--text-secondary);
+    --tone-neutral-bg: var(--bg-subtle);
+    --tone-neutral-border: var(--border-subtle);
+    --tone-neutral-bar: var(--text-muted);
     --t-xs: var(--t-label);
     --t-sm: var(--t-small);
     --t-md: var(--t-body);
