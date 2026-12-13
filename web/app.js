@@ -2623,8 +2623,9 @@ function greenCard(kpi) {
 }
 
 /* ------------------------------------------------------------ LMS: modules, topics and their videos */
-const TOPIC_STATE = { approved: ["Tasdiqlangan", "ok", "check"], review: ["Tekshiruvda", "neutral", null], draft: ["Qoralama", null, null], returned: ["Qaytarilgan", "bad", "alert"] };
-const MODULE_STATE = { faol: ["Faol", "ok", "check"], review: ["Tekshiruvda", "neutral", null], draft: ["Qoralama", null, null], del: ["O'chirilgan", null, null] };
+// tones (web/UI-RULES.md 1): approved ok, under review warn, returned or missing bad, not started neutral
+const TOPIC_STATE = { approved: ["Tasdiqlangan", "ok", "check"], review: ["Tekshiruvda", "warn", null], draft: ["Qoralama", null, null], returned: ["Qaytarilgan", "bad", "alert"] };
+const MODULE_STATE = { faol: "faol", review: "tekshiruvda", draft: "qoralama", del: "o'chirilgan" };   // the module's own state on the site: grey words
 const VIDEO_CHOICES = [["yozish", "Yozish kerak"], ["yozildi", "Yozildi"], ["sirtqi", "Sirtqidan"]];
 
 async function lmsView() {
@@ -2636,64 +2637,98 @@ async function lmsView() {
   const siteLink = (path, text) => h("a", { href: SITE + path, target: "_blank", rel: "noopener", text });
   const setVideo = async (m, t, st) => { if (await act(() => api("PUT", "/api/lms-videos", { module: m.id, topic: t.n, state: st }))) lmsView(); };
 
+  const colorOf = subjectColors(data);
+  const dot = (name) => h("i", { class: "sdot " + colorOf(name), "aria-hidden": "true" });
+  const label = (td, text) => { td.dataset.label = text; return td; };
+  const of = (a, b, unit) => h("span", { class: "num nowrap" }, a + "/" + b, h("span", { class: "unit", text: " " + unit }));
+  // a topic's video: the site's is grey text (the row's one badge is the topic's state); the teacher's own plan is a choice
   const videoCell = (m, t) => {
     const st = Lms.videoState(m, t, videos);
-    if (st === "bor") return t.ready ? badge("Video bor", "ok", "check") : badge("Video ishlanmoqda", "neutral");
+    if (st === "bor") return h("span", { class: "muted nowrap" }, icon("check"), t.ready ? " bor" : " ishlanmoqda");
     return h("div", { class: "seg-row", role: "group", "aria-label": t.title + ": video" },
       VIDEO_CHOICES.map(([key, text]) => h("button", { type: "button", class: "seg", "aria-pressed": String(st === key), text,
         onclick: () => st === key ? null : setVideo(m, t, key) })));
   };
+  // a module's one badge, from its topics: returned bad; approved but without every video bad; under review warn;
+  // all approved with videos ok; nothing sent yet neutral
+  const moduleBadge = (m, s) => {
+    const topics = m.topic_list || [];
+    if (!topics.length) return badge("Mavzu yo'q", "bad", "alert");
+    if (s.returned) return badge(s.returned + " ta qaytarilgan", "bad", "alert");
+    const approved = topics.filter((t) => t.state === "approved").length;
+    if (approved === topics.length && !s.unmade) return s.count.bor === topics.length ? badge("Tasdiqlangan", "ok", "check") : badge("Video yo'q: " + (topics.length - s.count.bor), "bad", "alert");
+    if (topics.some((t) => t.state === "review") || approved) return badge("Tekshiruvda", "warn");
+    return badge("Boshlanmagan");
+  };
+  const n = (v) => Number(v) || 0;
   const moduleCard = (m) => {
     const s = Lms.moduleSummary(m, videos), topics = m.topic_list || [];
-    const [label, tone, ic] = MODULE_STATE[m.state] || [m.status || "–", null, null];
-    const facts = [m.open && m.topics ? m.open + "/" + m.topics + " mavzu ochiq" : null, m.plan ? "reja: " + m.plan + " ta mavzu" : null,
-      m.credits ? m.credits + " kredit" : null, m.hours ? m.hours + " soat" : null, m.students ? m.students + " talaba" : null].filter(Boolean).join(" · ");
-    const videoLine = topics.length ? "Video: " + s.count.bor + " / " + topics.length + " mavzuda bor" +
-      (s.count.yozildi ? " · " + s.count.yozildi + " ta yuklanmagan" : "") + (s.count.sirtqi ? " · " + s.count.sirtqi + " ta sirtqidan" : "") : null;
+    const approved = topics.filter((t) => t.state === "approved").length;
+    // grey facts once: the plan is in the notice when topics are missing, so it is not repeated here
+    const facts = [MODULE_STATE[m.state] ? "Modul " + MODULE_STATE[m.state] : m.status || null, m.plan && !s.unmade ? "reja: " + m.plan + " ta mavzu" : null,
+      m.credits ? m.credits + " kredit" : null, m.hours ? m.hours + " soat" : null, m.students ? m.students + " talaba" : null,
+      s.count.yozildi ? s.count.yozildi + " ta video yozilgan, yuklanmagan" : null, s.count.sirtqi ? s.count.sirtqi + " ta video sirtqidan" : null].filter(Boolean).join(" · ");
     return h("section", { class: "card flush lms-module", "aria-label": m.title },
       h("header", { class: "lms-head" },
-        h("div", {}, h("h2", { text: m.title }), h("p", { class: "muted small", text: m.subject })),
-        h("div", { class: "lms-head-side" }, badge(label, tone, ic),
+        h("div", {}, h("h2", {}, dot(m.subject), m.title), h("p", { class: "muted small", text: m.subject })),
+        h("div", { class: "lms-head-side" }, moduleBadge(m, s),
           m.id ? h("span", { class: "lms-links" }, siteLink("/lms/topics/mavzular.asp?modul_id=" + m.id, "Mavzular"), siteLink("/lms/modules/gradebook.asp?modul_id=" + m.id, "Jurnal")) : null)),
-      h("p", { class: "lms-facts small" }, facts, videoLine ? [h("br"), h("span", { class: "lms-video" + (s.count.bor < topics.length ? " warn" : ""), text: videoLine })] : null),
+      h("div", { class: "lms-sums" },
+        h("p", { class: "muted small", text: facts }),
+        topics.length ? h("dl", { class: "lms-counts" },
+          h("div", {}, h("dt", { text: "Tasdiqlangan" }), h("dd", {}, of(approved, topics.length, "mavzu"))),
+          h("div", {}, h("dt", { text: "Video" }), h("dd", {}, of(s.count.bor, topics.length, "mavzu"))),
+          m.topics ? h("div", {}, h("dt", { text: "Ochiq" }), h("dd", {}, of(n(m.open), n(m.topics), "mavzu"))) : null) : null),
       s.noPlan ? h("p", { class: "notice-line warn" }, icon("alert"), h("span", { text: "Mavzular soni belgilanmagan: kafedra mudiri belgilagach mavzularni tekshiruvga yuborish mumkin." + (m.warning && !/belgilanmagan/.test(m.warning) ? " " + m.warning : "") })) : null,
       s.unmade ? h("p", { class: "notice-line warn" }, icon("alert"), h("span", { text: s.unmade + " ta mavzu hali yaratilmagan (rejada " + m.plan + " ta, yaratilgan " + topics.length + " ta). Ularga ham video kerak bo'ladi." })) : null,
-      topics.length ? h("table", {},
+      topics.length ? h("table", { class: "lms-topics cards-sm" },
         h("caption", { class: "sr-only", text: m.title + ": mavzular" }),
         h("thead", {}, h("tr", {}, h("th", { scope: "col", class: "num", text: "№" }), h("th", { scope: "col", text: "Mavzu" }), h("th", { scope: "col", text: "Holat" }),
-          h("th", { scope: "col", class: "num", text: "Resurs" }), h("th", { scope: "col", text: "Video" }))),
+          h("th", { scope: "col", class: "num" }, "Resurs", h("span", { class: "unit", text: "ta" })), h("th", { scope: "col", text: "Video" }))),
         h("tbody", {}, topics.map((t) => {
           const [tl, tt, ti] = TOPIC_STATE[t.state] || ["–", null, null];
-          return h("tr", {}, h("td", { class: "num", text: t.n }), h("td", { text: t.title }), h("td", {}, badge(tl, tt, ti)),
-            h("td", { class: "num", text: String(t.resources) }), h("td", {}, videoCell(m, t)));
+          return h("tr", {}, h("td", { class: "num muted w-n", text: t.n }), h("td", { class: "w-title", text: t.title }), label(h("td", { class: "w-state" }, badge(tl, tt, ti)), "Holat"),
+            label(h("td", { class: "num w-res", text: String(t.resources) }), "Resurs, ta"), label(h("td", { class: "w-video" }, videoCell(m, t)), "Video"));
         })))
         : h("p", { class: "empty-line", text: "Bu modulda hali mavzu yo'q." }));
   };
 
-  const n = (v) => Number(v) || 0;
   const allTopics = modules.flatMap((m) => (m.topic_list || []).map((t) => Lms.videoState(m, t, videos)));
   const withVideo = allTopics.filter((x) => x === "bor").length;
   const fact = (path, label, value, note, tone) => h("a", { class: "fact" + (tone ? " " + tone : ""), href: path.startsWith("#") ? path : SITE + path, target: path.startsWith("#") ? null : "_blank", rel: path.startsWith("#") ? null : "noopener" },
     h("div", { class: "fact-top" }, h("span", { class: "fact-label", text: label }), icon("forward")),
     h("b", { class: "num", text: value }), note ? h("span", { class: "fact-note", text: note }) : null);
   // the subjects themselves: the programme and the syllabus come before topics and videos
-  const yesNo = (v) => Number(v) > 0 ? badge(v + " ta", "ok", "check") : badge("Yo'q", "bad", "alert");
+  // a subject's one badge: a missing programme or syllabus is bad; then its topics' resources: all ok, some warn, none neutral
+  const subjectBadge = (x) => {
+    const miss = [n(x.programme) ? null : "dastur", n(x.syllabus) ? null : "sillabus"].filter(Boolean);
+    if (miss.length) return badge(capital(miss.join(", ")) + " yo'q", "bad", "alert");
+    const res = n(x.topic_resources), all = n(x.topics);
+    return all && res >= all ? badge("Tayyor", "ok", "check") : res ? badge("Jarayonda", "warn") : badge("Boshlanmagan");
+  };
+  const has = (v) => (n(v) ? "bor" + (n(v) > 1 ? " (" + n(v) + ")" : "") : "yo'q");
   const subjects = data.subjects || [];
   const subjectsCard = subjects.length ? h("section", { class: "card flush", "aria-labelledby": "subj-h" },
     h("header", { class: "lms-head" },
       h("div", {}, h("h2", { id: "subj-h", text: "Fanlar: dastur va sillabus" }), h("p", { class: "muted small", text: "Saytdagi «Pedagog fanlari» bo'yicha" })),
       h("a", { href: SITE + "/uqituvchi_fanlari.asp", target: "_blank", rel: "noopener", text: "Saytda ochish" })),
-    h("table", {},
+    h("table", { class: "lms-subjects cards-sm" },
       h("caption", { class: "sr-only", text: "Fanlar: dastur va sillabus" }),
-      h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Fan" }), h("th", { scope: "col", text: "Fan dasturi" }), h("th", { scope: "col", text: "Sillabus" }),
-        h("th", { scope: "col", class: "num", text: "Mavzular" }), h("th", { scope: "col", class: "num", text: "Mavzu resurslari" }))),
-      h("tbody", {}, subjects.map((x) => h("tr", {}, h("td", { text: x.name }), h("td", {}, yesNo(x.programme)), h("td", {}, yesNo(x.syllabus)),
-        h("td", { class: "num", text: x.topics || "0" }), h("td", { class: "num", text: x.topic_resources || "0" }))))),
+      h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Fan" }), h("th", { scope: "col", class: "num", text: "Resursli mavzular" }), h("th", { scope: "col", text: "Holat" }))),
+      h("tbody", {}, subjects.map((x) => h("tr", {},
+        h("td", { class: "w-title" }, h("span", { class: "strong" }, dot(x.name), x.name), h("small", { class: "item-note muted", text: "Fan dasturi " + has(x.programme) + " · sillabus " + has(x.syllabus) })),
+        label(h("td", { class: "num" }, of(n(x.topic_resources), n(x.topics), "mavzu")), "Resursli mavzular"),
+        label(h("td", {}, subjectBadge(x)), "Holat"))))),
     (data.subject_topics || []).map((st) => h("details", { class: "fold-line subject-topics" },
-      h("summary", { text: cleanText(st.subject) + " · " + st.plan + " · " + st.topics.length + " ta mavzu, " + st.topics.filter((x) => x.resource).length + " tasida resurs" }),
+      h("summary", {}, "Bu semestr mavzulari: " + cleanText(st.subject) + " · " + st.plan + " · ", of(st.topics.filter((x) => x.resource).length, st.topics.length, "mavzuda resurs")),
       st.topics.length ? h("ol", { class: "plain topic-list" }, st.topics.map((x) => h("li", {},
-        h("span", { class: "muted num", text: x.n }), h("span", { text: x.title }), x.type ? badge(x.type) : null, x.resource ? badge("Resurs", "ok", "check") : badge("Resurs yo'q"))))
+        h("span", { class: "muted num", text: x.n }), h("span", {}, x.title, x.type ? h("span", { class: "muted", text: " · " + x.type }) : null), x.resource ? badge("Resurs bor", "ok", "check") : badge("Resurs yo'q", "bad", "alert"))))
         : h("p", { class: "muted small", text: "Bu semestr uchun mavzu kiritilmagan." })))) : null;
+  // the monthly bonus's LMS video item is a semester item: its state once, in grey, under the head
+  const bonus = Lms.lmsBonus(lms, today());
+  const bonusLine = h("p", { class: "muted small lms-bonus" }, "Ustama, «LMS uchun video kontent»: ",
+    bonus.state === "approved" ? "bu semestr uchun yopildi." : bonus.state === "waiting" ? "tasdiqqa yuborilgan, saytda tasdiq kutilmoqda." : bonus.step + "/" + Lms.LMS_STEPS.length + " bosqich bajarilgan, keyingisi: " + Lms.LMS_STEPS[bonus.step].toLowerCase() + ".",
+    " ", h("a", { href: "#/ustama", text: "Ustama" }));
   const lmsBand = ((data.extra_load && data.extra_load.bands) || []).find((b) => /LMS|videodars/i.test(b.name));
   const bandNote = lmsBand ? h("p", { class: "notice-line warn" }, icon("alert"), h("span", {},
     "Video darslar qo'shimcha yuklamaga ham kiradi: «" + lmsBand.name + "» — " + lmsBand.limit + ", tasdiqlangan " + lmsBand.approved + ". ",
@@ -2703,7 +2738,8 @@ async function lmsView() {
       fact("/lms/modules/pending_submissions.asp", "Tekshirilmagan", String(n(lms.pending)), "topshiriq", n(lms.pending) ? "bad" : null),
       fact("/lms/modules/chat_teacher.asp", "Xabarlar", String(n(lms.unread)), "o'qilmagan", n(lms.unread) ? "bad" : null),
       fact("/lms/modules/dashboard.asp", "Yozilish so'rovlari", String(n(lms.requests)), lms.progress ? "o'rtacha o'zlashtirish " + lms.progress : null, n(lms.requests) ? "warn" : null),
-      fact("#/lms", "Video darslar", withVideo + " / " + allTopics.length, allTopics.length - withVideo ? allTopics.length - withVideo + " ta mavzuda yo'q" : "hammasida bor", withVideo < allTopics.length ? "warn" : null)),
+      fact("#/lms", "Video darslar", withVideo + "/" + allTopics.length, "mavzuda video bor", null)),
+    bonusLine,
     bandNote,
     subjectsCard,
     modules.length ? modules.map(moduleCard) : emptyState("book", "LMS da modul yo'q", "Saytda modul ochilgach, mavzulari va videolari shu yerda kuzatiladi.", siteLink("/lms/modules/modullar.asp", "Saytda ochish")));
@@ -2932,7 +2968,7 @@ async function monthsView() {
       case "lms":
         // a semester item: once approved it is closed until the semester ends
         if (!isNow) return line("Holati faqat joriy oy uchun saytdan o'qiladi.");
-        return lmsNow && lmsNow.state === "approved" ? line("Bu semestr uchun yopilgan: resurslar saytda tasdiqlangan.")
+        return lmsNow && lmsNow.state === "approved" ? line("Bu semestr uchun yopildi: resurslar saytda tasdiqlangan.")
           : lmsNow && lmsNow.state === "waiting" ? line("Tasdiqqa yuborilgan, saytda tasdiq kutilmoqda.") : null;
     }
     return waits;
