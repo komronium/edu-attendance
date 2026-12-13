@@ -553,7 +553,7 @@
   td.clip { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   td.topic { width: 100%; overflow-wrap: anywhere; }
   b.came { font-weight: var(--fw-semibold); }
-  b.came.low { color: var(--status-warning-fg); }
+  b.came.delta.neutral { color: var(--text-primary); }
   tr.group th { background: var(--bg-subtle); padding: 8px var(--s4); color: var(--text-muted); font-size: var(--t-xs); font-weight: var(--fw-semibold); border-top: 1px solid var(--border-subtle); }
   tbody:first-of-type > tr.group:first-child th { border-top: 0; }
   tr.link, tr.tap { cursor: pointer; }
@@ -809,9 +809,9 @@
   .big-count { display: block; font-size: 1.75rem; line-height: 1.08; font-weight: var(--fw-bold); letter-spacing: -.025em; }
   .big-count .muted { font-size: var(--t-sm); font-weight: var(--fw-medium); letter-spacing: 0; }
   .absent-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; max-height: 112px; overflow: auto; overscroll-behavior: contain; }
-  .absent-pill { min-height: 30px; padding: 3px 10px; gap: 5px; border-radius: var(--r-full); border: 1px solid var(--status-danger-border); background: var(--status-danger-bg); color: var(--status-danger-fg-soft); font-size: var(--t-micro); font-weight: var(--fw-medium); }
+  .absent-pill { min-height: 30px; padding: 3px 10px; gap: 5px; border-radius: var(--r-full); border: 1px solid var(--tone-bad-border); background: var(--tone-bad-bg); color: var(--tone-bad-fg); font-size: var(--t-micro); font-weight: var(--fw-medium); }
   .absent-pill .icon { width: 12px; height: 12px; stroke-width: 2.5; }
-  .absent-pill:hover { background: var(--status-success-bg); border-color: var(--status-success-border); color: var(--status-success-fg); }
+  .absent-pill:hover { background: var(--tone-ok-bg); border-color: var(--tone-ok-border); color: var(--tone-ok-fg); }
   .shortcut-hint { display: flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: wrap; color: var(--text-muted); font-size: var(--t-micro); font-weight: var(--fw-medium); padding-top: 10px; border-top: 1px solid var(--border-subtle); }
 
   .roster-find { position: sticky; top: var(--ctxbar-h); z-index: 10; padding-block: 6px var(--s3); margin-bottom: var(--s2); border-bottom: 1px solid var(--border-subtle); background: var(--bg-canvas); }
@@ -820,7 +820,7 @@
   .roster-search .icon { left: 10px; }
   .roster-search input { padding-left: 32px; padding-right: 8px; }
   .roster-bar .seg { padding: 3px 9px; }
-  .roster tr.hit td { background: var(--accent-soft); }
+  .roster tr.hit td { background: var(--bg-subtle); }
   .roster-none { height: 56px; text-align: center; }
   .roster .n { width: 38px; padding-right: 0; text-align: right; font-size: var(--t-micro); font-weight: var(--fw-medium); color: var(--text-muted); }
   .roster td { height: 42px; padding-block: 4px; }
@@ -857,12 +857,12 @@
     background: transparent;
     color: var(--text-muted);
   }
+  /* the marks (Keldi, Kelmadi, Topshirdi): the same tones as their badges on the other group pages */
+  .state .icon { stroke-width: 2.6; width: 14px; height: 14px; }
+  .state.ok { color: var(--tone-ok-fg); }
+  .state.bad { border-color: var(--tone-bad-border); background: var(--tone-bad-bg); color: var(--tone-bad-fg); font-weight: var(--fw-semibold); }
   .state:hover { background: var(--bg-hover); color: var(--text-primary); }
-  .state .icon { stroke-width: 2.6; width: 14px; height: 14px; color: var(--status-success-fg); }
-  tr.absent td, tr.absent:hover td { background: var(--status-danger-bg); }
-  tr.absent .strong { color: var(--status-danger-fg-soft); }
-  tr.absent .state, tr.absent .state:hover { background: var(--status-danger-solid); border-color: transparent; color: #FFFFFF; font-weight: var(--fw-semibold); }
-  tr.absent .state .icon { color: #FFFFFF; }
+  .state.bad:hover { background: var(--tone-bad-bg); border-color: var(--tone-bad-fg); color: var(--tone-bad-fg); }
   .roster-cols:not(.grading) .w-grade, .roster-cols:not(.grading) td:has(.grade) { display: none; }
   .grade { width: 64px; min-height: 32px; padding: 2px 6px; text-align: center; font-weight: var(--fw-semibold); border-color: var(--border-strong); background: var(--bg-surface); }
   .grade:hover, .grade:focus { border-color: var(--brand-fill); }
@@ -876,6 +876,7 @@
   .fold > .danger { margin-top: var(--s3); }
   .danger-zone { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-subtle); }
   .date-cell { display: inline-flex; align-items: baseline; gap: 8px; }
+  .debt-state { display: block; margin-top: 4px; }
 
   /* attendance trend strip & student profile hero */
   .att-trend { display: grid; gap: 14px; padding: 18px 22px; }
@@ -1447,7 +1448,7 @@
 
   /* ------------------------------------------------------------ retake inline oral questions & tasks */
   .seg.q-toggle { background: var(--bg-surface); border: 1px solid var(--border-subtle); }
-  .seg.q-toggle[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); box-shadow: none; }
+  .seg.q-toggle[aria-pressed="true"] { background: var(--bg-subtle); border-color: var(--border-strong); color: var(--text-primary); box-shadow: none; }
   tr.has-q > td { vertical-align: top; padding-top: 14px; padding-bottom: 14px; }
   tr.has-q > td.right { padding-top: 13px; }
   td.debt-topic { width: 100%; min-width: 300px; white-space: normal; }
@@ -1458,7 +1459,7 @@
   .q-item { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 8px; font-size: var(--t-xs); line-height: 1.42; color: var(--text-primary); }
   .q-text { overflow-wrap: anywhere; }
   .q-tag { display: inline-block; min-width: 56px; padding: 1px 6px; border-radius: var(--r-xs); background: var(--bg-surface); border: 1px solid var(--border-subtle); font-size: var(--t-micro); font-weight: var(--fw-semibold); line-height: 1.35; text-align: center; white-space: nowrap; }
-  .q-tag.q-oral { color: var(--accent); }
+  .q-tag.q-oral { color: var(--text-secondary); }
   .q-tag.q-task { color: var(--text-secondary); }
   .q-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 4px; }
   .q-meta { font-size: var(--t-micro); color: var(--text-muted); }
@@ -1695,7 +1696,19 @@
     table.cards-sm :is(td, th) { display: block; width: auto; min-width: 0; height: auto; padding: 0; border: 0; text-align: left; white-space: normal; background: none; }
     table.cards-sm td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 1px; color: var(--text-muted); font-size: var(--t-micro); font-weight: var(--fw-regular); white-space: nowrap; }
     table.cards-sm td.num { white-space: nowrap; }
+    table.cards-sm td.clip { max-width: none; width: auto; grid-column: 1 / -1; white-space: normal; overflow: visible; }
     table.cards-sm tr > :first-child { grid-column: 1 / -1; }
+    /* group pages: the name (or the date) heads the card; a debt's questions and its button take the full width */
+    table.students td.w-rate .rate { justify-content: flex-start; }
+    table.debts tbody tr { grid-template-columns: minmax(0, 1fr); }
+    table.debts td.right { text-align: left; }
+    table.debts td.right .button, table.debts td.right button { width: 100%; }
+    table.att-history tr > td.right { grid-column: 1 / -1; text-align: left; }
+    table.att-history tr.q-subrow { display: block; padding-top: 0; border-top: 0; }
+    table.att-history tr.q-subrow > td { display: block; }
+    table.lessons tr.group { display: block; padding: 8px 16px; background: var(--bg-subtle); }
+    table.lessons tr.group th { text-align: left; }
+    table.lessons td.topic { grid-column: 1 / -1; }
     /* LMS topics: number and title on one line, the video choice under them */
     table.lms-topics tbody tr { grid-template-columns: 28px minmax(0, 1fr) auto; }
     table.lms-topics td.w-n { grid-column: 1; text-align: left; }
