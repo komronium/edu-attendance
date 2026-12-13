@@ -113,7 +113,7 @@ const PAGE_CHECKS = `(() => {
   for (const k of Object.keys(out)) out[k] = [...new Set(out[k])];
   return out;
 })()`;
-const CLIP_CHECK = `[...document.querySelectorAll(".timetable .slot .state-line")].filter((s) => {
+const CLIP_CHECK = `[...document.querySelectorAll(".timetable .slot .badge")].filter((s) => {
   const slot = s.closest(".slot"), a = s.getBoundingClientRect(), b = slot.getBoundingClientRect();
   return s.scrollWidth > s.clientWidth + 1 || a.right > b.right + 0.5 || a.bottom > b.bottom + 0.5;
 }).map((s) => s.closest(".slot").getAttribute("aria-label") || s.textContent.trim())`;
@@ -182,10 +182,23 @@ const FLOWS = {
   async "fresh data is not unknown"() {
     await open("#/jadval");
     const out = [];
-    const unknown = await evaluate(`document.querySelectorAll(".state-line.unknown").length`);
+    const unknown = await evaluate(`document.querySelectorAll(".timetable .slot [data-st=unknown]").length`);
     if (unknown) out.push(unknown + " lessons marked unknown on fresh data");
     if (await evaluate(`!!document.querySelector(".age-line")`)) out.push("age line shown on fresh data");
-    if (!(await evaluate(`document.querySelectorAll(".state-line.ok").length`))) out.push("no site lesson shows as taken");
+    if (!(await evaluate(`document.querySelectorAll(".timetable .slot [data-st=taken]").length`))) out.push("no site lesson shows as taken");
+    return out;
+  },
+  // on a phone the week is a list of days, one of them open, and the grid is not drawn
+  async "timetable on a phone is a day list"() {
+    await open("#/jadval", { w: 390, h: 844 });
+    const r = await evaluate(`({ grid: !!document.querySelector(".timetable")?.offsetParent, days: document.querySelectorAll(".day-list .day").length,
+      open: document.querySelectorAll(".day-list details.day[open]").length, cards: document.querySelectorAll(".day-list details[open] .slot").length,
+      wide: document.documentElement.scrollWidth > innerWidth })`);
+    const out = [];
+    if (r.grid) out.push("the week grid is shown at 390px");
+    if (r.days < 5) out.push("day list has " + r.days + " days");
+    if (r.open !== 1 || !r.cards) out.push("expected one open day with lessons, got " + r.open + " open, " + r.cards + " cards");
+    if (r.wide) out.push("page scrolls sideways at 390px");
     return out;
   },
   // E2E-5, BUG-06: a session that ends while a sheet is being filled asks for the password in place
