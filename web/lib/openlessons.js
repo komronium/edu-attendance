@@ -27,18 +27,16 @@
     return null;
   }
 
-  const isOpenLessonItem = (title) => /ochiq dars/i.test(title || "");
+  const isOpenLessonItem = (title) => /ochiq dars/i.test(title || "") && !/jarima/i.test(title || "");
 
-  // the item's stages for the month: a stage is done when the teacher ticked up to it or the site shows it,
-  // and the count stops at the first stage that is neither. auto[n] marks a stage the site showed done.
+  // the item's stages for the month: the teacher's ticks, or as far as the latest stage the site shows, since
+  // the site cannot show a stage whose earlier ones were not done. auto[n] marks a stage the site showed done.
   function openLessonStep(steps, manual, list, month, t, over) {
     const mine = (list || []).filter((o) => (o.date || "").startsWith(month) && !/rad|bekor/i.test(o.status || ""));
     const held = mine.filter((o) => isHeld(o, t, over));
     const has = { announced: mine.length > 0, held: held.length > 0, report: held.some((o) => o.written) };
     const auto = (steps || []).map((s) => !!has[stageKind(s)]);
-    let step = 0;
-    while (step < auto.length && (step < (manual || 0) || auto[step])) step++;
-    return { step, auto };
+    return { step: Math.min(auto.length, Math.max(manual || 0, auto.lastIndexOf(true) + 1)), auto };
   }
 
   const OpenLessons = { isHeld, reportDue, stageKind, isOpenLessonItem, openLessonStep };

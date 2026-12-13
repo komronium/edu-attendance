@@ -46,24 +46,57 @@
   const isNbItem = (title) => /\bNB\b|qayta o.zlashtir/i.test(title || "");
   const isForeignItem = (title) => /xorijiy/i.test(title || "");
 
-  // starting stages, in the owner's words; each item's list can be edited on the page. The open lesson's
-  // "O'tildi", "Bayonnoma" and "Tizimga yuklandi" stages tick themselves from the site's open lessons.
+  // the two groups that get an extra one-hour mentor (ustoz-shogird) lesson each month: the owner's own
+  // course group, then another teacher's
+  const MENTOR_GROUPS = ["2-ATT-25", "1-ATT-25"];
+
+  // the monthly bonus items the owner has rules for, by the site's name; the fines that share a word are not them
+  function itemKind(title) {
+    const t = title || "";
+    if (/jarima|yuritilmasligi|o.tkazmaganlik/i.test(t)) return null;
+    if (isForeignItem(t)) return "foreign";
+    if (/ochiq dars/i.test(t)) return "open";
+    if (isNbItem(t)) return "nb";
+    if (/\bLMS\b/i.test(t)) return "lms";
+    if (/maqola/i.test(t)) return "article";
+    if (/shogird|shogirt/i.test(t)) return "mentor";
+    return null;
+  }
+
+  // the owner's stages for the items above; they are not edited on the page. The LMS item's are the site's,
+  // the same as LMS_STEPS in lms.js
+  const RULE_STEPS = {
+    open: ["Dars o'tildi", "Kuzatuvchi o'qituvchi qatnashdi", "Videoga olindi", "Bayonnoma yozildi (qo'lda)", "Rahbarlar imzoladi", "Tizimga yuklandi", "Lavhalar izoh bilan Telegram guruhiga tashlandi"],
+    foreign: ["Ochiq dars videosi montaj qilindi", "Kafedra mas'uliga berildi", "Instagramga qo'yildi", "4000+ ko'rish yig'ildi", "Havola Google Sheets jadvaliga qo'shildi"],
+    nb: ["Talabalar NB ni daftarda qayta topshirdi", "Maxsus jadval to'ldirildi (manba: qarzlar ro'yxati)", "Rahbariyat ko'rib chiqdi"],
+    article: ["Yozildi", "Jurnalga topshirildi", "Chop etildi", "Tizimga mahalliy OAK maqola sifatida yuklandi"],
+    mentor: MENTOR_GROUPS.map((g) => g + ": ustoz-shogird darsi o'tildi (75%+)"),
+    lms: ["Semestrning barcha mavzulari yaratildi", "Har mavzuga video olindi", "Tasdiqqa yuborildi", "Tizimda tasdiqlandi"],
+  };
+
+  // starting stages, in the owner's words; an item without rules can have its list edited on the page
   function defaultSteps(title) {
-    if (/maqola/i.test(title)) return ["Yozildi", "Topshirildi", "Tizimga yuklandi"];
-    if (/ochiq dars/i.test(title)) return ["Rejalashtirildi", "O'tildi: kuzatuvchi o'qituvchi kirdi, videoga olindi", "Bayonnoma yozildi", "Mudirlar imzoladi", "Tizimga yuklandi", "Lavhalar yozuv bilan Telegram guruhiga tashlandi"];
-    if (isForeignItem(title)) return ["Ochiq dars videosi montaj qilindi", "Kafedra mas'uliga berildi", "Instagramga qo'yildi, havola olindi", "4000+ ko'rish yig'ildi", "Havola Google Sheets'ga qo'shildi"];
-    if (isNbItem(title)) return ["Talabalar NB ni daftarda topshirdi", "Maxsus jadval (sheets) to'ldirildi", "Rahbariyatga topshirildi"];
+    const kind = itemKind(title);
+    if (kind) return RULE_STEPS[kind];
     if (/kontent/i.test(title)) return ["Tayyorlandi", "Tizimga yuklandi"];
     if (/metod/i.test(title)) return ["Tayyorlandi", "Joriy etildi", "Joylashtirildi"];
     if (/shogird|shogirt/i.test(title)) return ["Rejalashtirildi", "Bajarildi", "Tizimga yuklandi"];
     return [];
   }
 
+  // the stages the page shows: the rules' for the owner's items, else the saved list or the default
+  const stepsFor = (title, custom) => itemKind(title) ? defaultSteps(title) : (custom || {})[title] ?? defaultSteps(title);
+
   // one line under an item on the Ustama page: what the owner said it takes; "" for the rest
   function itemNote(title) {
-    if (/ochiq dars/i.test(title)) return "Oyiga 1 ta ochiq dars yetadi.";
-    if (isForeignItem(title)) return "O'sha ochiq dars videosidan. Havola qo'shilgach, universitet ko'rib chiqadi.";
-    if (isNbItem(title)) return "Jadvalni muddatga yaqin to'ldiring: shu kungacha yana NB kelishi mumkin.";
+    switch (itemKind(title)) {
+      case "open": return "Oyiga 1 ta ochiq dars yetadi.";
+      case "foreign": return "O'sha ochiq dars videosidan. Havola qo'shilgach, universitet ko'rib chiqadi.";
+      case "nb": return "ATT guruhlari NB ni daftarda topshiradi, tizimga kiritilmaydi. Jadval oy oxiriga yaqin to'ldiriladi: shu kungacha yana NB kelishi mumkin.";
+      case "article": return "Tizimga yuklangan 1 ta mahalliy OAK maqola joriy va keyingi oyga hisoblanadi.";
+      case "mentor": return "Har guruhga oyiga 1 soat, talabalarning 75%+ qatnashishi kerak. +5% uchun ikkalasi; bittasi ham o'tilmasa −5%.";
+      case "lms": return "Semestrlik band: semestr resurslari videolari bilan tasdiqlansa, semestr oxirigacha har oy bajarilgan.";
+    }
     return "";
   }
 
@@ -72,6 +105,6 @@
 
   const SKIPPED = -1;   // a progress value: the item cannot be done this month
 
-  const Rules = { COURSE, HOURS_PER_PARA, canonSubject, fmtRoom, fmtType, isSirtqi, normTitle, sameWork, plainName, workSteps, defaultSteps, isNbItem, isForeignItem, itemNote, GRADED_BY_OTHERS, SKIPPED };
+  const Rules = { COURSE, HOURS_PER_PARA, canonSubject, fmtRoom, fmtType, isSirtqi, normTitle, sameWork, plainName, workSteps, defaultSteps, stepsFor, itemKind, MENTOR_GROUPS, isNbItem, isForeignItem, itemNote, GRADED_BY_OTHERS, SKIPPED };
   if (typeof module !== "undefined" && module.exports) module.exports = Rules; else root.Rules = Rules;
 })(typeof self !== "undefined" ? self : this);

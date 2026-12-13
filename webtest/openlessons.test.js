@@ -39,9 +39,9 @@ test("the bonus item's stages follow the site, the teacher's ticks fill what the
   const dec = O.openLessonStep(steps, 0, list, "2026-12", "2026-12-12");
   assert.equal(dec.step, 2);
   assert.deepEqual(dec.auto, [true, true, false, false, false]);
-  // a tick that reaches Telegram lets the site carry on once the report is written
+  // the report on the site carries the count past the stages before it, the teacher's own included
   const written = list.map((o) => o.code === "1354523" ? { ...o, written: true } : o);
-  assert.equal(O.openLessonStep(steps, 0, written, "2026-12", "2026-12-12").step, 2);
+  assert.equal(O.openLessonStep(steps, 0, written, "2026-12", "2026-12-12").step, 5);
   assert.equal(O.openLessonStep(steps, 3, written, "2026-12", "2026-12-12").step, 5);
   // the teacher's own ticks are never taken back
   assert.equal(O.openLessonStep(steps, 4, [], "2026-12", "2026-12-12").step, 4);
@@ -53,14 +53,14 @@ test("the bonus item's stages follow the site, the teacher's ticks fill what the
   assert.equal(O.openLessonStep(steps, 0, ahead, "2027-01", "2027-01-05").step, 1);
 });
 
-test("the default open-lesson stages: the site ticks all but the teacher's own (observer note aside) and Telegram", () => {
+test("the default open-lesson stages: the site shows held and the report, the rest are the teacher's", () => {
   const R = require("../web/lib/rules.js");
   const steps = R.defaultSteps("Ochiq dars o'tkazish");
-  assert.deepEqual(steps.map(O.stageKind), ["announced", "held", "report", "report", "report", null]);
-  // held, report not written: up to "O'tildi"
-  assert.equal(O.openLessonStep(steps, 0, list, "2026-12", "2026-12-12").step, 2);
+  assert.deepEqual(steps.map(O.stageKind), ["held", null, null, "report", "report", "report", null]);
+  // held, report not written: only "Dars o'tildi"
+  assert.equal(O.openLessonStep(steps, 0, list, "2026-12", "2026-12-12").step, 1);
   // the report on the site means it was written, signed and uploaded; the Telegram clips stay the teacher's
   const written = list.map((o) => o.code === "1354523" ? { ...o, written: true } : o);
-  assert.equal(O.openLessonStep(steps, 0, written, "2026-12", "2026-12-12").step, 5);
-  assert.equal(O.openLessonStep(steps, 6, written, "2026-12", "2026-12-12").step, 6);
+  assert.equal(O.openLessonStep(steps, 0, written, "2026-12", "2026-12-12").step, 6);
+  assert.equal(O.openLessonStep(steps, 7, written, "2026-12", "2026-12-12").step, 7);
 });

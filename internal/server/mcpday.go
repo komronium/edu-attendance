@@ -507,13 +507,30 @@ func (in *dayInputs) bonusOpen(p pendingInputs) (count, days int) {
 	}
 	ticked, skipped := map[string]bool{}, map[string]bool{}
 	for _, m := range p.marks {
-		if m.Period == month {
+		if m.Period == month && itemKind(m.Item) != "lms" { // the LMS item is the site's alone
 			ticked[m.Item] = true
 		}
 	}
 	for _, pr := range p.progress {
-		if pr.Period == month && pr.Step == skippedStep {
+		if pr.Period == month && pr.Step == skippedStep && itemKind(pr.Item) != "mentor" { // mentor lessons can always be held
 			skipped[pr.Item] = true
+		}
+	}
+	// what the site settles: an article of this month or the last, the LMS approved for the semester
+	if template != nil {
+		var papers []oxu.Paper
+		var lms *oxu.LMS
+		if in.data != nil {
+			if in.data.KPI != nil {
+				papers = in.data.KPI.Papers
+			}
+			lms = in.data.LMS
+		}
+		covered, approved := articleCovers(papers, month), lmsApproved(lms, in.t)
+		for _, i := range template.Items {
+			if k := itemKind(i.Title); (k == "article" && covered) || (k == "lms" && approved) {
+				ticked[i.Title] = true
+			}
 		}
 	}
 	if template != nil {
@@ -525,6 +542,114 @@ func (in *dayInputs) bonusOpen(p pendingInputs) (count, days int) {
 	}
 	d, _ := parseDay(in.t)
 	return count, bonusDueDay - d.Day()
+}
+
+var (
+	fineRe     = regexp.MustCompile(`(?i)jarima|yuritilmasligi|o.tkazmaganlik`)
+	foreignRe  = regexp.MustCompile(`(?i)xorijiy`)
+	openRe     = regexp.MustCompile(`(?i)ochiq dars`)
+	nbRe       = regexp.MustCompile(`(?i)\bNB\b|qayta o.zlashtir`)
+	lmsRe      = regexp.MustCompile(`(?i)\bLMS\b`)
+	articleRe  = regexp.MustCompile(`(?i)maqola`)
+	mentorRe   = regexp.MustCompile(`(?i)shogird|shogirt`)
+	localOAK   = regexp.MustCompile(`(?i)mahalliy\s+OAK\s+maqola`)
+	termGroup  = regexp.MustCompile(`\b[A-Z]*\d*-[A-Z]+-(\d{2})\b`)
+	termNumber = regexp.MustCompile(`(?i)(\d+)\s*-\s*semestr`)
+)
+
+// itemKind is itemKind in rules.js: the bonus items the owner has rules for.
+func itemKind(title string) string {
+	switch {
+	case fineRe.MatchString(title):
+		return ""
+	case foreignRe.MatchString(title):
+		return "foreign"
+	case openRe.MatchString(title):
+		return "open"
+	case nbRe.MatchString(title):
+		return "nb"
+	case lmsRe.MatchString(title):
+		return "lms"
+	case articleRe.MatchString(title):
+		return "article"
+	case mentorRe.MatchString(title):
+		return "mentor"
+	}
+	return ""
+}
+
+func nextMonth(key string) string {
+	y, _ := strconv.Atoi(key[:4])
+	m, _ := strconv.Atoi(key[5:7])
+	if m == 12 {
+		return strconv.Itoa(y+1) + "-01"
+	}
+	return strconv.Itoa(y) + "-" + strconv.Itoa(100 + m + 1)[1:]
+}
+
+// articleCovers is articleCover in ustama.js: a local OAK article uploaded this month or the month before.
+func articleCovers(papers []oxu.Paper, month string) bool {
+	for _, p := range papers {
+		if localOAK.MatchString(p.Band) && len(p.Date) >= 7 && (p.Date[:7] == month || nextMonth(p.Date[:7]) == month) {
+			return true
+		}
+	}
+	return false
+}
+
+// currentTerm and termOf are the same in lms.js: autumn is September to January, named by its year.
+func currentTerm(t string) string {
+	y, _ := strconv.Atoi(t[:4])
+	m, _ := strconv.Atoi(t[5:7])
+	switch {
+	case m >= 9:
+		return strconv.Itoa(y) + "-kuz"
+	case m == 1:
+		return strconv.Itoa(y-1) + "-kuz"
+	}
+	return strconv.Itoa(y-1) + "-bahor"
+}
+
+func termOf(title string) string {
+	g, n := termGroup.FindStringSubmatch(title), termNumber.FindStringSubmatch(title)
+	if g == nil || n == nil {
+		return ""
+	}
+	yy, _ := strconv.Atoi(g[1])
+	sem, _ := strconv.Atoi(n[1])
+	half := "-bahor"
+	if sem%2 == 1 {
+		half = "-kuz"
+	}
+	return strconv.Itoa(2000+yy+(sem-1)/2) + half
+}
+
+// lmsApproved is lmsBonus(...).state === "approved" in lms.js: every topic of this semester's modules made,
+// with its video, and approved.
+func lmsApproved(lms *oxu.LMS, t string) bool {
+	if lms == nil {
+		return false
+	}
+	now, any := currentTerm(t), false
+	for _, m := range lms.Modules {
+		if m.State == "del" {
+			continue
+		}
+		if term := termOf(m.Title); term != "" && term != now {
+			continue
+		}
+		plan, _ := strconv.Atoi(m.Plan)
+		if plan <= 0 || len(m.TopicList) < plan {
+			return false
+		}
+		for _, x := range m.TopicList {
+			any = true
+			if !x.Video || x.State != "approved" {
+				return false
+			}
+		}
+	}
+	return any
 }
 
 func lessonLine(l mcpLesson) string {

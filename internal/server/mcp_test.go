@@ -423,6 +423,18 @@ func TestMCPMirrorsPageRules(t *testing.T) {
 			t.Errorf("rules.js no longer has %s; update mcpday.go to match", re)
 		}
 	}
+	for file, res := range map[string][]string{
+		"lib/rules.js":  {`/jarima|yuritilmasligi|o.tkazmaganlik/i`, `/\bLMS\b/i`, `/shogird|shogirt/i`},
+		"lib/ustama.js": {`/mahalliy\s+OAK\s+maqola/i`, `itemKind(p.item) !== "mentor"`},
+		"lib/lms.js":    {`/\b[A-Z]*\d*-[A-Z]+-(\d{2})\b/`, `/(\d+)\s*-\s*semestr/i`, `m >= 9 ? y + "-kuz"`},
+	} {
+		src := read(file)
+		for _, re := range res {
+			if !strings.Contains(src, re) {
+				t.Errorf("%s no longer has %s; update the bonus item rules in mcpday.go to match", file, re)
+			}
+		}
+	}
 	if !strings.Contains(read("lib/ustama.js"), fmt.Sprintf("const DUE_DAY = %d;", bonusDueDay)) {
 		t.Error("DUE_DAY in ustama.js differs from bonusDueDay in mcpday.go")
 	}
@@ -467,5 +479,43 @@ func TestBonusDueBy20th(t *testing.T) {
 	}
 	if got := bonusDue("2026-01-03"); got != "20-yanvar" {
 		t.Errorf("bonusDue = %q", got)
+	}
+}
+
+// bonusOpen reads the items as the Ustama page does (Ustama.effectiveMarks and ustamaOpen in ustama.js):
+// last month's article covers this one, the LMS item is approved on the site or not at all, and the
+// mentor lessons cannot be put aside.
+func TestBonusOpenFollowsItemRules(t *testing.T) {
+	item := func(title string) oxu.KPIItem { return oxu.KPIItem{Title: title, Max: "5", Min: "0"} }
+	const (
+		article = "Maqola"
+		lms     = "LMS dasturi uchun sifatli video kontentlar"
+		mentor  = "(Ustoz-shogirt) talaba shaxsiy rivojlanishi/O'qituvchilar o'rtasida ustoz-shogird hamkorligi"
+		nb      = "NB platforma uchun kontentlar"
+	)
+	module := func(state string) []oxu.LMSModule {
+		return []oxu.LMSModule{{ID: "1", Title: "Fan (S1-ATT-24) (5-semestr)", State: "faol", Plan: "1", TopicList: []oxu.LMSTopic{{N: "1", State: state, Video: true}}},
+			// next semester's module does not count
+			{ID: "2", Title: "Fan (kechki) K1-ATT-25 4-semestr", State: "draft", TopicList: []oxu.LMSTopic{{N: "1", State: "draft"}}}}
+	}
+	data := &oxu.Data{
+		Periods: []oxu.KPIPeriod{{Label: "2026 — Noyabr", Items: []oxu.KPIItem{item("Ochiq dars"), item(article), item(lms), item(mentor), item(nb), {Title: "Ochiq dars (jarima)", Max: "0", Min: "-5"}}}},
+		KPI:     &oxu.KPI{Papers: []oxu.Paper{{Title: "B", Band: "Mahalliy OAK maqola", Date: "2026-11-24", Status: "Tasdiqlandi"}}},
+		LMS:     &oxu.LMS{Modules: module("approved")},
+	}
+	in := &dayInputs{t: "2026-12-13", now: "09:00", data: data}
+	p := pendingInputs{progress: []store.KPIProgress{{Period: "2026-12", Item: mentor, Step: -1}, {Period: "2026-12", Item: nb, Step: -1}}}
+	if n, _ := in.bonusOpen(p); n != 2 { // the open lesson and the mentor lessons
+		t.Errorf("approved LMS, November article: %d open, want 2", n)
+	}
+	data.LMS.Modules = module("review")
+	p.marks = []store.KPIMark{{Period: "2026-12", Item: lms}}
+	if n, _ := in.bonusOpen(p); n != 3 {
+		t.Errorf("LMS waiting for approval, ticked by hand: %d open, want 3", n)
+	}
+	in.t = "2027-01-05"
+	p.marks = nil
+	if n, _ := in.bonusOpen(p); n != 5 { // January: the November article no longer counts, and nothing is skipped
+		t.Errorf("January: %d open, want 5", n)
 	}
 }
