@@ -211,6 +211,7 @@ function miniColumns(items, opts = {}) {
       ? h("a", { class: "mcol" + (x.active ? " is-active" : ""), href: x.href, title: x.title || null, "aria-label": x.ariaLabel || x.title || x.label }, kids)
       : h("div", { class: "mcol" + (x.active ? " is-active" : ""), title: x.title || null }, kids));
   }
+  requestAnimationFrame(() => { box.scrollLeft = box.scrollWidth; });   // on a phone the chart scrolls; the newest column shows first
   return box;
 }
 function themeThumb(mode) {
@@ -416,6 +417,7 @@ async function refreshBadge() {
     const { owed } = thisSemester(await api("GET", "/api/retakes"));
     badge.textContent = String(owed);
     badge.hidden = !owed;
+    navName("group", COURSE.group, owed, "qarz");
     syncSubnavBadge("owed", owed);
   } catch (err) { badge.hidden = true; }
   refreshNotes();
@@ -455,6 +457,12 @@ document.getElementById("quick-sync")?.addEventListener("click", async (e) => {
 /* ------------------------------------------------------------ sidebar navigation */
 const PAGE_TITLES = { home: "Bugun", inbox: "Kutayotgan", schedule: "Jadval", load: "Yuklama", kpi: "Ilmiy KPI", lms: "LMS", months: "Ustama", group: COURSE.group, notes: "Bildirishnomalar", settings: "Sozlamalar" };
 document.getElementById("course-name").textContent = COURSE.group;   // the nav link for the course is named by its group
+// On the rail and the phone bar a nav link shows only its icon (and a count), so its name is spoken from aria-label, count included.
+function navName(nav, name, count, what) {
+  const a = document.querySelector('.side-nav a[data-nav="' + nav + '"]');
+  if (a) a.setAttribute("aria-label", count ? name + ", " + count + " ta " + what : name);
+}
+navName("group", COURSE.group);
 function crumbTitle(hash, nav) {
   if (/^#\/(?:reja|jadval\/royxat)$/.test(hash)) return "Jadval / Ro'yxat";
   if (/^#\/(?:guruh\/talabalar|talabalar)$/.test(hash)) return COURSE.group + " / Talabalar";
@@ -506,11 +514,34 @@ function subnav(hash) {
       return h("a", { href, "aria-current": re.test(hash) ? "page" : null }, text, badge);
     }));
 }
+/* The phone bar keeps four sections and puts the rest under one "Yana" menu. Its buttons stand in for the
+   bar's own search, sync and theme buttons, which the phone bar has no room for. */
+const moreBtn = document.getElementById("more-btn"), moreMenu = document.getElementById("more-menu");
+function setMore(open, focusBack) {
+  moreMenu.hidden = !open;
+  moreBtn.setAttribute("aria-expanded", String(open));
+  if (open) {
+    moreMenu.querySelectorAll("[data-proxy]").forEach((b) => { b.hidden = !!document.getElementById(b.dataset.proxy)?.hidden; });
+    const dark = document.documentElement.dataset.theme === "dark";
+    document.getElementById("more-theme").textContent = dark ? "Kunduzgi rejim" : "Tungi rejim";
+  } else if (focusBack) moreBtn.focus();
+}
+moreBtn.addEventListener("click", () => setMore(moreMenu.hidden));
+moreMenu.addEventListener("click", (e) => {
+  const item = e.target.closest("a, button");
+  if (!item) return;
+  setMore(false);
+  if (item.dataset.proxy) document.getElementById(item.dataset.proxy)?.click();
+});
+document.addEventListener("click", (e) => { if (!moreMenu.hidden && !e.target.closest(".more")) setMore(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !moreMenu.hidden) setMore(false, true); });
+window.addEventListener("hashchange", () => setMore(false));
 const navProgress = document.getElementById("nav-progress");
 async function inboxBadge() {
   try {
     const { urgent } = await dayModel(), badge = document.getElementById("inbox-badge");
     badge.textContent = String(urgent.length); badge.hidden = !urgent.length;
+    navName("inbox", "Kutayotgan", urgent.length, "shoshilinch");
   } catch (err) { /* the page itself says what went wrong */ }
 }
 async function route() {
@@ -519,9 +550,10 @@ async function route() {
     const m = re.exec(hash);
     if (!m) continue;
     document.body.dataset.nav = nav;
-    document.querySelectorAll(".side-nav a, .side-sys a, .context-bar a[data-nav]").forEach((a) => {
+    document.querySelectorAll(".side-nav a, .side-sys a, .context-bar a[data-nav], .more-menu a[data-nav]").forEach((a) => {
       if (a.dataset.nav === nav) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
+    moreBtn.classList.toggle("is-current", !!document.querySelector('.more-menu a[aria-current="page"]'));
     const ctxPage = document.getElementById("ctx-page");
     if (ctxPage) ctxPage.textContent = crumbTitle(hash, nav);
     document.title = (PAGE_TITLES[nav] ? PAGE_TITLES[nav] + " · " : "") + "ustoz";
@@ -1524,7 +1556,7 @@ function openPlan(e, after, sessions) {
   const drawItems = () => list.replaceChildren(...p.items.map((x, i) => {
     const text = h("input", { value: x.text, maxlength: "200", autocomplete: "off", "aria-label": (i + 1) + "-band" });
     text.addEventListener("input", () => { x.text = text.value; });
-    const tick = over ? h("input", { type: "checkbox", checked: x.done, "aria-label": x.text + ": o'tildi", onchange: (ev) => { x.done = ev.target.checked; } }) : h("span", { class: "plan-n", text: (i + 1) + "." });
+    const tick = over ? h("label", { class: "check-hit" }, h("input", { type: "checkbox", checked: x.done, "aria-label": x.text + ": o'tildi", onchange: (ev) => { x.done = ev.target.checked; } })) : h("span", { class: "plan-n", text: (i + 1) + "." });
     return h("li", {}, tick, text, h("button", { type: "button", class: "icon-btn", "aria-label": x.text + " bandini o'chirish", onclick: () => { p.items.splice(i, 1); drawItems(); itemIn.focus(); } }, icon("x")));
   }));
   const itemIn = h("input", { maxlength: "200", autocomplete: "off", placeholder: p.items.length ? "Yana band, Enter" : "Nima o'tasiz? Har birini Enter bilan qo'shing", "aria-label": "Yangi band" });
@@ -1736,7 +1768,7 @@ async function plansView(mode) {
           isDone ? icon("check") : isNext ? icon("forward") : h("span", { class: "syl-dot", "aria-hidden": "true" }),
           h("span", { class: "syl-num mono", text: num }),
           h("span", { class: "syl-txt", text: cleanText(topic) }),
-          isNext ? h("span", { class: "syl-next-tag", text: "Keyingi" }) : null);
+          isNext ? h("span", { class: "syl-next-tag" }, badge("Keyingi")) : null);
       })));
   }).filter(Boolean);
 
@@ -2938,7 +2970,7 @@ async function monthsView() {
     box.addEventListener("change", async () => {
       if (await act(() => api("PUT", "/api/kpi-marks", { period: month, item: i.title, done: box.checked }))) monthsView(); else box.checked = !box.checked;
     });
-    return box;
+    return h("label", { class: "check-hit" }, box);   // a 44px place to tap round the 24px box
   };
   const actions = (i) => {
     if (graded(i)) return null;
@@ -3347,7 +3379,7 @@ function focusDeck(m, day, dayDate, open) {
   const room = cleanText(site ? fmtRoom(open.lesson.room) : COURSE.room);
   const plan = planOf(open);
   const dayTag = open.date === m.t ? "Bugun" : capital(relDay(open.date) || longDay(open.date));
-  const statusChip = running ? h("span", { class: "spot-badge is-live" }, icon("clock"), "Hozir o'tilmoqda")
+  const statusChip = running ? h("span", { class: "spot-badge is-next" }, icon("clock"), "Hozir o'tilmoqda")
     : s && !s.finished_at ? h("span", { class: "spot-badge is-warn" }, icon("alert"), "Davomat tugatilmagan")
     : missed ? h("span", { class: "spot-badge is-bad" }, icon("alert"), "Davomat olinmagan")
     : h("span", { class: "spot-badge is-next" }, icon("clock"), "Keyingi dars");
