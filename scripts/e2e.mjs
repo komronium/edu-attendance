@@ -201,6 +201,21 @@ const FLOWS = {
     if (r.wide) out.push("page scrolls sideways at 390px");
     return out;
   },
+  // no page scrolls sideways on a phone, in either theme; the demo carries the long names and the six-month
+  // history that once pushed Ustama and Mavzular wider than the screen
+  async "no page scrolls sideways on a phone"() {
+    const out = [];
+    for (const w of [360, 390]) for (const dark of [false, true]) for (const r of ROUTES) {
+      await open(r, { w, h: 800, dark });
+      const sw = await evaluate(`document.documentElement.scrollWidth`);
+      if (sw > w) out.push(`${r} at ${w}px${dark ? " dark" : ""}: ${sw}px wide`);
+    }
+    await open("#/guruh/mavzular", { w: 390, h: 800 });
+    if (!(await evaluate(`!!document.querySelector(".no-list-card button")`))) out.push("demo has no subject without a topic list on Mavzular");
+    await open("#/ustama", { w: 390, h: 800 });
+    if ((await evaluate(`document.querySelectorAll(".ustama-hist .mcol").length`)) < 6) out.push("demo has fewer than six months in the Ustama history");
+    return out;
+  },
   // the phone bar is one row of named icons; the other sections, search and theme are under "Yana"
   async "phone bar is one row with a Yana menu"() {
     const out = [];
@@ -210,12 +225,14 @@ const FLOWS = {
         const bar = [...document.querySelectorAll(".sidebar a, .sidebar button, .context-bar a, .context-bar button")].filter((el) => el.offsetParent && el.getBoundingClientRect().width);
         const mids = bar.map((el) => { const b = el.getBoundingClientRect(); return b.top + b.height / 2; });
         return { rows: Math.max(...mids) - Math.min(...mids) > 12 ? 2 : 1, small: bar.filter((el) => { const b = el.getBoundingClientRect(); return b.width < 44 || b.height < 44; }).length,
-          unnamed: bar.filter((el) => !(el.getAttribute("aria-label") || el.textContent.trim())).length, wide: document.documentElement.scrollWidth > innerWidth };
+          unnamed: bar.filter((el) => !(el.getAttribute("aria-label") || el.textContent.trim())).length, wide: document.documentElement.scrollWidth > innerWidth,
+          clipped: [".sidebar", ".context-bar"].some((q) => { const e = document.querySelector(q); return e.scrollWidth > e.clientWidth + 1; }) };
       })()`);
       if (r.rows !== 1) out.push(w + "px: the bar takes more than one row");
       if (r.small) out.push(w + "px: " + r.small + " bar control(s) under 44px");
       if (r.unnamed) out.push(w + "px: " + r.unnamed + " bar control(s) without a name");
       if (r.wide) out.push(w + "px: page scrolls sideways");
+      if (r.clipped) out.push(w + "px: the bar is cut off at its edge");
     }
     await evaluate(`document.getElementById("more-btn").click()`);
     await sleep(150);
