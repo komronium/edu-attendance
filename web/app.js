@@ -2842,8 +2842,8 @@ async function monthsView() {
     }
   };
   // one badge per item (web/UI-RULES.md 1): done is ok, under way warn, not started neutral; an item still open
-  // with under three days to the 20th (or past it) is bad. What else is known goes to the grey lines under the name.
-  const dueSoon = () => isNow && left && left.days < 3;
+  // with three days or less to the 20th (or past it), as on Bugun, is bad. What else is known goes to the grey lines under the name.
+  const dueSoon = () => isNow && left && left.days <= 3;
   const isDone = (i) => ticked.has(i.title) || (kind(i) === "lms" && !!lmsNow && lmsNow.state === "approved")
     || (kind(i) === "article" && !!cover) || (kind(i) === "mentor" && mentor(i).count === MENTOR_GROUPS.length);
   const isStarted = (i) => kind(i) === "mentor" ? mentor(i).count > 0 : (kind(i) === "lms" && !!lmsNow && lmsNow.state === "waiting") || stepNow(i) > 0;
@@ -2956,7 +2956,7 @@ async function monthsView() {
     : doable.length && doneCount === doable.length ? "Mening hamma bandlarim bajarilgan" : doable.length - doneCount + " ta band ochiq";
   const dueLine = left ? (() => {
     const when = left.days < 0 ? "muddati o'tdi" : left.days === 0 ? "bugun" : left.days === 1 ? "ertaga" : left.days + " kun qoldi";
-    const tone = !left.count ? "neutral" : left.days < 3 ? "bad" : "neutral";
+    const tone = !left.count ? "neutral" : left.days <= 3 ? "bad" : "neutral";
     return h("p", { class: "due-line " + tone, role: tone === "bad" ? "alert" : null }, tone === "bad" ? icon("alert") : null, h("span", { class: "num", text: dueDate() + " · " + when }));
   })() : null;
   const shownScore = onSite ? approved : pending;
