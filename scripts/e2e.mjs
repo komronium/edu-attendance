@@ -201,6 +201,33 @@ const FLOWS = {
     if (r.wide) out.push("page scrolls sideways at 390px");
     return out;
   },
+  // the phone bar is one row of named icons; the other sections, search and theme are under "Yana"
+  async "phone bar is one row with a Yana menu"() {
+    const out = [];
+    for (const w of [360, 390]) {
+      await open("#/", { w, h: 800 });
+      const r = await evaluate(`(() => {
+        const bar = [...document.querySelectorAll(".sidebar a, .sidebar button, .context-bar a, .context-bar button")].filter((el) => el.offsetParent && el.getBoundingClientRect().width);
+        const mids = bar.map((el) => { const b = el.getBoundingClientRect(); return b.top + b.height / 2; });
+        return { rows: Math.max(...mids) - Math.min(...mids) > 12 ? 2 : 1, small: bar.filter((el) => { const b = el.getBoundingClientRect(); return b.width < 44 || b.height < 44; }).length,
+          unnamed: bar.filter((el) => !(el.getAttribute("aria-label") || el.textContent.trim())).length, wide: document.documentElement.scrollWidth > innerWidth };
+      })()`);
+      if (r.rows !== 1) out.push(w + "px: the bar takes more than one row");
+      if (r.small) out.push(w + "px: " + r.small + " bar control(s) under 44px");
+      if (r.unnamed) out.push(w + "px: " + r.unnamed + " bar control(s) without a name");
+      if (r.wide) out.push(w + "px: page scrolls sideways");
+    }
+    await evaluate(`document.getElementById("more-btn").click()`);
+    await sleep(150);
+    const items = await evaluate(`[...document.querySelectorAll("#more-menu a, #more-menu button")].filter((el) => el.offsetParent).map((el) => el.textContent.trim())`);
+    for (const want of ["Yuklama", "Ustama", "Ilmiy KPI", "LMS", "Hujjatlar", "Sozlamalar", "Qidirish", "Chiqish"]) if (!items.includes(want)) out.push("Yana menu has no " + want);
+    await evaluate(`[...document.querySelectorAll("#more-menu a")].find((a) => a.textContent.trim() === "Ustama").click()`);
+    await sleep(600);
+    if ((await evaluate(`location.hash`)) !== "#/ustama") out.push("Yana menu link did not navigate");
+    if (!(await evaluate(`document.getElementById("more-menu").hidden`))) out.push("Yana menu stays open after navigating");
+    if (!(await evaluate(`document.getElementById("more-btn").classList.contains("is-current")`))) out.push("Yana not marked when its page is open");
+    return out;
+  },
   // E2E-5, BUG-06: a session that ends while a sheet is being filled asks for the password in place
   async "session ends in place"() {
     const port2 = appPort + 2, base2 = `http://127.0.0.1:${port2}`;
