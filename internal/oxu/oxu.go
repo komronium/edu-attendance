@@ -60,6 +60,13 @@ type Lesson struct {
 	URL     string `json:"url"` // path of the lesson's attendance page on the site
 }
 
+// Independent reports an independent-study para (mustaqil ta'lim): the site's lesson type reads
+// "Mustaqil talim" (schedule and unsaved list alike, synced 2026-12-14). No attendance is taken in it
+// and its hours count nowhere, though the site lists it as unsaved. web/lib/rules.js isIndependent says the same.
+func (l Lesson) Independent() bool { return independentRe.MatchString(l.Type) }
+
+var independentRe = regexp.MustCompile(`(?i)mustaqil`)
+
 // LoadItem is one line of the teaching load.
 type LoadItem struct {
 	Group    string `json:"group"`

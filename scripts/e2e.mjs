@@ -188,6 +188,25 @@ const FLOWS = {
     if (!(await evaluate(`document.querySelectorAll(".timetable .slot [data-st=taken]").length`))) out.push("no site lesson shows as taken");
     return out;
   },
+  // an independent-study para (the site's type "Mustaqil talim") stays on the timetable with a neutral badge,
+  // and is never missing attendance, though the site lists it as unsaved
+  async "independent study has no attendance"() {
+    await open("#/jadval");
+    const r = await evaluate(`(() => {
+      const slots = [...document.querySelectorAll(".timetable .slot")].filter((s) => s.querySelector("[data-st=independent]"));
+      const rows = [...document.querySelectorAll(".missing tr")].map((tr) => tr.textContent);
+      return { n: slots.length, text: slots.map((s) => s.textContent).join(" | "), red: slots.filter((s) => s.matches(".is-missing")).length,
+        listed: rows.filter((t) => /K4-ATT-25/.test(t) && /7-para/.test(t)).length };
+    })()`);
+    const out = [];
+    if (r.n !== 1) out.push("expected one independent-study para this week, got " + r.n);
+    if (!/Mustaqil ta'lim/.test(r.text)) out.push("no «Mustaqil ta'lim» badge: " + r.text);
+    if (r.red) out.push("an independent-study para is marked missing");
+    if (r.listed) out.push("an independent-study para is listed as missing attendance");
+    const api = await evaluate(`fetch("/api/oxu").then((r) => r.json()).then((x) => x.data.unsaved.filter((l) => /mustaqil/i.test(l.type)).length)`);
+    if (!api) out.push("the demo's unsaved list has no independent-study para, so nothing was checked");
+    return out;
+  },
   // on a phone the week is a list of days, one of them open, and the grid is not drawn
   async "timetable on a phone is a day list"() {
     await open("#/jadval", { w: 390, h: 844 });

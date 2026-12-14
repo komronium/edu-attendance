@@ -150,7 +150,9 @@ func newDayInputs(now time.Time, data *oxu.Data, sessions []store.Session, cance
 			in.unsaved = map[string]oxu.Lesson{}
 			for _, l := range data.Unsaved {
 				k := l.Date + "|" + strconv.Itoa(atoi(l.Para))
-				in.unsaved[k] = l
+				if !l.Independent() { // listed by the site, but it has no attendance to take
+					in.unsaved[k] = l
+				}
 				if !known[k] {
 					in.siteLesson = append(in.siteLesson, l)
 				}
@@ -242,8 +244,11 @@ func lessonEnd(date string, para int) float64 {
 	return float64(d.Add(time.Duration(hh-5)*time.Hour + time.Duration(mm)*time.Minute).Unix())
 }
 
-// siteStatus is Timetable.siteStatus: coming, missing, taken or unknown.
+// siteStatus is Timetable.siteStatus: independent, coming, missing, taken or unknown.
 func (in *dayInputs) siteStatus(l *oxu.Lesson) string {
+	if l.Independent() {
+		return "independent"
+	}
 	para := atoi(l.Para)
 	if !in.paraOver(l.Date, para) {
 		return "coming"
@@ -293,7 +298,7 @@ type mcpLesson struct {
 	Turi      string `json:"turi,omitempty"`
 	Xona      string `json:"xona,omitempty"`
 	Manba     string `json:"manba"`   // "sayt" (digital.oxu.uz) or "ilova" (the course, recorded in this app)
-	Davomat   string `json:"davomat"` // olingan, olinmagan, tugatilmagan, noma'lum, hozir, kutilmoqda
+	Davomat   string `json:"davomat"` // olingan, olinmagan, tugatilmagan, noma'lum, hozir, kutilmoqda; "mustaqil ta'lim": none is taken
 	Keldi     *int64 `json:"keldi,omitempty"`
 	Jami      *int64 `json:"jami,omitempty"`
 	Reja      string `json:"reja"` // yo'q, bor, tayyor
@@ -314,7 +319,7 @@ func (in *dayInputs) lesson(e entry) mcpLesson {
 	switch {
 	case e.site != nil:
 		out.Manba = "sayt"
-		out.Davomat = map[string]string{"coming": "kutilmoqda", "missing": "olinmagan", "taken": "olingan", "unknown": "noma'lum"}[in.siteStatus(e.site)]
+		out.Davomat = map[string]string{"independent": "mustaqil ta'lim", "coming": "kutilmoqda", "missing": "olinmagan", "taken": "olingan", "unknown": "noma'lum"}[in.siteStatus(e.site)]
 	case e.session != nil && e.session.FinishedAt != nil:
 		out.Davomat = "olingan"
 		came, total := e.session.Came, e.session.Total
@@ -356,11 +361,12 @@ func daysFrom(start string, n int) []string {
 	return out
 }
 
-// next is Timetable.nextEntry: the lesson happening now, or the next one whose attendance is not finished.
+// next is Timetable.nextEntry: the lesson happening now, or the next one whose attendance is not finished;
+// an independent-study para is never it.
 func (in *dayInputs) next() *mcpLesson {
 	for _, e := range in.entriesFor(daysFrom(in.t, 14)) {
 		times, ok := paraTimes[e.para]
-		if (e.date > in.t || (ok && times[1] >= in.now)) && !(e.session != nil && e.session.FinishedAt != nil) {
+		if (e.site == nil || !e.site.Independent()) && (e.date > in.t || (ok && times[1] >= in.now)) && !(e.session != nil && e.session.FinishedAt != nil) {
 			l := in.lesson(e)
 			return &l
 		}
@@ -760,7 +766,7 @@ func (in *dayInputs) pending(p pendingInputs) []mcpTask {
 			start = in.data.Load.Start
 		}
 		for _, l := range in.data.Unsaved {
-			if l.Date >= start && in.paraOver(l.Date, atoi(l.Para)) && !in.cancelled[cancelKey(l.Date, atoi(l.Para), l.Subject)] {
+			if !l.Independent() && l.Date >= start && in.paraOver(l.Date, atoi(l.Para)) && !in.cancelled[cancelKey(l.Date, atoi(l.Para), l.Subject)] {
 				siteGaps = append(siteGaps, lessonLine(in.lesson(entry{date: l.Date, para: atoi(l.Para), site: &l})))
 			}
 		}

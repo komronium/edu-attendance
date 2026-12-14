@@ -236,7 +236,7 @@ func describe(base map[string]any, desc string) map[string]any {
 var mcpTools = []map[string]any{
 	{
 		"name": "bugun", "title": "Bugun",
-		"description": "Bugungi (yoki berilgan sanadagi) darslar: vaqti, fan, guruh, xona, davomat holati (olingan, olinmagan, tugatilmagan, noma'lum, hozir, kutilmoqda) va dars rejasi; " +
+		"description": "Bugungi (yoki berilgan sanadagi) darslar: vaqti, fan, guruh, xona, davomat holati (olingan, olinmagan, tugatilmagan, noma'lum, hozir, kutilmoqda; mustaqil ta'lim parasida davomat olinmaydi) va dars rejasi; " +
 			"ertangi darslar, hozirgi yoki keyingi dars, Kutayotgan ro'yxati va ma'lumot qanchalik yangi ekani. Ertalabki xulosa uchun bitta chaqiruv yetadi.",
 		"inputSchema": schema(map[string]any{"sana": describe(dateArg, "YYYY-MM-DD, Toshkent bo'yicha; berilmasa bugun")}),
 		"annotations": readOnly,

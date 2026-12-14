@@ -97,8 +97,9 @@ func Changes(prev, next *Data, now, prevAt time.Time) []Change {
 		before := keys(prev.Unsaved)
 		var missing []Lesson
 		for _, l := range next.Unsaved {
-			// told once: when the lesson is over and was not already over, and listed, at the last sync
-			if over(l, now) && !(before[lessonKey(l)] && over(l, prevAt)) {
+			// told once: when the lesson is over and was not already over, and listed, at the last sync;
+			// an independent-study para has no attendance to miss
+			if !l.Independent() && over(l, now) && !(before[lessonKey(l)] && over(l, prevAt)) {
 				missing = append(missing, l)
 			}
 		}

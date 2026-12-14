@@ -7,7 +7,7 @@
   const Rules = root.Rules || require("./rules.js");
   const Timetable = root.Timetable || require("./timetable.js");
   const { MONTHS, PARA_TIMES, shiftDay, capital } = Dates;
-  const { COURSE, HOURS_PER_PARA, canonSubject, fmtType, isSirtqi } = Rules;
+  const { COURSE, HOURS_PER_PARA, canonSubject, fmtType, isSirtqi, isIndependent } = Rules;
   const { lessonContext, entriesFor, paraOver, cancelKey, lessonEnd } = Timetable;
 
   const SESSION_MIN_DAYS = 21;   // a session is at least three weeks, even while the timetable shows less of it
@@ -55,7 +55,9 @@
     const key = (l) => l.date + "|" + Number(l.para);
     const unsaved = new Set(((data.unsaved) || []).filter((l) => l.date >= start).map(key));
     const seen = new Set((data.lessons || []).map(key));
-    const lessons = [...(data.lessons || []), ...((data.unsaved) || []).filter((l) => l.date >= start && !seen.has(key(l)))].filter((l) => !cancelled.has(cancelKey(l.date, l.para, l.subject)));
+    // an independent-study para adds no hours: it matches no load line, and is left out here so it never could
+    const lessons = [...(data.lessons || []), ...((data.unsaved) || []).filter((l) => l.date >= start && !seen.has(key(l)))]
+      .filter((l) => !isIndependent(l) && !cancelled.has(cancelKey(l.date, l.para, l.subject)));
     const ended = (l) => { const p = PARA_TIMES[Number(l.para)]; return l.date < t || (l.date === t && p && p[1] <= now); };
     // a held lesson missing from the unsaved list counts as taken only if the list was read after it ended
     const fetchedAt = (data.fetched && data.fetched.unsaved) || 0, listRead = Array.isArray(data.unsaved);
@@ -64,7 +66,7 @@
     const lines = [], excludedLines = [], independent = {};
     for (const item of load.items) {
       const subject = canonSubject(item.subject);
-      if (/mustaqil/i.test(item.type)) { independent[subject] = (independent[subject] || 0) + Number(item.hours); continue; }
+      if (isIndependent(item)) { independent[subject] = (independent[subject] || 0) + Number(item.hours); continue; }
       const mine = lessons.filter((l) => canonSubject(l.subject) === subject && l.group === item.group && l.type === item.type);
       const held = mine.filter(ended);
       const noAtt = held.filter((l) => unsaved.has(key(l))).length * HOURS_PER_PARA;

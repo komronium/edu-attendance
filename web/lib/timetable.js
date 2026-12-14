@@ -6,14 +6,16 @@
   const Dates = root.Dates || require("./dates.js");
   const Rules = root.Rules || require("./rules.js");
   const { PARA_TIMES, shiftDay, dowOf } = Dates;
-  const { COURSE, canonSubject, fmtType, fmtRoom } = Rules;
+  const { COURSE, canonSubject, fmtType, fmtRoom, isIndependent } = Rules;
 
   const cancelKey = (date, para, subject) => date + "|" + Number(para) + "|" + canonSubject(subject);
 
   function lessonContext(sessions, data, cancelled, semester) {
     semester = semester || {};
     const semEnd = semester.end || (semester.start && semester.weeks ? Pace.semester(semester.start, semester.weeks, semester.start).end : "");
-    const unsavedList = (data && data.unsaved) || null;
+    const siteUnsaved = (data && data.unsaved) || null;
+    // an independent-study para is on the site's unsaved list, but it has no attendance to take
+    const unsavedList = siteUnsaved && siteUnsaved.filter((l) => !isIndependent(l));
     const known = new Set(((data && data.lessons) || []).map((l) => l.date + "|" + Number(l.para)));
     return {
       sessions, cancelled, unsavedList,
@@ -23,7 +25,7 @@
       semStart: semester.start || "", semEnd,
       firstDay: sessions.map((s) => s.date).sort()[0],
       unsaved: unsavedList && new Map(unsavedList.map((l) => [l.date + "|" + Number(l.para), l])),
-      siteLessons: [...((data && data.lessons) || []), ...(unsavedList || []).filter((l) => !known.has(l.date + "|" + Number(l.para)))],
+      siteLessons: [...((data && data.lessons) || []), ...(siteUnsaved || []).filter((l) => !known.has(l.date + "|" + Number(l.para)))],
     };
   }
 
@@ -53,10 +55,15 @@
       .sort((a, b) => b.date.localeCompare(a.date) || b.para - a.para);
   }
 
+  // an independent-study para of the site: on the timetable, but no attendance, hours or next lesson
+  const independent = (e) => e.kind === "site" && isIndependent(e.lesson);
+  // the entries attendance and hours are counted over
+  const attendanceEntries = (list) => list.filter((e) => !independent(e));
+
   // the lesson happening now, or the next one that has not been taken yet
   function nextEntry(ctx, t, now) {
     return entriesFor([...Array(14).keys()].map((i) => shiftDay(t, i)), ctx)
-      .filter((e) => (e.date > t || (PARA_TIMES[e.para] && PARA_TIMES[e.para][1] >= now)) && !(e.session && e.session.finished_at))
+      .filter((e) => !independent(e) && (e.date > t || (PARA_TIMES[e.para] && PARA_TIMES[e.para][1] >= now)) && !(e.session && e.session.finished_at))
       .sort((a, b) => a.date.localeCompare(b.date) || a.para - b.para)[0];
   }
 
@@ -82,11 +89,13 @@
   const lessonEnd = (l) => { const p = PARA_TIMES[Number(l.para)]; return p ? tashkentUnix(l.date, p[1]) : tashkentUnix(shiftDay(l.date, 1), "00:00"); };
 
   // A site lesson's attendance as far as the app can know it:
+  //   independent  an independent-study para: none is taken
   //   coming   the para has not ended
   //   missing  the site lists it as unsaved (whatever the age of that list: it needs action)
   //   taken    the site's list was read after the para ended and did not have it
   //   unknown  the list was never read, or not since the para ended
   function siteStatus(l, ctx, t, now) {
+    if (isIndependent(l)) return "independent";
     if (!paraOver({ date: l.date, para: Number(l.para) }, t, now)) return "coming";
     if (ctx.unsaved && ctx.unsaved.has(l.date + "|" + Number(l.para))) return "missing";
     if (!ctx.unsaved || !ctx.fetchedAt) return "unknown";
@@ -112,6 +121,6 @@
   }
   const clashKey = (e) => e.date + "|" + e.para;
 
-  const Timetable = { clashes, clashKey, siteStatus, lessonEnd, cancelKey, lessonContext, entriesFor, paraOver, courseGaps, nextEntry, entryInfo, sameClass, nextOfClass };
+  const Timetable = { independent, attendanceEntries, clashes, clashKey, siteStatus, lessonEnd, cancelKey, lessonContext, entriesFor, paraOver, courseGaps, nextEntry, entryInfo, sameClass, nextOfClass };
   if (typeof module !== "undefined" && module.exports) module.exports = Timetable; else root.Timetable = Timetable;
 })(typeof self !== "undefined" ? self : this);
