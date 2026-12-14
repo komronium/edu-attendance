@@ -545,3 +545,61 @@ func TestOpenLessonReportThisMonthOnly(t *testing.T) {
 		}
 	}
 }
+
+// An independent-study (mustaqil ta'lim) para has no attendance: the site still lists it as unsaved, but it
+// is not missing, not counted and not the lesson to go to. It stays in the day as what it is.
+func TestMCPIndependentStudyHasNoAttendance(t *testing.T) {
+	e, db := newMCPEnv(t, testToken)
+	seed(t, db)
+	raw, _, err := db.Oxu()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var data oxu.Data
+	if err := json.Unmarshal(raw, &data); err != nil {
+		t.Fatal(err)
+	}
+	// the site's words, as synced on 2026-12-14: Turi "Mustaqil talim"
+	self := func(date, para string) oxu.Lesson {
+		return oxu.Lesson{Date: date, Para: para, Subject: "Ma`lumotlar tuzilmasi va algoritmlar", Type: "Mustaqil talim", Group: "K4-ATT-25", Room: "4-o'quv bino, 404-ma`ruzalar xonasi"}
+	}
+	data.Lessons = append(data.Lessons, self("2026-12-10", "2"))
+	data.Unsaved = append(data.Unsaved, self("2026-12-07", "7"), self("2026-12-10", "2"))
+	raw, _ = json.Marshal(data)
+	if err := db.SaveOxu(raw); err != nil {
+		t.Fatal(err)
+	}
+
+	out, body := e.tool("bugun", nil)
+	today := lessonsByPara(t, out["darslar"])
+	if l := today[2]; l == nil || l["davomat"] != "mustaqil ta'lim" || l["turi"] != "Mustaqil talim" {
+		t.Errorf("para 2, independent study, stays in the day without attendance: %v", l)
+	}
+	if next := out["keyingi_dars"].(map[string]any); next["para"].(float64) != 4 {
+		t.Errorf("next lesson: %v", next)
+	}
+	if !strings.Contains(body, "Davomat olinmagan: 5 ta dars (2-ATT-25: 4, saytda: 1)") {
+		t.Errorf("independent study counted as missing attendance:\n%s", body)
+	}
+	if strings.Contains(body, "Ma`lumotlar tuzilmasi va algoritmlar, K4-ATT-25\"") {
+		t.Errorf("independent study listed as a gap:\n%s", body)
+	}
+	out, body = e.tool("kutayotgan", nil)
+	if !strings.Contains(body, "saytda: 1)") || strings.Contains(body, "2026-12-07 (dushanba), 7-para") {
+		t.Errorf("Kutayotgan:\n%s", body)
+	}
+	_ = out
+}
+
+// The next lesson is never an independent-study para: nothing is taken or taught in it.
+func TestNextSkipsIndependentStudy(t *testing.T) {
+	now := time.Date(2026, 12, 14, 15, 0, 0, 0, store.Tashkent())
+	data := &oxu.Data{Lessons: []oxu.Lesson{
+		{Date: "2026-12-14", Para: "7", Subject: "Ma`lumotlar tuzilmasi va algoritmlar", Type: "Mustaqil talim", Group: "K4-ATT-25"},
+		{Date: "2026-12-16", Para: "6", Subject: "Ma`lumotlar tuzilmasi va algoritmlar", Type: "Ma`ruza", Group: "K4-ATT-25"},
+	}}
+	in := newDayInputs(now, data, nil, nil, nil, store.Semester{Start: "2027-02-01"}) // the course has no lessons yet
+	if next := in.next(); next == nil || next.Sana != "2026-12-16" || next.Para != 6 {
+		t.Fatalf("next: %+v", next)
+	}
+}

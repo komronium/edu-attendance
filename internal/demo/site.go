@@ -40,6 +40,8 @@ func Snapshot(start, today time.Time) *oxu.Data {
 		{"Bulutli texnologiyalar va taqsimlangan tizimlar", "Ma`ruza", "S1-KT-22, S3-KT-22", "4-o'quv bino, 404-ma`ruzalar xonasi", time.Thursday, 6, day(sesFrom), day(sesTo)},
 		{"Bulutli texnologiyalar va taqsimlangan tizimlar", "Amaliy", "S1-KT-22", "4-o'quv bino, 308-kompyuter xonasi", time.Saturday, 4, day(sesFrom), day(sesTo)},
 		{"Bulutli texnologiyalar va taqsimlangan tizimlar", "Amaliy", "S3-KT-22", "4-o'quv bino, 308-kompyuter xonasi", time.Wednesday, 5, day(sesFrom), day(sesTo)},
+		// an independent-study para, as the site has it: no attendance, but listed as unsaved once it is over
+		{"Ma`lumotlar tuzilmasi va algoritmlar", "Mustaqil talim", "K4-ATT-25", "4-o'quv bino, 404-ma`ruzalar xonasi", time.Monday, 7, "", ""},
 		// on the course's own para: a timetable clash, as the real one on Mondays
 		{"Bulutli texnologiyalar va taqsimlangan tizimlar", "Amaliy", "S1-KT-22", "4-o'quv bino, 308-kompyuter xonasi", time.Monday, 4, day(sesFrom), day(sesTo)},
 	}
@@ -60,19 +62,24 @@ func Snapshot(start, today time.Time) *oxu.Data {
 				Type: c.typ, Group: c.group, Room: c.room, URL: fmt.Sprintf("/davomat_uqituvchi.asp?dars=%d", id)})
 		}
 	}
-	// two lessons of the last week whose attendance was not saved on the site
+	// two lessons of the last week whose attendance was not saved on the site, and the independent-study
+	// paras of that week, which the site lists too though they have none
 	unsaved := []oxu.Lesson{}
-	for i := len(lessons) - 1; i >= 0 && len(unsaved) < 2; i-- {
+	missing := 0
+	for i := len(lessons) - 1; i >= 0; i-- {
 		l := lessons[i]
-		if l.Date < day(today) && l.Date >= day(today.AddDate(0, 0, -7)) {
+		if l.Date < day(today) && l.Date >= day(today.AddDate(0, 0, -7)) && (l.Independent() || missing < 2) {
 			unsaved = append(unsaved, l)
+			if !l.Independent() {
+				missing++
+			}
 		}
 	}
 	load := &oxu.Load{Semester: fmt.Sprintf("%d-%d Kuzgi semestr", start.Year(), start.Year()+1), Start: day(start.AddDate(0, 0, -30)),
 		Position: "o'qituvchi", Total: "530", Lectures: "92", Items: []oxu.LoadItem{
 			{Group: "K4-ATT-25", Subject: "Ma`lumotlar tuzilmasi va algoritmlar", Type: "Ma`ruza", Hours: "30", Students: "24", Total: "30"},
 			{Group: "K4-ATT-25", Subject: "Ma`lumotlar tuzilmasi va algoritmlar", Type: "Amaliy", Hours: "30", Students: "24", Total: "30"},
-			{Group: "K4-ATT-25", Subject: "Ma`lumotlar tuzilmasi va algoritmlar", Type: "Mustaqil ta'lim", Hours: "60", Students: "24", Total: "60"},
+			{Group: "K4-ATT-25", Subject: "Ma`lumotlar tuzilmasi va algoritmlar", Type: "Mustaqil talim", Hours: "60", Students: "24", Total: "60"},
 			{Group: "14-OHI-26", Subject: "Tibbiyotda axborot texnologiyalar", Type: "Amaliy", Hours: "30", Students: "18", Total: "30"},
 			{Group: "23-OHI-26_yopildi_24.09.2026", Subject: "Tibbiyotda axborot texnologiyalar", Type: "Amaliy", Hours: "16", Students: "15", Total: "16"},
 			{Group: "S1-KT-22, S3-KT-22", Subject: "Bulutli texnologiyalar va taqsimlangan tizimlar", Type: "Ma`ruza", Hours: "16", Students: "40", Total: "16"},

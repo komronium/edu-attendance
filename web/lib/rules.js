@@ -15,6 +15,10 @@
   // "4-o'quv bino, 306-informatika xonasi" -> "K4 / 306"
   function fmtRoom(r) { const m = /^(\d+)-o.quv bino,\s*([\d/]+)/.exec(r || ""); return m ? "K" + m[1] + " / " + m[2] : r || ""; }
 
+  // an independent-study para (mustaqil ta'lim): the site's lesson type reads "Mustaqil talim" (synced 2026-12-14).
+  // No attendance is taken in it and its hours count nowhere, though the site lists it as unsaved. Lesson.Independent in Go says the same.
+  const isIndependent = (l) => /mustaqil/i.test((l && l.type) || "");
+
   function fmtType(t) { return /amaliy/i.test(t) ? "Amaliy" : /ma.ruza/i.test(t) ? "Ma'ruza" : t || ""; }
 
   // part-time (sirtqi) groups, named S1-KT-22, SM7-KT-22 and so on, study in a session of a few weeks, not the whole semester
@@ -105,6 +109,6 @@
 
   const SKIPPED = -1;   // a progress value: the item cannot be done this month
 
-  const Rules = { COURSE, HOURS_PER_PARA, canonSubject, fmtRoom, fmtType, isSirtqi, normTitle, sameWork, plainName, workSteps, defaultSteps, stepsFor, itemKind, MENTOR_GROUPS, isNbItem, isForeignItem, itemNote, GRADED_BY_OTHERS, SKIPPED };
+  const Rules = { COURSE, HOURS_PER_PARA, canonSubject, fmtRoom, fmtType, isIndependent, isSirtqi, normTitle, sameWork, plainName, workSteps, defaultSteps, stepsFor, itemKind, MENTOR_GROUPS, isNbItem, isForeignItem, itemNote, GRADED_BY_OTHERS, SKIPPED };
   if (typeof module !== "undefined" && module.exports) module.exports = Rules; else root.Rules = Rules;
 })(typeof self !== "undefined" ? self : this);

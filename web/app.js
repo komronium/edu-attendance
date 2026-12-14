@@ -1377,7 +1377,8 @@ function siteCard(l, ctx, color, e) {
   const st = Timetable.siteStatus(l, ctx, today(), nowTime());
   const taken = st === "taken", coming = e && st === "coming";
   // "Noma'lum": the lesson ended after the site's list was last read, so the app cannot know
-  const status = coming ? comingBadge(e) : taken ? slotBadge("Olingan", "ok", "taken", "check") : st === "missing" ? slotBadge("Olinmagan", "bad", "missing")
+  // an independent-study para stays on the timetable as what it is: no attendance is taken in it (web/UI-RULES.md 2)
+  const status = st === "independent" ? slotBadge("Mustaqil ta'lim", "neutral", "independent") : coming ? comingBadge(e) : taken ? slotBadge("Olingan", "ok", "taken", "check") : st === "missing" ? slotBadge("Olinmagan", "bad", "missing")
     : st === "unknown" ? slotBadge("Noma'lum", "neutral", "unknown") : e ? comingBadge(e) : null;
   const lines = cardLines(l.subject, fmtType(l.type), l.group, fmtRoom(l.room), status);
   const cls = "slot " + color + (taken ? " taken" : st === "missing" ? " is-missing" : "");
@@ -1850,9 +1851,10 @@ async function scheduleView() {
     if (again) again.focus({ preventScroll: true });
   };
   const range = shortDate(monday) + " – " + shortDate(shownDays[shownDays.length - 1]);
-  const count = entries.length;
+  // lessons and hours are counted without independent-study paras: their hours count nowhere
+  const counted = Timetable.attendanceEntries(entries), count = counted.length;
   const isMissing = (e) => paraOver(e, t, now) && (e.kind === "course" ? !(e.session && e.session.finished_at) : !!(unsaved && unsaved.has(e.date + "|" + e.para)));
-  const held = entries.filter((e) => paraOver(e, t, now)).length, missingNow = entries.filter(isMissing).length;
+  const held = counted.filter((e) => paraOver(e, t, now)).length, missingNow = entries.filter(isMissing).length;
   const semester = await api("GET", "/api/semester"), weekNo = Pace.semester(semester.start, semester.weeks, monday).week;
   const unknownNow = entries.filter((e) => e.kind === "site" && Timetable.siteStatus(e.lesson, ctx, t, now) === "unknown").length;
   const clashAt = clashMap(entries), clashCount = Timetable.clashes(entries).length;
@@ -1861,7 +1863,7 @@ async function scheduleView() {
     h("span", {}, h("b", { text: String(held) }), " ta o'tildi"),
     unknownNow ? h("span", { class: "muted", title: "Sinxronlangandan keyin o'tgan darslar: davomati saytda olinganmi, noma'lum" }, h("b", { text: String(unknownNow) }), " ta noma'lum") : null);
   const card = (e) => mark(e.kind === "site" ? withCancel(siteCard(e.lesson, ctx, colorOf(e.lesson.subject), e), e) : e.session ? courseCard(e, colorOf(COURSE.subject)) : withCancel(courseCard(e, colorOf(COURSE.subject)), e), e);
-  const dayTotal = (d) => { const n = entries.filter((e) => e.date === d).length; return h("td", { class: d === t ? "today" : null, text: n ? n + " dars · " + n * HOURS_PER_PARA + " soat" : "–" }); };
+  const dayTotal = (d) => { const n = counted.filter((e) => e.date === d).length; return h("td", { class: d === t ? "today" : null, text: n ? n + " dars · " + n * HOURS_PER_PARA + " soat" : "–" }); };
   const table = h("div", { class: "card flush" }, h("table", { class: "timetable" },
     h("caption", { class: "sr-only", text: "Haftalik dars jadvali" }),
     h("thead", {}, h("tr", {}, h("th", { scope: "col", class: "para-col", text: "Para" }),
@@ -1884,10 +1886,10 @@ async function scheduleView() {
   // on a phone the week is a list of days instead of the grid: today open (else the first day with lessons)
   const openDay = days.includes(t) ? t : (shownDays.find((d) => entries.some((e) => e.date === d)) || "");
   const dayList = h("div", { class: "day-list" }, shownDays.map((d) => {
-    const list = entries.filter((e) => e.date === d).sort((a, b) => a.para - b.para);
+    const list = entries.filter((e) => e.date === d).sort((a, b) => a.para - b.para), n = Timetable.attendanceEntries(list).length;
     const clashed = [...new Set(list.map((e) => e.para))].some((p) => clashAt.has(d + "|" + p));   // said on the closed day too
     const head = [h("span", { class: "day-name", text: capital(weekday(d)) + ", " + shortDate(d) }), d === t ? badge("Bugun") : null, clashed ? badge("To'qnashuv", "warn", "alert") : null,
-      h("span", { class: "day-count muted", text: list.length ? list.length + " dars · " + list.length * HOURS_PER_PARA + " soat" : "dars yo'q" })];
+      h("span", { class: "day-count muted", text: n ? n + " dars · " + n * HOURS_PER_PARA + " soat" : list.length ? "soat hisoblanmaydi" : "dars yo'q" })];
     if (!list.length) return h("div", { class: "day quiet" + (d === t ? " today" : "") }, head);
     const paraRows = [...new Set(list.map((e) => e.para))].map((p) => h("div", { class: "day-para" + (clashAt.has(d + "|" + p) ? " clash" : "") },
       h("span", { class: "day-time" }, h("b", { text: p + "-para" }), PARA_TIMES[p] ? h("small", { text: PARA_TIMES[p].join("–") }) : null),
@@ -3327,7 +3329,8 @@ function planStep(m, e, n, live) {
   const running = !!times && times[0] <= m.now && m.now <= times[1] && e.date === m.t;
   const name = cleanText(site ? e.lesson.subject : COURSE.subject);
   const meta = cleanText([site ? e.lesson.group : COURSE.group, site ? fmtType(e.lesson.type) : COURSE.type, site ? fmtRoom(e.lesson.room) : COURSE.room].filter(Boolean).join(" · "));
-  const statusTag = taken ? state(s ? "Olingan · " + s.came + "/" + s.total : "Olingan", "st-done", "ok")
+  const independent = site && siteState === "independent";
+  const statusTag = independent ? badge("Mustaqil ta'lim", "neutral") : taken ? state(s ? "Olingan · " + s.came + "/" + s.total : "Olingan", "st-done", "ok")
     : s ? state("Tugatilmagan", "st-active", "warn")
     : missed ? state("Olinmagan", "st-missed", "bad")
     : unknown ? state("Noma'lum", "st-unknown", "unknown")
@@ -3338,6 +3341,7 @@ function planStep(m, e, n, live) {
   if (!site && s && !s.finished_at) action = h("a", { class: "button " + kind, href: "#/dars/" + s.id, text: "Davomatni tugatish" });
   else if (!site && s) action = h("a", { class: "button small", href: "#/dars/" + s.id, text: "Ochish" });
   else if (!site && (running || over)) action = h("button", { type: "button", class: kind, "data-start": "1", text: "Davomatni boshlash", onclick: () => startCourse(e) });
+  else if (independent) action = null;   // nothing to take or prepare in it
   else if (site && e.lesson.url && !taken) action = h("a", { class: "button " + kind, href: SITE + e.lesson.url, target: "_blank", rel: "noopener", text: "Saytda ochish" });
   else if (!over) action = h("button", { type: "button", class: kind, text: planOf(e) ? "Rejani ochish" : "Reja tuzish", onclick: () => openPlan(e, homeView) });
   if (live) action = null;   // the lesson in the dark deck above has its button there: one action, one place (web/UI-RULES.md 7)
@@ -3419,13 +3423,15 @@ async function homeView() {
   // today's lessons; on a free day, the next teaching day's, so the page still says what comes
   let day = entries, dayDate = t;
   for (let i = 1; !day.length && i <= 7; i++) { dayDate = shiftDay(t, i); day = entriesFor([dayDate], ctx).sort((a, b) => a.para - b.para); }
-  // the live step: the first lesson still waiting for something (attendance now, or the next one)
-  const open = day.find((e) => !taken(e) && !(e.kind === "site" && Timetable.siteStatus(e.lesson, ctx, t, now) === "unknown"));
-  const doneCount = entries.filter(taken).length;
-  const deck = focusDeck(m, day, dayDate, open);
+  // the live step: the first lesson still waiting for something (attendance now, or the next one);
+  // an independent-study para has no attendance, so it is never it and is not counted
+  const counted = Timetable.attendanceEntries(day), countedToday = Timetable.attendanceEntries(entries);
+  const open = counted.find((e) => !taken(e) && !(e.kind === "site" && Timetable.siteStatus(e.lesson, ctx, t, now) === "unknown"));
+  const doneCount = countedToday.filter(taken).length;
+  const deck = focusDeck(m, counted, dayDate, open);
   const planSheet = h("section", { class: "card flush", "aria-labelledby": "plan-h" },
     h("div", { class: "card-head" }, h("h2", { id: "plan-h", text: dayDate === t ? "Bugungi darslar" : capital(relDay(dayDate) || longDay(dayDate)) + " darslari" }),
-      h("span", { class: "muted", text: !day.length ? "" : dayDate === t ? doneCount + " / " + entries.length + " davomat olingan" : "Bugun dars yo'q" })),
+      h("span", { class: "muted", text: !day.length ? "" : dayDate === t ? doneCount + " / " + countedToday.length + " davomat olingan" : "Bugun dars yo'q" })),
     day.length ? h("ol", { class: "plain steps" }, day.map((e, i) => planStep(m, e, i + 1, e === open)))
       : h("p", { class: "empty-line", text: "Yaqin kunlarda dars yo'q. Jadval yangilansa, shu yerda chiqadi." }));
 
@@ -3438,7 +3444,7 @@ async function homeView() {
 
   // ---- this week as six status day tiles + weekly hours meter
   const monday = shiftDay(t, -((dowOf(t) + 6) % 7));
-  const week = [0, 1, 2, 3, 4, 5].map((i) => shiftDay(monday, i)), weekEntries = entriesFor(week, ctx);
+  const week = [0, 1, 2, 3, 4, 5].map((i) => shiftDay(monday, i)), weekEntries = Timetable.attendanceEntries(entriesFor(week, ctx));
   const weekHeld = weekEntries.filter((e) => paraOver(e, t, now)).length * HOURS_PER_PARA, weekAll = weekEntries.length * HOURS_PER_PARA;
   // of the hours held, those whose attendance is taken: the day marks below say the same per day
   const weekTaken = weekEntries.filter((e) => paraOver(e, t, now) && taken(e)).length * HOURS_PER_PARA;

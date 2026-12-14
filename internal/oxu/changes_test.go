@@ -100,3 +100,16 @@ func TestParaEndTimesMatchThePage(t *testing.T) {
 		}
 	}
 }
+
+// An independent-study para has no attendance, though the site lists it as unsaved: no notice.
+func TestIndependentStudyIsNeverMissing(t *testing.T) {
+	self := Lesson{Date: "2026-12-14", Para: "7", Subject: "Fan", Type: "Mustaqil talim", Group: "K4-ATT-25"}
+	if !self.Independent() || lesson("2026-12-14", "7").Independent() || (Lesson{Type: "Ma`ruza"}).Independent() {
+		t.Fatal("Independent reads the site's lesson type")
+	}
+	prev := &Data{Unsaved: []Lesson{}}
+	next := &Data{Unsaved: []Lesson{self}}
+	if got := Changes(prev, next, at("2026-12-14", "20:00"), at("2026-12-14", "17:00")); len(got) != 0 {
+		t.Fatalf("%+v", got)
+	}
+}

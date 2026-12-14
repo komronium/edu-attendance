@@ -360,3 +360,48 @@ test("load modes: substitute (sub) and exclude handle over-taught and skipped gr
   assert.equal(P.all.held, 4);
   assert.equal(P.all.left, 0);
 });
+
+// The site's words, synced 2026-12-14: an independent-study para (mustaqil ta'lim) has type "Mustaqil talim".
+// No attendance is taken in it and its hours count nowhere, though the site lists it as unsaved.
+test("an independent-study para has no attendance: never missing, unknown or next", () => {
+  const self = (date, para) => ({ date, para: String(para), subject: "Ma`lumotlar tuzilmasi va algoritmlar", type: "Mustaqil talim", group: "K4-ATT-25" });
+  const other = (date, para) => ({ date, para: String(para), subject: "Fan", type: "Ma`ruza", group: "G" });
+  assert.equal(Rules.isIndependent(self("2026-12-14", 7)), true);
+  assert.equal(Rules.isIndependent({ type: "Mustaqil ta'lim" }), true);
+  assert.equal(Rules.isIndependent(other("2026-12-14", 6)), false);
+  assert.equal(Rules.isIndependent({}), false);
+
+  const data = { lessons: [self("2026-12-14", 7), other("2026-12-16", 6)], unsaved: [self("2026-12-14", 7), self("2026-12-07", 7), other("2026-12-09", 6)],
+    fetched: { unsaved: T.lessonEnd(other("2026-12-14", 7)) - 3600 } };
+  const ctx = T.lessonContext([], data, new Set(), { start: "2027-02-01", weeks: 15 });
+  // the timetable still shows it, as what it is
+  assert.equal(T.siteStatus(self("2026-12-14", 7), ctx, "2026-12-14", "22:00"), "independent");
+  assert.equal(T.siteStatus(self("2026-12-14", 7), ctx, "2026-12-14", "09:00"), "independent");
+  assert.equal(T.entriesFor(["2026-12-14"], ctx).length, 1);
+  assert.equal(T.entriesFor(["2026-12-07"], ctx).length, 1, "a past one known only from the unsaved list stays on the timetable");
+  // but it is not on the list of missing attendance, and a real lesson still is
+  assert.deepEqual(ctx.unsavedList.map((l) => l.date), ["2026-12-09"]);
+  assert.equal(ctx.unsaved.has("2026-12-14|7"), false);
+  assert.equal(T.siteStatus(other("2026-12-09", 6), ctx, "2026-12-14", "22:00"), "missing");
+  // the entries attendance is counted over leave it out
+  const e = T.entriesFor(["2026-12-14"], ctx)[0];
+  assert.equal(T.independent(e), true);
+  assert.equal(T.independent({ kind: "course", date: "2026-12-14", para: 3 }), false);
+  assert.equal(T.attendanceEntries(T.entriesFor(["2026-12-14", "2026-12-16"], ctx)).length, 1);
+  // the lesson to go to next is never it
+  assert.equal(T.nextEntry(ctx, "2026-12-14", "15:00").date, "2026-12-16");
+});
+
+test("load: an independent-study para adds no hours, held or missing", () => {
+  const self = (date) => ({ date, para: "7", subject: "Fan", type: "Mustaqil talim", group: "B1" });
+  const lec = (date) => ({ date, para: "6", subject: "Fan", type: "Ma`ruza", group: "B1" });
+  const data = { lessons: [self("2026-11-02"), lec("2026-11-03"), self("2026-11-09")], unsaved: [self("2026-11-02"), self("2026-11-09")],
+    fetched: { unsaved: T.lessonEnd(lec("2026-11-10")) },
+    load: { start: "2026-08-15", items: [{ group: "B1", subject: "Fan", type: "Ma`ruza", hours: "20" }, { group: "B1", subject: "Fan", type: "Mustaqil talim", hours: "72" }] } };
+  const L = Load.computeLoad(data, [], null, new Set(), sem, "2026-11-11", "12:00");
+  const line = L.lines.find((l) => l.group === "B1");
+  assert.deepEqual([line.type, line.done, line.noAtt, line.unknown], ["Ma'ruza", 2, 0, 0]);
+  assert.equal(L.lines.filter((l) => l.group === "B1").length, 1, "no load line for independent study");
+  assert.deepEqual(L.independent, { Fan: 72 });
+  assert.equal(Load.total(L.lines.filter((l) => !l.course)).noAtt, 0);
+});
