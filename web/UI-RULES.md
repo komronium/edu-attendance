@@ -86,6 +86,8 @@ o'lchaydi.
 - Burchak: tugma va maydon `--r-sm` 12px, karta va xabar bloki `--r-lg` 16px, tab va belgi `--r-full`.
 - Ajratilgan blok: Bugun sahifasidagi joriy dars (`.focus-deck`) mis fonda (`--hl-*`), joriy menyu bandi
   kabi. Sahifada bunday blok bittadan ortiq bo'lmaydi.
+- Jadvalda bugungi sana raqami mis "pill" (`--bg-selected` / `--fg-selected`), ustun o'zi faqat
+  `--bg-subtle`. Hafta almashtirgich ham pill. Fan rangi faqat kartaning chap qirrasi va nuqta.
 - Ro'yxat bandlari (Navbat, Kutayotgan) alohida "xabar bloki": `--bg-subtle` fon, 1px chegara, `--r-md`.
   Ustidagi pill tablar (Hammasi / Shoshilinch / Keyinroq) faqat ko'rsatilganini saralaydi, ro'yxatni emas.
 - Tablar yumaloq "pill": oddiy so'zlar qatori, tanlangani `--bg-selected` fonda `--fg-selected` matn bilan
