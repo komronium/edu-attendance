@@ -194,6 +194,24 @@ const FLOWS = {
   },
   // an independent-study para (the site's type "Mustaqil talim") stays on the timetable with a neutral badge,
   // and is never missing attendance, though the site lists it as unsaved
+  async "the Kutayotgan pills only filter what is shown"() {
+    await open("#/kutayotgan");
+    const count = () => evaluate(`document.querySelectorAll(".inbox .tasks li").length`);
+    const pills = await evaluate(`[...document.querySelectorAll(".task-filter .seg")].map((b) => [b.dataset.k, +b.querySelector(".seg-n").textContent, b.getAttribute("aria-pressed")])`);
+    const out = [];
+    if (pills.length !== 3) return ["expected three pills (Hammasi, Shoshilinch, Keyinroq), got " + JSON.stringify(pills)];
+    const [all, urgent, later] = pills;
+    if (all[2] !== "true") out.push("Hammasi is not chosen first");
+    if (all[1] !== urgent[1] + later[1]) out.push("Hammasi is not the sum of the two: " + JSON.stringify(pills));
+    if ((await count()) !== all[1]) out.push("Hammasi does not show every item");
+    for (const [k, n] of [urgent, later]) {
+      await evaluate(`document.querySelector('.task-filter .seg[data-k="${k}"]').click()`);
+      await sleep(50);
+      if ((await count()) !== n) out.push(k + " shows " + (await count()) + ", expected " + n);
+    }
+    return out;
+  },
+
   async "independent study has no attendance"() {
     await open("#/jadval");
     const r = await evaluate(`(() => {

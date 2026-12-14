@@ -58,6 +58,12 @@
     --spot-border: #E6E2D9;
     --spot-fg: #28251F;
     --spot-muted: #69625A;
+    /* the highlighted block (Bugun's live lesson): the copper of the current menu item, as a card */
+    --hl-bg: #F6E3D8;
+    --hl-surface: #EED3C4;
+    --hl-border: #E8CBBB;
+    --hl-fg: #6B3423;             /* 7.9:1 */
+    --hl-muted: #83503B;          /* 5.3:1 */
     --spot-cta-bg: var(--accent);
     --spot-cta-fg: var(--accent-text);
     --spot-cta-hover: var(--accent-hover);
@@ -234,6 +240,11 @@
     --spot-border: #3A3836;
     --spot-fg: #ECE9E2;
     --spot-muted: #A8A39A;
+    --hl-bg: #6B3423;             /* dark copper, as the current menu item */
+    --hl-surface: #57291B;
+    --hl-border: #7C412D;
+    --hl-fg: #F3C2A6;             /* peach: 6.1:1 */
+    --hl-muted: #E6B091;          /* 5.1:1 */
     --spot-ok-fg: #86C796;
     --spot-warn-fg: #E2B45C;
     --spot-bad-fg: #F2948A;

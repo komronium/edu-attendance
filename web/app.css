@@ -614,14 +614,18 @@
 @layer views {
   /* ------------------------------------------------------------ Bugun (daily command dashboard) */
 
-  .lead { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 18px; align-items: start; }
-  .home-main, .home-side { display: grid; gap: 16px; align-content: start; min-width: 0; }
+  /* Bugun: the day in the middle, a right panel (Navbat, the week) beside it */
+  .lead { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: var(--s5); align-items: start; }
+  .home-main, .home-side { display: grid; gap: var(--s4); align-content: start; min-width: 0; }
 
   /* Solid Obsidian Spotlight Deck (always authoritative, high contrast, single primary CTA) */
   .focus-deck {
+    /* the page's one highlighted block: the spot roles take the copper values here only */
+    --spot-bg: var(--hl-bg); --spot-surface: var(--hl-surface); --spot-border: var(--hl-border);
+    --spot-fg: var(--hl-fg); --spot-muted: var(--hl-muted);
     display: grid;
     gap: 14px;
-    padding: 20px 22px;
+    padding: var(--s5);
     background: var(--spot-bg);
     color: var(--spot-fg);
     border: 1px solid var(--spot-border);
@@ -643,6 +647,7 @@
     border-color: transparent;
   }
   .focus-deck .button.primary:hover, .focus-deck button.primary:hover { background: var(--spot-cta-hover); border-color: transparent; }
+  .focus-deck a:not(.button) { color: var(--spot-fg); text-decoration: underline; text-underline-offset: 3px; }
   .focus-deck .button.quiet, .focus-deck button.quiet { color: var(--spot-muted); border-color: var(--spot-border); background: transparent; }
   .focus-deck .button.quiet:hover, .focus-deck button.quiet:hover { color: var(--spot-fg); background: var(--spot-surface); border-color: var(--spot-border); }
   .focus-progress { display: flex; align-items: center; gap: 12px; padding-top: 2px; }
@@ -677,7 +682,7 @@
     transition: background-color var(--dur-fast) var(--ease-out);
   }
   .steps .step:first-child { border-top: 0; }
-  .steps .step.live { background: var(--bg-subtle); }
+  .steps .step.live { background: var(--bg-subtle); box-shadow: inset 3px 0 0 var(--accent); }
   .step-time-col { display: grid; gap: 1px; justify-items: start; }
   .step-time { font-size: var(--t-small); font-weight: var(--fw-semibold); color: var(--text-primary); line-height: 1.2; }
   .step-para { font-size: var(--t-micro); color: var(--text-muted); line-height: 1.2; }
@@ -690,13 +695,13 @@
   .step-meta { color: var(--text-muted); font-size: var(--t-xs); }
   .step-act { display: flex; justify-content: flex-end; min-width: 92px; }
   .steps + .empty-line, .card > .empty-line { padding: var(--card-pad); }
-  .list-more { display: inline-block; margin-top: 10px; font-size: var(--t-small); font-weight: var(--fw-medium); }
+  .list-more { display: inline-block; margin-top: var(--s3); font-size: var(--t-small); font-weight: var(--fw-medium); }
 
   /* Queue / attention list */
-  .tasks { display: grid; gap: 0; margin-inline: -6px; }
-  .tasks li + li { border-top: 1px solid var(--border-subtle); }
-  .tasks a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: var(--r-sm); color: var(--text-secondary); font-size: var(--t-sm); font-weight: var(--fw-regular); line-height: 1.4; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
-  .tasks a:hover { background: var(--bg-subtle); color: var(--text-primary); text-decoration: none; }
+  /* Queue / attention list: each item a quiet message block */
+  .tasks { display: grid; gap: var(--s2); }
+  .tasks a { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s3); border: 1px solid var(--border-subtle); border-radius: var(--r-md); background: var(--bg-subtle); color: var(--text-secondary); font-size: var(--t-sm); font-weight: var(--fw-regular); line-height: 1.4; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+  .tasks a:hover { background: var(--bg-hover); border-color: var(--border-strong); color: var(--text-primary); text-decoration: none; }
   .tasks .urgent a { font-weight: var(--fw-medium); color: var(--text-primary); }
   .tasks .is-bad a:hover { background: var(--tone-bad-bg); }
   .tasks .is-warn a:hover { background: var(--tone-warn-bg); }
@@ -705,6 +710,10 @@
   .task-go { flex: none; display: inline-grid; place-items: center; color: var(--text-muted); opacity: .6; transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
   .task-go .icon { width: 14px; height: 14px; }
   .tasks a:hover .task-go { opacity: 1; color: var(--text-primary); transform: translateX(2px); }
+  .task-filter { margin-bottom: var(--s3); }
+  .task-filter + .tasks:empty::before { content: "Bu yerda hech narsa yo'q"; color: var(--text-muted); font-size: var(--t-sm); }
+  .inbox { display: grid; gap: var(--s4); max-width: 880px; }
+  .inbox .card-body { padding-top: var(--s4); }
   .all-clear { display: flex; align-items: center; gap: var(--s2); color: var(--status-success-fg); font-weight: var(--fw-semibold); font-size: var(--t-sm); }
 
   /* Week pulse card (calm architectural zinc cells — no noisy pink washes) */

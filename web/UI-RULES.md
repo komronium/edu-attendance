@@ -84,6 +84,10 @@ o'lchaydi.
   `--s1` (4px) faqat tugma yoki belgi ichida.
 - Karta ichi: `--pad`, kompyuterda 24px, telefonda 16px. Kartalar orasi 24px.
 - Burchak: tugma va maydon `--r-sm` 12px, karta va xabar bloki `--r-lg` 16px, tab va belgi `--r-full`.
+- Ajratilgan blok: Bugun sahifasidagi joriy dars (`.focus-deck`) mis fonda (`--hl-*`), joriy menyu bandi
+  kabi. Sahifada bunday blok bittadan ortiq bo'lmaydi.
+- Ro'yxat bandlari (Navbat, Kutayotgan) alohida "xabar bloki": `--bg-subtle` fon, 1px chegara, `--r-md`.
+  Ustidagi pill tablar (Hammasi / Shoshilinch / Keyinroq) faqat ko'rsatilganini saralaydi, ro'yxatni emas.
 - Tablar yumaloq "pill": oddiy so'zlar qatori, tanlangani `--bg-selected` fonda `--fg-selected` matn bilan
   (`.subnav`, `.seg`). Tag chiziq bilan tab yo'q.
 - Tugma balandligi: `--h-sm` 32, `--h-md` 40, `--h-lg` 44px. Telefonda bosiladigan joy kamida 44px.
