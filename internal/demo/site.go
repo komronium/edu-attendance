@@ -62,13 +62,16 @@ func Snapshot(start, today time.Time) *oxu.Data {
 				Type: c.typ, Group: c.group, Room: c.room, URL: fmt.Sprintf("/davomat_uqituvchi.asp?dars=%d", id)})
 		}
 	}
-	// two lessons of the last week whose attendance was not saved on the site, and the independent-study
-	// paras of that week, which the site lists too though they have none
+	// lessons whose attendance was not saved on the site, and the independent-study paras, which the site
+	// lists too though they have none
 	unsaved := []oxu.Lesson{}
 	missing := 0
 	for i := len(lessons) - 1; i >= 0; i-- {
 		l := lessons[i]
-		if l.Date < day(today) && l.Date >= day(today.AddDate(0, 0, -7)) && (l.Independent() || missing < 2) {
+		// the independent-study paras of the last week, and two lessons from two to eight days ago: never
+		// yesterday's, so the week on screen always has a site lesson whose attendance is taken
+		recent := l.Date >= day(today.AddDate(0, 0, -1))
+		if l.Date < day(today) && l.Date >= day(today.AddDate(0, 0, -8)) && (l.Independent() || (missing < 2 && !recent)) {
 			unsaved = append(unsaved, l)
 			if !l.Independent() {
 				missing++

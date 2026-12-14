@@ -64,47 +64,43 @@ function h(tag, props, ...kids) {
 }
 
 /* ------------------------------------------------------------ icons */
+// Lucide icons (ISC, web/icons/LICENSE-Lucide.txt), copied from lucide-static 1.91.0: one set, no others.
+// Each is the inner markup of a 24×24 stroke icon; icon() puts it in an <svg>.
 const ICONS = {
-  check: ["M20 6 9 17l-5-5"],
-  x: ["M18 6 6 18", "M6 6l12 12"],
-  undo: ["M9 14 4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 0 11H11"],
-  // lesson status glyphs, one family (after Linear's issue states): a path starting "F" is filled, "D" is dashed
-  "st-todo": ["M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z"],
-  "st-active": ["M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z", "FM12 7.2a4.8 4.8 0 0 1 0 9.6z"],
-  "st-done": ["M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z", "m8.4 12.3 2.4 2.4 4.8-5"],
-  "st-missed": ["M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z", "M9.6 9.6l4.8 4.8", "M14.4 9.6l-4.8 4.8"],
-  "st-unknown": ["DM12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z"],
-  back: ["m15 18-6-6 6-6"],
-  forward: ["m9 18 6-6-6-6"],
-  plus: ["M12 5v14", "M5 12h14"],
-  calendar: ["M8 2v4", "M16 2v4", "M3 10h18", "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"],
-  search: ["M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16z", "m21 21-4.3-4.3"],
-  alert: ["M12 9v4", "M12 17h.01", "M10.300 3.900 2.400 18a2 2 0 0 0 1.700 3h15.800a2 2 0 0 0 1.700-3L13.700 3.900a2 2 0 0 0-3.400 0z"],
-  clock: ["M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", "M12 7v5l3 2"],
-  up: ["m18 15-6-6-6 6"],
-  down: ["m6 9 6 6 6-6"],
-  dot: ["M12 11.5a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1z"],
-  plan: ["M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z", "M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2", "m9 14 2 2 4-4"],
-  pin: ["M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0", "M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"],
-  chart: ["M4 20V10", "M10 20V4", "M16 20v-7", "M21 20H3"],
-  users: ["M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2", "M10 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M21 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
-  award: ["M12 3a6 6 0 1 0 0 12 6 6 0 0 0 0-12z", "M8.21 13.89 7 23l5-3 5 3-1.21-9.12"],
-  book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20", "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"],
-  bell: ["M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.94 1.94 0 0 0 3.4 0"],
-  sync: ["M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16", "M16 16h5v5"],
-  edit: ["M12 20h9", "M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"],
+  check: `<path d="M20 6 9 17l-5-5" />`,
+  x: `<path d="M18 6 6 18" /><path d="m6 6 12 12" />`,
+  undo: `<path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11" />`,
+  "st-todo": `<circle cx="12" cy="12" r="10" />`,
+  "st-active": `<circle cx="12" cy="12" r="1" /><circle cx="12" cy="12" r="10" />`,
+  "st-done": `<circle cx="12" cy="12" r="10" /><path d="m16 9-5.5 5.5L8 12" />`,
+  "st-missed": `<circle cx="12" cy="12" r="10" /><path d="m15 9-6 6" /><path d="m9 9 6 6" />`,
+  "st-unknown": `<path d="M10.1 2.182a10 10 0 0 1 3.8 0" /><path d="M13.9 21.818a10 10 0 0 1-3.8 0" /><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7" /><path d="M2.182 13.9a10 10 0 0 1 0-3.8" /><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69" /><path d="M21.818 10.1a10 10 0 0 1 0 3.8" /><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69" /><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7" />`,
+  back: `<path d="m15 18-6-6 6-6" />`,
+  forward: `<path d="m9 18 6-6-6-6" />`,
+  plus: `<path d="M5 12h14" /><path d="M12 5v14" />`,
+  calendar: `<path d="M8 2v3" /><path d="M16 2v3" /><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18" />`,
+  search: `<path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" />`,
+  alert: `<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" />`,
+  clock: `<circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" />`,
+  up: `<path d="m18 15-6-6-6 6" />`,
+  down: `<path d="m6 9 6 6 6-6" />`,
+  dot: `<circle cx="12" cy="12" r="1" />`,
+  plan: `<rect width="8" height="4" x="8" y="2" rx="1" ry="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="M12 11h4" /><path d="M12 16h4" /><path d="M8 11h.01" /><path d="M8 16h.01" />`,
+  pin: `<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /><circle cx="12" cy="10" r="3" />`,
+  chart: `<path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" />`,
+  users: `<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><path d="M16 3.128a4 4 0 0 1 0 7.744" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><circle cx="9" cy="7" r="4" />`,
+  award: `<path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526" /><circle cx="12" cy="8" r="6" />`,
+  book: `<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />`,
+  bell: `<path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />`,
+  sync: `<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" /><path d="M16 16h5v5" />`,
+  edit: `<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" />`,
+  sun: `<circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />`,
+  moon: `<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" />`,
 };
 function icon(name) {
-  const NS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(NS, "svg");
-  for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", class: "icon" })) svg.setAttribute(k, v);
-  for (let d of ICONS[name]) {
-    const p = document.createElementNS(NS, "path");
-    if (d[0] === "F") { p.setAttribute("fill", "currentColor"); p.setAttribute("stroke", "none"); d = d.slice(1); }
-    else if (d[0] === "D") { p.setAttribute("stroke-dasharray", "3.2 2.9"); d = d.slice(1); }
-    p.setAttribute("d", d);
-    svg.append(p);
-  }
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", class: "icon icon-" + name })) svg.setAttribute(k, v);
+  svg.innerHTML = ICONS[name];   // a constant above, never data
   return svg;
 }
 
@@ -2460,7 +2456,7 @@ async function cabinetView() {
 function themeCard() {
   const box = h("div", { class: "theme-grid", role: "group", "aria-label": "Mavzu" });
   const paint = () => box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeSet === themeChoice())));
-  for (const [v, text, hint] of [["light", "Yorug'", "Kunduzgi"], ["dark", "Qorong'i", "Tungi"], ["auto", "Tizimga qarab", "Avtomatik"]])
+  for (const [v, text, hint] of [["dark", "Qorong'i", "Tungi · standart"], ["light", "Yorug'", "Kunduzgi"], ["auto", "Tizimga qarab", "Avtomatik"]])
     box.append(h("button", { type: "button", class: "theme-opt", "data-theme-set": v, onclick: () => { setTheme(v); paintTheme(); paint(); } },
       themeThumb(v),
       h("span", { class: "theme-opt-meta" }, h("b", { text }), h("small", { class: "muted", text: hint }))));
@@ -3504,10 +3500,6 @@ async function inboxView() {
 }
 
 /* ------------------------------------------------------------ theme */
-const THEME_ICON_PATHS = {
-  moon: ["M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"],
-  sun: ["M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M12 2v2", "M12 20v2", "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41", "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41"],
-};
 function paintTheme() {
   const now = themeChoice();
   const isDark = document.documentElement.dataset.theme === "dark";
@@ -3522,12 +3514,7 @@ function paintTheme() {
   }
   const ic = document.getElementById("theme-toggle-icon");
   if (ic) {
-    const NS = "http://www.w3.org/2000/svg";
-    ic.replaceChildren(...THEME_ICON_PATHS[isDark ? "sun" : "moon"].map((d) => {
-      const p = document.createElementNS(NS, "path");
-      p.setAttribute("d", d);
-      return p;
-    }));
+    ic.innerHTML = ICONS[isDark ? "sun" : "moon"];   // a constant, never data
   }
 }
 document.querySelectorAll("[data-theme-set]").forEach((b) => b.addEventListener("click", () => { setTheme(b.dataset.themeSet); paintTheme(); }));
