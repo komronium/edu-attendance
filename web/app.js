@@ -3435,8 +3435,7 @@ async function homeView() {
     h("div", { class: "card-head" }, h("h2", { id: "todo-h", text: "Navbat" }),
       urgent.length ? badge(urgent.length + " shoshilinch", urgent.some((x) => taskTone(x) === "bad") ? "bad" : "warn") : later.length ? h("span", { class: "muted small", text: later.length + " ta reja" }) : null),
     h("div", { class: "card-body" }, !urgent.length && !later.length ? h("p", { class: "all-clear" }, icon("check"), "Hammasi joyida")
-      : taskList([...urgent, ...later].slice(0, 6)),
-      urgent.length + later.length > 6 ? h("a", { class: "list-more", href: "#/kutayotgan", text: "Hammasini ko'rish (" + (urgent.length + later.length) + ")" }) : null));
+      : taskFilter(urgent, later, 6)));
 
   // ---- this week as six status day tiles + weekly hours meter
   const monday = shiftDay(t, -((dowOf(t) + 6) % 7));
@@ -3487,6 +3486,25 @@ async function homeView() {
     facts);
 }
 
+// pills over a task list: Hammasi / Shoshilinch / Keyinroq. Only what is shown changes; the lists are the same
+function taskFilter(urgent, later, cap) {
+  const all = [...urgent, ...later];
+  const box = h("div", {});
+  const tabs = [["all", "Hammasi", all], ["urgent", "Shoshilinch", urgent], ["later", "Keyinroq", later]].filter(([k, , l]) => k === "all" || l.length);
+  let pick = "all";
+  const row = h("div", { class: "seg-row task-filter", role: "group", "aria-label": "Saralash" });
+  const paint = () => {
+    const list = tabs.find(([k]) => k === pick)[2];
+    row.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === pick)));
+    box.replaceChildren(taskList(cap ? list.slice(0, cap) : list),
+      cap && list.length > cap ? h("a", { class: "list-more", href: "#/kutayotgan", text: "Hammasini ko'rish (" + list.length + ")" }) : "");
+  };
+  for (const [k, text, l] of tabs)
+    row.append(h("button", { type: "button", class: "seg", "data-k": k, onclick: () => { pick = k; paint(); } }, text, h("span", { class: "seg-n num", text: String(l.length) })));
+  paint();
+  return tabs.length > 2 ? [row, box] : [box];
+}
+
 /* ------------------------------------------------------------ Kutayotgan: everything that waits, on one page */
 async function inboxView() {
   const show = painter(inboxView, null);
@@ -3495,8 +3513,10 @@ async function inboxView() {
   const suppressAge = status.state === "expired" || status.state === "wrong_account";
   show(suppressAge ? head : withAge(data, "unsaved", "Shundan keyin o'tgan darslar holati noma'lum.", head),
     !urgent.length && !later.length ? h("section", { class: "card" }, h("p", { class: "all-clear" }, icon("check"), "Hammasi joyida"))
-      : [urgent.length ? h("section", { class: "card", "aria-labelledby": "urg-h" }, h("h2", { id: "urg-h", text: "Shoshilinch" }), taskList(urgent)) : null,
-        later.length ? h("section", { class: "card", "aria-labelledby": "later-h" }, h("h2", { id: "later-h", text: "Keyinroq" }), taskList(later)) : null]);
+      : h("div", { class: "inbox" }, h("section", { class: "card flush", "aria-labelledby": "inbox-h" },
+        h("div", { class: "card-head" }, h("h2", { id: "inbox-h", text: "Ro'yxat" }),
+          urgent.length ? badge(urgent.length + " shoshilinch", urgent.some((x) => taskTone(x) === "bad") ? "bad" : "warn") : null),
+        h("div", { class: "card-body" }, taskFilter(urgent, later, 0)))));
 }
 
 /* ------------------------------------------------------------ theme */
