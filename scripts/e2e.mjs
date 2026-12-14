@@ -21,6 +21,7 @@ const EXPECTED = {};
 const ROUTES = ["#/", "#/kutayotgan", "#/jadval", "#/reja", "#/yuklama", "#/ilmiy-kpi", "#/lms", "#/hujjatlar", "#/ustama", "#/guruh", "#/dars/8", "#/guruh/talabalar", "#/talaba/1", "#/guruh/qarzlar", "#/guruh/mavzular", "#/bildirishnomalar", "#/sozlamalar", "#/darslar", "#/talabalar", "#/qarzlar", "#/kabinet"];
 const SIZES = [[1280, 720], [1440, 900]];
 const TIMETABLE_WIDTHS = [1024, 1280, 1366, 1440, 1920];
+const NARROW_WIDTHS = [360, 390, 768];   // phone, phone, tablet
 
 function chromeBinary() {
   if (process.env.E2E_CHROME) return process.env.E2E_CHROME;
@@ -69,6 +70,9 @@ async function open(hash, { w = 1440, h = 900, dark = false } = {}) {
   pageErrors.length = 0;
   await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }] });
+  // the theme is the page's own setting (dark unless chosen): set it, then open the page
+  await send("Page.navigate", { url: base + "/healthz" });
+  await evaluate(`localStorage.setItem("theme", ${JSON.stringify(dark ? "dark" : "light")})`);
   await send("Page.navigate", { url: "about:blank" });
   await send("Page.navigate", { url: base + "/" + hash });
   // the view is drawn when the skeleton is gone and the h1 is there
@@ -220,14 +224,18 @@ const FLOWS = {
     if (r.wide) out.push("page scrolls sideways at 390px");
     return out;
   },
-  // no page scrolls sideways on a phone, in either theme; the demo carries the long names and the six-month
+  // no page scrolls sideways on a phone or a tablet, in either theme, and every page passes the same checks
+  // as on a desktop (contrast AA, labels, targets); the demo carries the long names and the six-month
   // history that once pushed Ustama and Mavzular wider than the screen
-  async "no page scrolls sideways on a phone"() {
+  async "no page scrolls sideways on a phone or tablet"() {
     const out = [];
-    for (const w of [360, 390]) for (const dark of [false, true]) for (const r of ROUTES) {
-      await open(r, { w, h: 800, dark });
+    for (const w of NARROW_WIDTHS) for (const dark of [false, true]) for (const r of ROUTES) {
+      await open(r, { w, h: w > 600 ? 1024 : 800, dark });
       const sw = await evaluate(`document.documentElement.scrollWidth`);
       if (sw > w) out.push(`${r} at ${w}px${dark ? " dark" : ""}: ${sw}px wide`);
+      const c = await evaluate(PAGE_CHECKS);
+      for (const k of ["contrast", "unlabeled"]) if (c[k].length) out.push(`${k} ${r} at ${w}px${dark ? " dark" : ""}: ${c[k].slice(0, 3).join(" | ")}`);
+      await shot((r.replace(/[#/]+/g, "-").replace(/^-|-$/g, "") || "home") + `-${w}${dark ? "-dark" : ""}`);
     }
     await open("#/guruh/mavzular", { w: 390, h: 800 });
     if (!(await evaluate(`!!document.querySelector(".no-list-card button")`))) out.push("demo has no subject without a topic list on Mavzular");

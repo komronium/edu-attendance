@@ -11,10 +11,10 @@ const NEVER = /^\/(?:api|mcp|login|logout|q|healthz)(?:\/|$)|^\/sw\.js$/;
 const OFFLINE = `<!doctype html><html lang="uz"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">
 <title>Aloqa yo'q · ustoz</title><style>
-body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 system-ui,sans-serif;background:#F2F3F5;color:#111215}
-main{max-width:22rem;padding:24px;text-align:center}h1{font-size:1.5rem;margin:0 0 8px}p{margin:0 0 20px;color:#5B606B}
-a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:8px;background:#111215;color:#fff;text-decoration:none;font-weight:600}
-@media (prefers-color-scheme:dark){body{background:#09090B;color:#F4F5F7}p{color:#A1A6B2}a{background:#F4F5F7;color:#111215}}
+body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 system-ui,sans-serif;background:#FAF9F5;color:#28251F}
+main{max-width:22rem;padding:24px;text-align:center}h1{font:600 1.5rem/1.2 Georgia,serif;margin:0 0 8px}p{margin:0 0 20px;color:#69625A}
+a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;background:#A94F24;color:#fff;text-decoration:none;font-weight:600}
+@media (prefers-color-scheme:dark){body{background:#1F1E1D;color:#ECE9E3}p{color:#A39C92}a{background:#E79A70;color:#1F1E1D}}
 </style></head><body><main><h1>Aloqa yo'q</h1><p>Internet ulanishini tekshirib, qayta urinib ko'ring.</p><a href="/">Qayta urinish</a></main></body></html>`;
 
 self.addEventListener("install", () => self.skipWaiting());

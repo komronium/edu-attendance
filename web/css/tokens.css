@@ -1,6 +1,12 @@
-/* Design tokens: Linear / Attio Inset App Shell — architectural zinc outer rail,
-   pure-white rounded inset canvas window, solid obsidian spotlight deck, and sapphire accent.
-   Light default, dark under data-theme="dark" (theme.js sets it before first paint). */
+/* Design tokens: dark, warm and calm by default. A warm dark page with a darker side menu, cards one step
+   lighter, hairline borders and no shadow; one terracotta accent for what can be clicked, highlighted items in
+   a dark copper with peach text, warm grey-brown neutrals for the rest. A light theme has the same roles.
+   Headings in Source Serif 4, text and figures in Inter (both self-hosted, OFL), figures tabular.
+   Every value used by the page is here; web/UI-RULES.md says how they are used. Contrast pairs are WCAG AA
+   (text 4.5:1, controls 3:1), checked by scripts/e2e.mjs in both themes.
+   The values under :root are the light theme, those under data-theme="dark" the dark one. Dark is the default:
+   theme.js sets data-theme before the first paint, from the setting in Sozlamalar (Tungi, the default;
+   Kunduzgi; or Avto, which follows prefers-color-scheme). */
 
 @layer tokens, base, layout, components, views, responsive, accessibility;
 
@@ -8,142 +14,156 @@
   :root {
     color-scheme: light;
 
-    /* shell & inset canvas surfaces */
-    --bg-shell: #F2F3F5;
-    --bg-canvas: #FFFFFF;
-    --bg-surface: #FFFFFF;
-    --bg-raise: #FFFFFF;
-    --bg-subtle: #F8F8FA;
-    --bg-sunk: #F1F2F4;
-    --bg-hover: #E9EAEF;
-    --bg-surface-hover: #F5F6F8;
-    --bg-selected: #FFFFFF;
-    --bg-active: #FFFFFF;
+    /* surfaces: the page is warm, a card is white */
+    --bg-shell: #FAF9F5;          /* the page behind everything */
+    --bg-canvas: #FAF9F5;         /* the work area: the same page, no inset window */
+    --bg-surface: #FFFFFF;        /* cards, inputs, menus */
+    --bg-raise: #FFFFFF;          /* dialogs, popovers */
+    --bg-subtle: #F4F2EC;         /* a quiet band inside a card */
+    --bg-sunk: #EFECE5;           /* wells, tracks of a meter */
+    --bg-hover: #EFECE5;          /* hover on the page */
+    --bg-surface-hover: #F7F5F0;  /* hover inside a card */
+    --bg-selected: #F6E3D8;       /* a highlighted item: the current menu item, the chosen pill tab */
+    --bg-active: #F6E3D8;
+    --fg-selected: #6B3423;       /* text on it: 7.9:1 */
+    --bg-sidebar: #F3F1EB;        /* the side menu, a step darker than the page */
 
-    /* architectural borders */
-    --border-subtle: #E6E7EB;
-    --border-frame: #DCDDE3;
-    --border-strong: #D1D3DB;
-    --border-control: #9EA2B0;
+    /* borders: 1px, low contrast; --border-control is the one that must be seen (3:1) */
+    --border-subtle: #EEEBE4;
+    --border-frame: #E6E2D9;
+    --border-strong: #D9D3C8;
+    --border-control: #8F877C;
 
-    /* ink & sapphire-indigo accent */
-    --text-primary: #111215;
-    --text-secondary: #3F424D;
-    --text-muted: #5C606E;
-    --ink: #111215;
-    --ink-text: #FFFFFF;
-    --ink-hover: #24262D;
-    --accent: #254EDA;
-    --accent-hover: #1D3FB8;
-    --brand-fill: #2F5BF0;
-    --accent-text: #FFFFFF;
-    --accent-soft: #EEF2FF;
-    --accent-border: #C7D2FE;
-    --link: #254EDA;
-    --ring: rgb(47 91 240 / .22);
+    /* text and the one accent */
+    --text-primary: #28251F;      /* 15.3:1 on a card */
+    --text-secondary: #4B463F;    /* 9.4:1 */
+    --text-muted: #69625A;        /* 6.0:1 on a card, 5.1:1 on --bg-sunk */
+    --accent: #A94F24;            /* terracotta: links, focus, the current item, the primary button */
+    --accent-hover: #8F421E;
+    --accent-text: #FFFFFF;       /* on --accent: 5.5:1 */
+    --on-solid: #FFFFFF;          /* on a solid tone fill (--status-danger-solid: 6.6:1, dark 5.0:1) */
+    --accent-soft: #F7ECE5;
+    --accent-border: #E8C9B7;
+    --brand-fill: var(--accent);
+    --link: var(--accent);
+    --ring: rgb(169 79 36 / .24);
+    /* the primary button is the accent; "ink" is kept as its name in the components */
+    --ink: var(--accent);
+    --ink-text: var(--accent-text);
+    --ink-hover: var(--accent-hover);
 
-    /* solid obsidian spotlight deck */
-    --spot-bg: #141519;
-    --spot-surface: #202229;
-    --spot-border: #2A2D36;
-    --spot-fg: #FFFFFF;
-    --spot-muted: #B4B8C5;
-    --spot-cta-bg: #FFFFFF;
-    --spot-cta-fg: #111215;
-    --spot-cta-hover: #E8EAEF;
-    --spot-ok-fg: #6EE7B7;
-    --spot-warn-fg: #FDE68A;
-    --spot-bad-fg: #FCA5A5;
+    /* the lesson in focus on Bugun: a quiet card, not a dark slab */
+    --spot-bg: #FFFFFF;
+    --spot-surface: #F4F2EC;
+    --spot-border: #E6E2D9;
+    --spot-fg: #28251F;
+    --spot-muted: #69625A;
+    --spot-cta-bg: var(--accent);
+    --spot-cta-fg: var(--accent-text);
+    --spot-cta-hover: var(--accent-hover);
+    --spot-ok-fg: #2B6A3C;
+    --spot-warn-fg: #8A5200;
+    --spot-bad-fg: #B0281F;
 
-    /* semantic states (AA contrast verified) */
-    --status-success-fg: #046C4E;
-    --status-success-bg: #ECFDF5;
-    --status-success-border: #A7F3D0;
-    --status-success-bar: #10B981;
-    --status-warning-fg: #92400E;
-    --status-warning-bg: #FEF3C7;
-    --status-warning-border: #FDE68A;
-    --status-warning-bar: #F59E0B;
-    --status-danger-fg: #B91C1C;
-    --status-danger-fg-soft: #991B1B;
-    --status-danger-bg: #FEF2F2;
-    --status-danger-border: #FECACA;
-    --status-danger-solid: #C81E1E;
-    --status-info-fg: #254EDA;
-    --status-info-bg: #EEF2FF;
-    --status-info-border: #C7D2FE;
+    /* the four tones' colours (web/UI-RULES.md 2), warm to sit with the rest; fg on bg ≥ 5.7:1 */
+    --status-success-fg: #2B6A3C;
+    --status-success-bg: #EDF5EE;
+    --status-success-border: #CDE3D1;
+    --status-success-bar: #3F8F55;
+    --status-warning-fg: #8A5200;
+    --status-warning-bg: #FBF2DC;
+    --status-warning-border: #EEDBAA;
+    --status-warning-bar: #C98A1B;
+    --status-danger-fg: #B0281F;
+    --status-danger-fg-soft: #8F2019;
+    --status-danger-bg: #FCEEEC;
+    --status-danger-border: #F1CFCB;
+    --status-danger-solid: #B0281F;
+    --status-info-fg: var(--accent);
+    --status-info-bg: var(--accent-soft);
+    --status-info-border: var(--accent-border);
 
-    /* student avatars: neutral architectural zinc */
-    --av1-bg: #EFEFF3; --av1-fg: #3F424D;
-    --av2-bg: #EFEFF3; --av2-fg: #3F424D;
-    --av3-bg: #EFEFF3; --av3-fg: #3F424D;
-    --av4-bg: #EFEFF3; --av4-fg: #3F424D;
-    --av5-bg: #EFEFF3; --av5-fg: #3F424D;
-    --av6-bg: #EFEFF3; --av6-fg: #3F424D;
+    /* student avatars: one neutral, names do not get colours */
+    --av1-bg: #EFECE5; --av1-fg: #4B463F;
+    --av2-bg: #EFECE5; --av2-fg: #4B463F;
+    --av3-bg: #EFECE5; --av3-fg: #4B463F;
+    --av4-bg: #EFECE5; --av4-fg: #4B463F;
+    --av5-bg: #EFECE5; --av5-fg: #4B463F;
+    --av6-bg: #EFECE5; --av6-fg: #4B463F;
 
-    /* subject colours: timetable and teaching load */
-    --c1: #254EDA;
-    --c2: #C2570C;
-    --c3: #0D7A6E;
-    --c4: #4D7C0F;
-    --c5: #BE185D;
-    --c6: #7C3AED;
-    --c7: #A16207;
-    --c8: #C81E1E;
+    /* subject colours (a dot and the timetable card's left edge only), muted to sit on the warm page */
+    --c1: #3F6EA8;
+    --c2: #B8642E;
+    --c3: #2E7D70;
+    --c4: #66792A;
+    --c5: #A8476F;
+    --c6: #6E58A8;
+    --c7: #9A7414;
+    --c8: #A9453C;
 
-    /* elevation */
-    --shadow-window: 0 20px 44px -16px rgb(9 9 11 / .14);
-    --shadow-inset: 0 1px 3px rgb(9 9 11 / .05);
-    --shadow-card: 0 1px 2px rgb(9 9 11 / .04);
-    --shadow-pill: 0 1px 2px rgb(9 9 11 / .07);
-    --shadow-overlay: 0 22px 48px -12px rgb(9 9 11 / .24), 0 0 0 1px rgb(9 9 11 / .06);
-    --scrim: rgb(9 9 11 / .46);
-    --toast-bg: #111215;
-    --toast-fg: #FFFFFF;
-    --toast-accent: #93A8FF;
-    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235C606E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    /* elevation: next to none; only what floats over the page has a shadow */
+    --shadow-window: none;
+    --shadow-inset: none;
+    --shadow-card: none;
+    --shadow-pill: none;
+    --shadow-overlay: 0 12px 32px -12px rgb(40 37 31 / .22), 0 0 0 1px rgb(40 37 31 / .06);
+    --scrim: rgb(40 37 31 / .40);
+    --toast-bg: #28251F;
+    --toast-fg: #FAF9F5;
+    --toast-accent: #F0B392;
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2369625A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
-    /* typography: Onest self-hosted (OFL) */
-    --font: "Public Sans", "Onest", "Onest Fallback", ui-sans-serif, system-ui, sans-serif;
+    /* typography: text and figures in "Anthropic Sans Text" where the device has it installed (the owner's
+       choice; a system font, never copied here or served), else Inter; headings in Source Serif 4. Inter and
+       Source Serif 4 are self-hosted (web/fonts, OFL) */
+    --font: "Anthropic Sans Text", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-serif: "Source Serif 4", ui-serif, Georgia, "Times New Roman", serif;
     --font-mono: var(--font);
     --fw-regular: 400;
     --fw-medium: 500;
     --fw-semibold: 600;
-    --fw-bold: 700;
-    --track-body: 0em;
+    --fw-bold: 650;
+    --track-body: -.003em;
     --t-hero: 2.5rem;
-    --t-metric: 2.375rem;
-    --t-title: 1.75rem;
+    --t-metric: 2.25rem;
+    --t-title: 2rem;              /* h1, serif */
     --t-stat: 1.5rem;
-    --t-head: 1.0625rem;
+    --t-head: 1.1875rem;          /* h2, serif */
     --t-body: 1rem;
     --t-small: .9375rem;
     --t-label: .875rem;
     --t-micro: .8125rem;
 
-    /* unified radius scale */
-    --r-xs: 6px;
-    --r-sm: 8px;
-    --r-md: 10px;
-    --r-lg: 12px;
-    --r-xl: 14px;
+    /* corners: 12px for controls, 16px for cards and message blocks, pills for tabs and badges */
+    --r-xs: 8px;
+    --r-sm: 12px;
+    --r-md: 12px;
+    --r-lg: 16px;
+    --r-xl: 16px;
     --r-full: 999px;
 
-    /* spacing, motion, layout dimensions */
-    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s7: 32px; --s8: 48px;
+    /* an 8px system: 8 / 12 / 16 / 24 / 32 (4 only inside a control) */
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 24px; --s7: 32px; --s8: 48px;
+
+    /* motion: a fade or a short slide, 150–200ms; none under prefers-reduced-motion. The only loop is the
+       sync button's spinner while a sync runs, and it stops under prefers-reduced-motion too */
     --ease-out: cubic-bezier(.2, .8, .2, 1);
-    --pad: 18px;
+    --dur-fast: 150ms;
+    --dur: 180ms;
+
+    /* layout */
+    --pad: 24px;                  /* inside a card: 24 on a desktop, 16 on a phone */
     --card-r: var(--r-lg);
     --card-pad: var(--pad);
     --h-sm: 32px;
-    --h-md: 36px;
-    --h-lg: 42px;
-    --sidebar-w: 224px;
-    --sidebar-rail: 60px;
-    --ctxbar-h: 52px;
-    --page-max: 1220px;
-    --rail: 340px;
-    --table-row-h: 44px;
+    --h-md: 40px;
+    --h-lg: 44px;
+    --sidebar-w: 232px;
+    --sidebar-rail: 64px;
+    --ctxbar-h: 56px;
+    --page-max: 1200px;
+    --rail: 344px;
+    --table-row-h: 48px;
     --measure: 68ch;
 
     /* semantic aliases */
@@ -155,7 +175,7 @@
     --bad-soft: var(--status-danger-bg);
 
     /* the four status tones (web/UI-RULES.md): badges, bars, figures and differences take their colour
-       from these and from nothing else; dark values follow the status colours above */
+       from these and from nothing else */
     --tone-ok-fg: var(--status-success-fg);
     --tone-ok-bg: var(--status-success-bg);
     --tone-ok-border: var(--status-success-border);
@@ -180,89 +200,79 @@
   :root[data-theme="dark"] {
     color-scheme: dark;
 
-    /* dark shell & inset canvas */
-    --bg-shell: #09090B;
-    --bg-canvas: #111215;
-    --bg-surface: #111215;
-    --bg-raise: #1B1D24;
-    --bg-subtle: #17191E;
-    --bg-sunk: #0D0E11;
-    --bg-hover: #191B20;
-    --bg-surface-hover: #181A20;
-    --bg-selected: #1E2028;
-    --bg-active: #1E2028;
+    /* the default: a warm dark page, the side menu darker, cards and message blocks one step lighter */
+    --bg-shell: #1F1E1D;
+    --bg-canvas: #1F1E1D;
+    --bg-sidebar: #1A1918;
+    --bg-surface: #2B2A28;
+    --bg-raise: #31302D;
+    --bg-subtle: #262523;
+    --bg-sunk: #1A1918;
+    --bg-hover: #2F2E2B;
+    --bg-surface-hover: #33322F;
+    --bg-selected: #6B3423;       /* dark copper: the current menu item, the chosen pill tab */
+    --bg-active: #6B3423;
+    --fg-selected: #F3C2A6;       /* peach on copper: 6.1:1 */
 
-    --border-subtle: #22242C;
-    --border-frame: #272A33;
-    --border-strong: #343844;
-    --border-control: #4E5364;
+    --border-subtle: #33322F;
+    --border-frame: #3A3836;
+    --border-strong: #4A4845;
+    --border-control: #7A756D;    /* 3.1:1 on a card */
 
-    --text-primary: #F4F5F7;
-    --text-secondary: #C8CCD6;
-    --text-muted: #8E93A2;
-    --ink: #F4F5F7;
-    --ink-text: #111215;
-    --ink-hover: #FFFFFF;
-    --accent: #819BFF;
-    --accent-hover: #A5B8FF;
-    --brand-fill: #6382FF;
-    --accent-text: #0B1020;
-    --accent-soft: #171E36;
-    --accent-border: #2B3968;
-    --link: #819BFF;
-    --ring: rgb(129 155 255 / .28);
+    --text-primary: #ECE9E2;      /* 11.8:1 on a card */
+    --text-secondary: #A8A39A;    /* 5.7:1 on a card */
+    --text-muted: #A8A39A;
+    --accent: #DB8460;            /* warm terracotta: 5.1:1 on a card, 5.9:1 on the page */
+    --accent-hover: #E69A7A;
+    --accent-text: #1F1E1D;       /* on --accent: 5.9:1 */
+    --accent-soft: #4A2A1E;
+    --accent-border: #6B3423;
+    --ring: rgb(219 132 96 / .32);
 
-    --spot-bg: #181B23;
-    --spot-surface: #232734;
-    --spot-border: #2E3342;
-    --spot-fg: #FFFFFF;
-    --spot-muted: #B4B8C5;
-    --spot-cta-bg: #FFFFFF;
-    --spot-cta-fg: #111215;
-    --spot-cta-hover: #E5E7EB;
+    --spot-bg: #2B2A28;
+    --spot-surface: #262523;
+    --spot-border: #3A3836;
+    --spot-fg: #ECE9E2;
+    --spot-muted: #A8A39A;
+    --spot-ok-fg: #86C796;
+    --spot-warn-fg: #E2B45C;
+    --spot-bad-fg: #F2948A;
 
-    --status-success-fg: #34D399;
-    --status-success-bg: #0D261E;
-    --status-success-border: #194536;
-    --status-success-bar: #10B981;
-    --status-warning-fg: #FBBF24;
-    --status-warning-bg: #291F0A;
-    --status-warning-border: #4D3A12;
-    --status-warning-bar: #F59E0B;
-    --status-danger-fg: #F98585;
-    --status-danger-fg-soft: #FCA5A5;
-    --status-danger-bg: #291416;
-    --status-danger-border: #592328;
-    --status-danger-solid: #C81E1E;
-    --status-info-fg: #93A8FF;
-    --status-info-bg: #171E36;
-    --status-info-border: #2B3968;
+    --status-success-fg: #86C796;
+    --status-success-bg: #233026;
+    --status-success-border: #35503D;
+    --status-success-bar: #5DAA70;
+    --status-warning-fg: #E2B45C;
+    --status-warning-bg: #33291A;
+    --status-warning-border: #544325;
+    --status-warning-bar: #D19A35;
+    --status-danger-fg: #F2948A;
+    --status-danger-fg-soft: #F7B1A9;
+    --status-danger-bg: #3A2320;
+    --status-danger-border: #5E3632;
+    --status-danger-solid: #C2453A;
 
-    --av1-bg: #1F222A; --av1-fg: #C8CCD6;
-    --av2-bg: #1F222A; --av2-fg: #C8CCD6;
-    --av3-bg: #1F222A; --av3-fg: #C8CCD6;
-    --av4-bg: #1F222A; --av4-fg: #C8CCD6;
-    --av5-bg: #1F222A; --av5-fg: #C8CCD6;
-    --av6-bg: #1F222A; --av6-fg: #C8CCD6;
+    --av1-bg: #3A3836; --av1-fg: #ECE9E2;
+    --av2-bg: #3A3836; --av2-fg: #ECE9E2;
+    --av3-bg: #3A3836; --av3-fg: #ECE9E2;
+    --av4-bg: #3A3836; --av4-fg: #ECE9E2;
+    --av5-bg: #3A3836; --av5-fg: #ECE9E2;
+    --av6-bg: #3A3836; --av6-fg: #ECE9E2;
 
-    --c1: #60A5FA;
-    --c2: #FB923C;
-    --c3: #2DD4BF;
-    --c4: #A3E635;
-    --c5: #F472B6;
-    --c6: #A78BFA;
-    --c7: #FACC15;
-    --c8: #F87171;
+    --c1: #86A9D8;
+    --c2: #E0A070;
+    --c3: #6FBDAE;
+    --c4: #A9BC6A;
+    --c5: #DB8FB0;
+    --c6: #A898D8;
+    --c7: #D7B35A;
+    --c8: #E08E84;
 
-    --shadow-window: 0 24px 48px -16px rgb(0 0 0 / .65);
-    --shadow-inset: none;
-    --shadow-card: none;
-    --shadow-pill: 0 1px 2px rgb(0 0 0 / .4);
-    --shadow-overlay: 0 24px 48px -12px rgb(0 0 0 / .72), 0 0 0 1px rgb(255 255 255 / .06);
-    --scrim: rgb(4 5 8 / .72);
-    --toast-bg: #F4F5F7;
-    --toast-fg: #111215;
-    --toast-accent: #254EDA;
-    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238E93A2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --shadow-overlay: 0 16px 40px -12px rgb(0 0 0 / .6), 0 0 0 1px rgb(255 255 255 / .05);
+    --scrim: rgb(10 9 8 / .62);
+    --toast-bg: #ECE9E2;
+    --toast-fg: #1F1E1D;
+    --toast-accent: #A94F24;
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A8A39A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
 }

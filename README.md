@@ -3,7 +3,7 @@
 Attendance tracker for a university teacher: students, lessons (2 "paras" a day), who attended,
 missed-lesson debts with retake dates, and grades.
 
-Go + SQLite, one static binary. The web page (vanilla JS, no build step, Onest self-hosted in
+Go + SQLite, one static binary. The web page (vanilla JS, no build step, Inter and Source Serif 4 self-hosted in
 `web/fonts/`) is embedded in it. The interface text is Uzbek and the layout is designed for desktop.
 
 The first page is a dashboard of today. `Ctrl+K` (or `/`) opens search over pages and students, the
