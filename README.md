@@ -4,7 +4,9 @@ Attendance tracker for a university teacher: students, lessons (2 "paras" a day)
 missed-lesson debts with retake dates, and grades.
 
 Go + SQLite, one static binary. The web page (vanilla JS, no build step, Inter and Source Serif 4 self-hosted in
-`web/fonts/`) is embedded in it. The interface text is Uzbek and the layout is designed for desktop.
+`web/fonts/`) is embedded in it. The interface text is Uzbek; the look is dark and warm by default, with a light
+theme (Sozlamalar), and works from a 360px phone up. Colours, fonts and sizes are tokens in `web/css/tokens.css`,
+described in `web/UI-RULES.md` and `DESIGN.md`.
 
 The first page is a dashboard of today. `Ctrl+K` (or `/`) opens search over pages and students, the
 left and right arrows change the timetable week, and up and down move through a lesson's roster.
