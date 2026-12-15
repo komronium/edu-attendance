@@ -17,8 +17,13 @@
     return /\brad\b|qaytar|tasdiqlanma/i.test(s) ? "rejected" : /tasdiqlan/i.test(s) ? "approved" : "review";
   }
 
-  // whose score a band goes to: the site's Str. says A, B the teacher's own K, C, D the department's
-  const ownerOf = (b) => (b.str ? (/^[CD]$/.test(b.str) ? "dept" : "self") : /kafedra hisobiga/i.test(b.name) ? "dept" : "self");
+  // whose score a band goes to, by the regulation's "Hisoblash toifasi" (4.1, docs/ilmiy-kpi.md): only patents
+  // and grants are the department's. The site files the three kinds of books (Str. D) under the department,
+  // which the owner holds to be its mistake; its word counts only for a band the regulation does not name.
+  const siteOwner = (b) => (b.str ? (/^[CD]$/.test(b.str) ? "dept" : "self") : /kafedra hisobiga/i.test(b.name) ? "dept" : "self");
+  const ownerOf = (b) => (/patent|g[ʻʼ'`‘’]?rant/i.test(b.name) ? "dept"
+    : /OAK|tezis|DGU|monografiya|darslik|qo.llanma|xo.jalik|scopus|himoya/i.test(b.name) ? "self" : siteOwner(b));
+  const isBook = (name) => /monografiya|darslik|qo.llanma/i.test(name);
   const bandTitle = (name) => (name || "").replace(/\s*kafedra hisobiga\s*$/i, "");
   const plain = (x) => (x || "").toLowerCase().replace(/[ʻʼ'`‘’]/g, "").replace(/\s+/g, " ").trim();
   const bandKey = (name) => plain(bandTitle(name).replace(/\([^)]*\)/g, " "));
@@ -36,7 +41,7 @@
       // a Scopus paper's points hang on its quartile, a contract's on its sum: unknown until approved
       const unknown = isScopus(b) || isMoney(b);
       const pending = owner === "dept" || unknown ? 0 : round2(Math.min(review * weight, room ?? Infinity));
-      return { band: b, title: bandTitle(b.name), owner, count: num(b.count) || 0, min: num(b.min) || 0, weight, score, cap, room, review, rejected: inBand("rejected"), pending, unknown: owner === "self" && unknown ? review : 0 };
+      return { band: b, title: bandTitle(b.name), owner, misfiled: owner === "self" && siteOwner(b) === "dept", count: num(b.count) || 0, min: num(b.min) || 0, weight, score, cap, room, review, rejected: inBand("rejected"), pending, unknown: owner === "self" && unknown ? review : 0 };
     });
     const own = rows.filter((r) => r.owner === "self"), sum = (list, f) => round2(list.reduce((n, r) => n + r[f], 0));
     const total = (st) => papers.filter((p) => p.state === st).length;
@@ -47,10 +52,10 @@
       approved: total("approved"), review: total("review"), rejected: total("rejected"), pending: sum(own, "pending"), unknown: sum(own, "unknown") };
   }
 
-  // bands still open in the teacher's own K: capped (A) with room left after what is under review,
+  // bands still open in the teacher's own K: capped with room left after what is under review,
   // by the fewest works per point
   function openBands(kpi) {
-    return overview(kpi).rows.filter((r) => r.band.str === "A").map((r) => {
+    return overview(kpi).rows.filter((r) => r.owner === "self").map((r) => {
       const room = r.room === null ? 0 : round2(r.room - r.pending);
       return { name: r.band.name, weight: r.weight, room, units: r.weight ? Math.ceil(room / r.weight - 1e-9) : 0, money: isMoney(r.band) };
     }).filter((b) => b.room > 0 && b.weight > 0).sort((a, b) => b.weight - a.weight);
@@ -69,19 +74,26 @@
 
     const paths = [];
     if (toFind > 0) {
-      // 1) fill the capped bands first, the strongest first; a Scopus paper for what they cannot give
-      const take = [];
-      let left = toFind;
-      for (const b of capped) {
-        if (left <= 0) break;
-        const pts = Math.min(b.room, left), units = Math.ceil(pts / b.weight - 1e-9);
-        take.push({ name: b.name, units, points: Math.min(b.room, units * b.weight) });
-        left = round2(left - Math.min(b.room, units * b.weight));
-      }
-      if (left <= 0) paths.push({ kind: "capped", items: take, points: take.reduce((n, x) => n + x.points, 0) });
+      const fill = (list) => {
+        const take = [];
+        let left = toFind;
+        for (const b of list) {
+          if (left <= 0) break;
+          const units = Math.ceil(Math.min(b.room, left) / b.weight - 1e-9), points = Math.min(b.room, units * b.weight);
+          take.push({ name: b.name, units, points });
+          left = round2(left - points);
+        }
+        return { take, left, points: round2(take.reduce((n, x) => n + x.points, 0)) };
+      };
+      // 1) the lighter capped bands first, the strongest first; a Scopus paper for what they cannot give,
+      // or books instead of it
+      const light = fill(capped.filter((b) => !isBook(b.name)));
+      if (light.left <= 0) paths.push({ kind: "capped", items: light.take, points: light.points });
       else {
-        const s = scopusFor(left);
-        if (s) paths.push({ kind: "mixed", items: [...take, { name: "Scopus maqola " + s[0] + " (yakka mualliflikda)", units: 1, points: s[1] }], points: take.reduce((n, x) => n + x.points, 0) + s[1] });
+        const s = scopusFor(light.left);
+        if (s) paths.push({ kind: "mixed", items: [...light.take, { name: "Scopus maqola " + s[0] + " (yakka mualliflikda)", units: 1, points: s[1] }], points: light.points + s[1] });
+        const all = fill(capped);
+        if (all.left <= 0) paths.push({ kind: "books", items: all.take, points: all.points });
       }
       // 2) one Scopus paper alone
       const solo = scopusFor(toFind);

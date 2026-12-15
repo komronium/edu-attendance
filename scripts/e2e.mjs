@@ -589,9 +589,9 @@ const FLOWS = {
       tezis: [...document.querySelectorAll(".kpi-bands tbody:first-of-type tr")].find((x) => /tezis/.test(x.textContent)).innerText.replace(/\\s+/g, " "),
       last: document.querySelector("#view").lastElementChild.className })`);
     const out = [];
-    if (!/6\s*\/ 17 ball/.test(r.hero) || !/Tekshiruvda 2 ta tasdiqlansa \+1 ballgacha/.test(r.hero) || !/Rad etilgan 1 ta/.test(r.hero)) out.push("hero: " + r.hero);
+    if (!/6\s*\/ 17 ball/.test(r.hero) || !/Tekshiruvda 2 ta tasdiqlansa \+5 ballgacha/.test(r.hero) || !/Rad etilgan 1 ta/.test(r.hero)) out.push("hero: " + r.hero);
     if (r.groups.length !== 2 || !/^O'zimning/.test(r.groups[0]) || !/^Kafedra/.test(r.groups[1])) out.push("groups: " + r.groups);
-    if (r.dept.join() !== "O'quv qo'llanma,Patent (IAP, FAP, SAP)") out.push("department bands: " + r.dept);
+    if (r.dept.join() !== "Patent (IAP, FAP, SAP)") out.push("department bands: " + r.dept);
     if (!/ 2 1 2 \/ 3 Tekshiruvda/.test(r.tezis)) out.push("works under review are not in the row: " + r.tezis);
     if (!/green-plan/.test(r.last)) out.push("the plan is not last: " + r.last);
     return out;
