@@ -95,13 +95,16 @@ func Snapshot(start, today time.Time) *oxu.Data {
 			{Name: "Scopus maqola (20 x kvartil koeff / mualliflar)", Str: "B", Weight: "20", Count: "0", Score: "0.00", Limit: "—"},
 			{Name: "OAK ro'yxatidagi jurnalda maqola", Str: "A", Weight: "4", Count: "1", Score: "4.00", Limit: "8", Min: "1"},
 			{Name: "Xalqaro anjumanda tezis", Str: "A", Weight: "1", Count: "2", Score: "2.00", Limit: "3"},
-			{Name: "O'quv qo'llanma", Str: "D", Weight: "4", Count: "0", Score: "0.00", Limit: "4"},
+			{Name: "O'quv qo'llanma kafedra hisobiga", Str: "D", Weight: "4", Count: "0", Score: "0.00", Limit: "4"},
 			{Name: "DGU guvohnomasi", Str: "A", Weight: "2", Count: "0", Score: "0.00", Limit: "2"},
+			{Name: "Patent (IAP, FAP, SAP) kafedra hisobiga", Str: "C", Weight: "2", Count: "0", Score: "0.00", Limit: "2"},
 			{Name: "Xo'jalik shartnomasi (1 mln so'm = 1 ball)", Str: "A", Weight: "1", Count: "0", Score: "0.00", Limit: "10"},
 		},
 		Papers: []oxu.Paper{
 			{Title: "Talabalar davomatini raqamli kuzatish usullari", Band: "OAK ro'yxatidagi jurnalda maqola", Date: day(start.AddDate(0, 0, 20)), Status: "Tasdiqlangan"},
 			{Title: "Bulutli hisoblash ta'limda", Band: "Xalqaro anjumanda tezis", Date: day(start.AddDate(0, 0, 35)), Status: "Ko'rib chiqilmoqda"},
+			{Title: "Algoritmlash fanidan o'quv qo'llanma", Band: "O'quv qo'llanma", Date: day(start.AddDate(0, 0, 40)), Status: "Yuklandi"},
+			{Title: "Davomat hisobi dasturi", Band: "DGU guvohnomasi", Date: day(start.AddDate(0, 0, 42)), Status: "Rad etildi"},
 		},
 	}
 	item := func(title, max, min string, value string, graded int, criteria ...string) oxu.KPIItem {

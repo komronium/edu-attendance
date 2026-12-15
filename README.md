@@ -226,6 +226,12 @@ The Ilmiy KPI page tracks works before they reach the site: add a work with its 
 through its stages (`kpi_works`). The last stage means ready to upload. When a work with the same
 title appears on the site after a sync, it is linked and shows the site's status.
 
+The top of the page is the teacher's own score (K) against the green threshold, then how many uploaded works are
+approved, under review and rejected. The table splits the site's bands by whose score they go to, the
+teacher's or the department's (the site's `Str.` column; the rules are in `docs/ilmiy-kpi.md`), and counts
+the works under review, which the site leaves out of its own count. A sync that finds a work approved or
+rejected, or the score changed, makes a notification.
+
 ## Monthly bonus
 
 The Ustama page tracks the monthly bonus item by item. Ticks are your own record (`kpi_marks`,

@@ -2,6 +2,8 @@ package oxu
 
 import (
 	"fmt"
+	"math"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -9,7 +11,7 @@ import (
 
 // Change is something worth telling the teacher after a sync.
 type Change struct {
-	Kind  string // lesson_added, lesson_removed, attendance_missing
+	Kind  string // lesson_added, lesson_removed, attendance_missing, kpi_approved, kpi_rejected, kpi_up, kpi_down
 	Title string
 	Body  string
 	Link  string
@@ -105,5 +107,67 @@ func Changes(prev, next *Data, now, prevAt time.Time) []Change {
 		}
 		out = append(out, notice("attendance_missing", "Davomat olinmagan", "%d ta darsda davomat olinmagan", "#/jadval", missing)...)
 	}
-	return out
+	return append(out, kpiChanges(prev.KPI, next.KPI)...)
+}
+
+var (
+	paperRejected = regexp.MustCompile(`(?i)\brad\b|qaytar|tasdiqlanma`)
+	paperApproved = regexp.MustCompile(`(?i)tasdiqlan`)
+)
+
+// State is where the work stands: "approved", "rejected", or "review" (uploaded, not checked yet).
+// paperState in web/lib/kpiplan.js has the same rule.
+func (p Paper) State() string {
+	switch {
+	case paperRejected.MatchString(p.Status):
+		return "rejected"
+	case paperApproved.MatchString(p.Status):
+		return "approved"
+	}
+	return "review"
+}
+
+// kpiChanges tells what the checkers decided since the last sync, and a change of the teacher's own score.
+func kpiChanges(prev, next *KPI) []Change {
+	const link = "#/ilmiy-kpi"
+	if prev == nil || next == nil {
+		return nil
+	}
+	key := func(p Paper) string { return p.Title + "|" + p.Band + "|" + p.Date }
+	before := make(map[string]string, len(prev.Papers))
+	for _, p := range prev.Papers {
+		before[key(p)] = p.State()
+	}
+	lines := map[string][]string{}
+	for _, p := range next.Papers {
+		if st := p.State(); st != before[key(p)] {
+			lines[st] = append(lines[st], p.Title+" · "+p.Band)
+		}
+	}
+	var out []Change
+	add := func(kind, what, tail string, list []string) {
+		if len(list) == 0 {
+			return
+		}
+		title := "Ilmiy ish " + what
+		if len(list) > 1 {
+			title = fmt.Sprintf("%d ta ilmiy ish %s", len(list), what)
+		}
+		out = append(out, Change{Kind: kind, Title: title, Body: strings.Join(list, "\n") + tail, Link: link})
+	}
+	// the five working days are the regulation's, point 12.2 (docs/ilmiy-kpi.md)
+	add("kpi_rejected", "rad etildi", "\nIzohini saytda ko'ring: 5 ish kuni ichida tuzatib qayta yuklash mumkin.", lines["rejected"])
+	add("kpi_approved", "tasdiqlandi", "", lines["approved"])
+
+	was, err1 := strconv.ParseFloat(prev.K, 64)
+	is, err2 := strconv.ParseFloat(next.K, 64)
+	if err1 != nil || err2 != nil || was == is {
+		return out
+	}
+	num := func(v float64) string { return strconv.FormatFloat(math.Round(v*100)/100, 'f', -1, 64) }
+	kind, word, sign := "kpi_up", "oshdi", "+"
+	if is < was {
+		kind, word, sign = "kpi_down", "kamaydi", "−"
+	}
+	return append(out, Change{Kind: kind, Title: "Ilmiy KPI ball " + word + ": " + num(was) + " → " + num(is), Body: sign + num(math.Abs(is-was)) + " ball", Link: link})
 }

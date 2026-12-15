@@ -580,6 +580,22 @@ const FLOWS = {
     if (after.hash !== "#/talabalar" || after.open || after.status !== 404 || after.owed) out.push("not erased: " + JSON.stringify(after));
     return out;
   },
+  // Ilmiy KPI: the own score on top, bands split by whose they are, what is under review, the plan last
+  async "the KPI page says whose each band is"() {
+    await open("#/ilmiy-kpi");
+    const r = await evaluate(`({ hero: document.querySelector(".kpi-hero").innerText.replace(/\\s+/g, " "),
+      groups: [...document.querySelectorAll(".kpi-bands tr.group")].map((x) => x.textContent),
+      dept: [...document.querySelectorAll(".kpi-bands tbody:last-child td.strong")].map((x) => x.firstChild.textContent),
+      tezis: [...document.querySelectorAll(".kpi-bands tbody:first-of-type tr")].find((x) => /tezis/.test(x.textContent)).innerText.replace(/\\s+/g, " "),
+      last: document.querySelector("#view").lastElementChild.className })`);
+    const out = [];
+    if (!/6\s*\/ 17 ball/.test(r.hero) || !/Tekshiruvda 2 ta tasdiqlansa \+1 ballgacha/.test(r.hero) || !/Rad etilgan 1 ta/.test(r.hero)) out.push("hero: " + r.hero);
+    if (r.groups.length !== 2 || !/^O'zimning/.test(r.groups[0]) || !/^Kafedra/.test(r.groups[1])) out.push("groups: " + r.groups);
+    if (r.dept.join() !== "O'quv qo'llanma,Patent (IAP, FAP, SAP)") out.push("department bands: " + r.dept);
+    if (!/ 2 1 2 \/ 3 Tekshiruvda/.test(r.tezis)) out.push("works under review are not in the row: " + r.tezis);
+    if (!/green-plan/.test(r.last)) out.push("the plan is not last: " + r.last);
+    return out;
+  },
   // UX-07: a rejected form shows its error inside the sheet, marks the field, and shows no toast
   async "error inside the sheet"() {
     await open("#/qarzlar");
