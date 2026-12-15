@@ -548,6 +548,38 @@ const FLOWS = {
     if (!(await evaluate(`!!document.querySelector(".older-toggle")`))) out.push("no way to see earlier debts");
     return out;
   },
+  // an archived student can be erased for good, after their full name is typed; an active one cannot
+  async "erase an archived student"() {
+    const out = [];
+    const H = `{ "X-Requested-With": "attendance", "Content-Type": "application/json" }`;
+    const id = await evaluate(`(async () => {
+      await fetch("/api/students", { method: "POST", headers: ${H}, body: JSON.stringify({ names: ["Gʻaniyev Sinov"] }) });
+      const st = (await (await fetch("/api/students")).json()).students.find((x) => x.name === "Gʻaniyev Sinov");
+      await fetch("/api/sessions/8/students", { method: "POST", headers: ${H}, body: JSON.stringify({ student_id: st.id, present: false }) });
+      return st.id; })()`);
+    const button = `[...document.querySelectorAll("#view button")].find((b) => b.textContent === "Butunlay o'chirish")`;
+    await open("#/talaba/" + id);
+    if (await evaluate(`!!${button}`)) out.push("an active student has the button");
+    await evaluate(`fetch("/api/students/${id}", { method: "PATCH", headers: ${H}, body: JSON.stringify({ active: false }) }).then((r) => r.ok)`);
+    await open("#/guruh/talabalar"); await open("#/talaba/" + id);
+    if (!(await evaluate(`${button}?.classList.contains("danger")`))) return [...out, "no red button on an archived student"];
+    await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await evaluate(`${button}.click()`);
+    await sleep(200);
+    const sheet = await evaluate(`({ text: document.getElementById("sheet").innerText, wide: document.getElementById("sheet").scrollWidth > document.getElementById("sheet").clientWidth || document.documentElement.scrollWidth > innerWidth })`);
+    for (const word of ["Davomat", "Baholar", "Qarzlar (NB)", "Izohlar"]) if (!sheet.text.includes(word)) out.push("the sheet does not name " + word);
+    if (sheet.wide) out.push("the sheet scrolls sideways at 390px");
+    if (shots) writeFileSync(join(shots, "erase-390.png"), Buffer.from((await send("Page.captureScreenshot", { format: "png" })).result.data, "base64"));
+    const type = (v) => evaluate(`(() => { const i = document.querySelector('#sheet [name="name"]'); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event("input")); return document.querySelector("#sheet [type=submit]").disabled; })()`);
+    if (!(await type("Gʻaniyev"))) out.push("half a name is enough");
+    if (await type("G'aniyev Sinov")) out.push("the full name does not enable the button");
+    await evaluate(`document.querySelector("#sheet form").requestSubmit()`);
+    await sleep(700);
+    await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+    const after = await evaluate(`(async () => ({ hash: location.hash, open: document.getElementById("sheet").open, status: (await fetch("/api/students/${id}")).status, owed: (await (await fetch("/api/retakes")).json()).items.some((x) => x.student_id === ${id}) }))()`);
+    if (after.hash !== "#/talabalar" || after.open || after.status !== 404 || after.owed) out.push("not erased: " + JSON.stringify(after));
+    return out;
+  },
   // UX-07: a rejected form shows its error inside the sheet, marks the field, and shows no toast
   async "error inside the sheet"() {
     await open("#/qarzlar");

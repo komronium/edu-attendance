@@ -1,7 +1,7 @@
 "use strict";
 // pure logic lives in web/lib (tested by node --test); the page binds it to today and the clock
 const { TZ, WEEKDAYS, MONTHS, PARA_TIMES, shiftDay, dowOf, weekday, longDay, shortDate, monthTitle, capital, inputDay, periodKey, periodTitle } = Dates;
-const { COURSE, HOURS_PER_PARA, canonSubject, fmtRoom, fmtType, isSirtqi, normTitle, sameWork, plainName, workSteps, defaultSteps, stepsFor, itemKind, MENTOR_GROUPS, isNbItem, itemNote, GRADED_BY_OTHERS, SKIPPED } = Rules;
+const { COURSE, HOURS_PER_PARA, canonSubject, fmtRoom, fmtType, isSirtqi, normTitle, sameWork, plainName, typedName, workSteps, defaultSteps, stepsFor, itemKind, MENTOR_GROUPS, isNbItem, itemNote, GRADED_BY_OTHERS, SKIPPED } = Rules;
 const { cancelKey, entriesFor, paraOver, courseGaps, nextEntry, entryInfo, sameClass, nextOfClass } = Timetable;
 const { PARA_SLACK, needPct, total, lineKey, sessionWindows, groupByPeriod } = Load;
 const { ustamaFigure } = Ustama;
@@ -1185,7 +1185,38 @@ async function studentView(id) {
             h("button", { type: "button", class: (s.active ? "danger " : "") + "wide", text: s.active ? "Arxivga olish" : "Arxivdan qaytarish", onclick: async () => {
               if (s.active && !(await ask(s.name + " arxivga olinsinmi? Yangi darslarda ro'yxatda chiqmaydi, eski davomati saqlanadi.", "Arxivga olish", true))) return;
               if (await act(() => api("PATCH", "/api/students/" + id, { active: !s.active }))) studentView(id);
-            } }))))));
+            } }),
+            s.active ? null : h("button", { type: "button", class: "danger wide gap", text: "Butunlay o'chirish", onclick: () => eraseSheet(s) }))))));
+}
+
+// an archived student for good: what goes is listed, and the full name has to be typed
+function eraseSheet(s) {
+  const nameIn = h("input", { name: "name", maxlength: "120", required: true, autocomplete: "off", autocapitalize: "words", spellcheck: "false" });
+  const ok = h("button", { type: "submit", class: "danger-solid", text: "Butunlay o'chirish", disabled: true });
+  const matches = () => typedName(nameIn.value) === typedName(s.name);
+  nameIn.addEventListener("input", () => { ok.disabled = !matches(); });
+  const form = h("form", { class: "stack", onsubmit: async (e) => {
+      e.preventDefault();
+      if (ok.disabled) return;
+      ok.disabled = true;   // one request, however many times it is pressed
+      if (!(await act(() => api("DELETE", "/api/students/" + s.id, { name: nameIn.value })))) { ok.disabled = !matches(); return; }
+      sheetBox.close();
+      location.hash = "#/talabalar";
+      say(s.name + " butunlay o'chirildi", true);
+      refreshBadge();
+    } },
+    h("p", { text: "Bu amalni ilovadan qaytarib bo'lmaydi. Talaba bilan birga o'chadi:" }),
+    h("ul", {},
+      h("li", { text: "Davomat: " + s.lessons + " ta dars" }),
+      h("li", { text: "Baholar: " + s.graded + " ta" }),
+      h("li", { text: "Qarzlar (NB): " + s.missed + " ta, shundan " + s.owed + " tasi topshirilmagan" }),
+      h("li", { text: "Izohlar (bo'lsa)" })),
+    h("p", { class: "muted", text: "Oldin barcha yozuvlarining nusxasi serverdagi zaxira papkasiga saqlanadi." }),
+    h("p", {}, "Tasdiqlash uchun to'liq ismini yozing: ", h("b", { text: s.name })),
+    field("Talabaning to'liq ismi", nameIn),
+    h("div", { class: "dialog-actions" }, h("button", { type: "button", text: "Bekor qilish", onclick: () => sheetBox.close() }), ok));
+  openSheet("Talabani butunlay o'chirish", form);
+  nameIn.focus();
 }
 
 /* ------------------------------------------------------------ retakes (debts) */

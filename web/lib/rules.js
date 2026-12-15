@@ -36,6 +36,8 @@
 
   // names compared the way they are typed: no case, no apostrophe variants
   const plainName = (x) => x.toLowerCase().replace(/[ʻʼ'`‘’]/g, "").trim();
+  // a full name typed to confirm: case counts, the kind of apostrophe and the spaces do not. typedName in internal/store/erase.go says the same.
+  const typedName = (x) => (x || "").replace(/[ʻʼ`‘’]/g, "'").trim().split(/\s+/).join(" ");
 
   // stages a work goes through before it can be uploaded; editable per item
   function workSteps(band) {
@@ -109,6 +111,6 @@
 
   const SKIPPED = -1;   // a progress value: the item cannot be done this month
 
-  const Rules = { COURSE, HOURS_PER_PARA, canonSubject, fmtRoom, fmtType, isIndependent, isSirtqi, normTitle, sameWork, plainName, workSteps, defaultSteps, stepsFor, itemKind, MENTOR_GROUPS, isNbItem, isForeignItem, itemNote, GRADED_BY_OTHERS, SKIPPED };
+  const Rules = { COURSE, HOURS_PER_PARA, canonSubject, fmtRoom, fmtType, isIndependent, isSirtqi, normTitle, sameWork, plainName, typedName, workSteps, defaultSteps, stepsFor, itemKind, MENTOR_GROUPS, isNbItem, isForeignItem, itemNote, GRADED_BY_OTHERS, SKIPPED };
   if (typeof module !== "undefined" && module.exports) module.exports = Rules; else root.Rules = Rules;
 })(typeof self !== "undefined" ? self : this);

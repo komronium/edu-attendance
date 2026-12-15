@@ -405,3 +405,9 @@ test("load: an independent-study para adds no hours, held or missing", () => {
   assert.deepEqual(L.independent, { Fan: 72 });
   assert.equal(Load.total(L.lines.filter((l) => !l.course)).noAtt, 0);
 });
+
+// erasing a student asks for the full name; the server has the same rule (typedName in internal/store/erase.go)
+test("a typed full name matches whatever its apostrophes and spaces, and nothing less", () => {
+  assert.equal(Rules.typedName("  G'aniyev  O`tkir "), Rules.typedName("Gʻaniyev O‘tkir"));
+  for (const wrong of ["", "Gʻaniyev", "gʻaniyev o‘tkir", "Ganiyev Otkir"]) assert.notEqual(Rules.typedName(wrong), Rules.typedName("Gʻaniyev O‘tkir"));
+});
