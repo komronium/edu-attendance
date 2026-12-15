@@ -20,7 +20,7 @@ test("the green plan fills capped bands first and covers the rest with the small
   const p = KpiPlan.greenPlan(kpi);
   assert.equal(p.gap, 15);
   assert.equal(p.half, 8.5);
-  assert.equal(p.plainRoom, 7.5, "a full band and the department's bands give nothing");
+  assert.equal(p.plainRoom, 12.5, "a full band and the patent give nothing; the monograph is the teacher's own");
   assert.equal(p.money.room, 10);
   const mixed = p.paths.find((x) => x.kind === "mixed");
   assert.deepEqual(mixed.items.map((x) => [x.name.split(" (")[0], x.units, x.points]), [
@@ -30,7 +30,7 @@ test("the green plan fills capped bands first and covers the rest with the small
 
 test("a small gap is covered by capped bands alone, and nothing is planned once green", () => {
   const near = KpiPlan.greenPlan({ ...kpi, k: "13.00" });
-  assert.equal(near.paths[0].kind, "capped");
+  assert.equal(near.paths[0].kind, "capped", "no book is asked for when lighter works are enough");
   assert.deepEqual(near.paths[0].items.map((x) => x.units), [1, 1]);   // Xorijiy OAK 3 + DGU 1 of 2 = 4
   assert.equal(KpiPlan.greenPlan({ ...kpi, k: "18.00" }).paths.length, 0);
   assert.equal(KpiPlan.greenPlan({ bands: [] }), null, "without the site's K there is no plan");
@@ -54,10 +54,12 @@ test("a work's state: only a real approval is one", () => {
   for (const s of ["Yuklandi", "Ko'rib chiqilmoqda", "Tasdiqlash kutilmoqda", "", undefined]) assert.equal(KpiPlan.paperState(s), "review", String(s));
 });
 
-test("each band is the teacher's own or the department's, as the site counts it", () => {
+test("each band is the teacher's own or the department's as the regulation says, whatever the site has", () => {
   const own = (name, str) => KpiPlan.ownerOf({ name, str });
-  assert.deepEqual([own("DGU", "A"), own("Scopus", "B"), own("Patent", "C"), own("Darslik", "D")], ["self", "self", "dept", "dept"]);
-  assert.equal(own("Darslik kafedra hisobiga"), "dept", "a snapshot without the Str. column");
+  for (const name of ["Mahalliy OAK maqola", "Respublika anjumani tezisi", "DGU", "Monografiya kafedra hisobiga", "Darslik kafedra hisobiga",
+    "O'quv qo'llanma kafedra hisobiga", "Xo'jalik shartnomasi", "Scopus maqola", "PhD himoyasi (o'zi)"]) assert.equal(own(name, "D"), "self", name);
+  for (const name of ["Patent (IAP, FAP, SAP)", "Mahalliy (davlat) g'rant kafedra hisobiga", "Xalqaro gʻrant", "Xalqaro grant"]) assert.equal(own(name, "A"), "dept", name);
+  assert.deepEqual([own("Yangi band", "C"), own("Yangi band", "A"), own("Yangi band kafedra hisobiga")], ["dept", "self", "dept"], "a band the regulation does not name");
   assert.equal(KpiPlan.bandTitle("Mahalliy (davlat) g'rant kafedra hisobiga"), "Mahalliy (davlat) g'rant");
 });
 
@@ -66,7 +68,8 @@ test("the overview counts works under review by band, and their points within th
   assert.deepEqual([o.k, o.threshold, o.approved, o.review, o.rejected], [2, 17, 1, 5, 1]);
   assert.deepEqual([row(/Xalqaro anjuman/).review, row(/Xalqaro anjuman/).pending], [3, 2], "three uploaded, the cap is 2");
   assert.equal(row(/Respublika/).pending, 0.5);
-  assert.equal(o.pending, 2.5, "the department's monograph adds nothing to the teacher's K");
+  assert.equal(o.pending, 7.5, "2 + 0.5 and the monograph's 5");
+  assert.deepEqual(o.rows.filter((r) => r.misfiled).map((r) => r.title), ["Monografiya"], "the site files it under the department");
   assert.equal(row(/Monografiya/).review, 1, "a band is matched without the site's 'kafedra hisobiga'");
   assert.equal(row(/Patent/).rejected, 1);
   assert.deepEqual([row(/Mahalliy OAK/).cap, row(/Mahalliy OAK/).room], [2, 0], "a full cap reads \"to'ldi (2)\"");
@@ -83,6 +86,13 @@ test("points that cannot be known are not promised", () => {
 
 test("the green plan does not ask again for what is already under review", () => {
   const p = KpiPlan.greenPlan(live);
-  assert.deepEqual([p.gap, p.pending, p.left], [15, 2.5, 12.5]);
+  assert.deepEqual([p.gap, p.pending, p.left], [15, 7.5, 7.5]);
   assert.ok(!p.paths.some((x) => x.items.some((i) => /tezis/.test(i.name))));
+});
+
+test("books are a way of their own to the green zone, next to the Scopus one", () => {
+  const p = KpiPlan.greenPlan({ ...kpi, bands: [...kpi.bands, { name: "Darslik kafedra hisobiga", str: "D", weight: "8", score: "0.00", limit: "8" }] });
+  assert.deepEqual(p.paths.map((x) => x.kind), ["mixed", "books", "scopus"]);
+  assert.deepEqual(p.paths[1].items.map((x) => [x.units, x.points]), [[1, 8], [1, 5], [1, 3]]);   // darslik, monografiya, xorijiy OAK
+  assert.ok(!p.paths[0].items.some((x) => /darslik|monografiya/i.test(x.name)));
 });

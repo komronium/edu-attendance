@@ -2634,7 +2634,7 @@ async function kpiView() {
   };
   const row = (r) => h("tr", { class: r.count || r.review || r.rejected || r.min || drafts(r) ? null : "off" },
     h("td", { class: "strong" }, r.title,
-      r.min || drafts(r) ? h("small", { class: "item-note muted", text: [r.min ? "kamida " + r.min + " ta" : null, drafts(r) ? drafts(r) + " ta ish jarayonda" : null].filter(Boolean).join(" · ") }) : null),
+      r.min || drafts(r) || r.misfiled ? h("small", { class: "item-note muted", text: [r.min ? "kamida " + r.min + " ta" : null, r.misfiled ? "saytda xato: kafedraga yozilgan" : null, drafts(r) ? drafts(r) + " ta ish jarayonda" : null].filter(Boolean).join(" · ") }) : null),
     label(h("td", { class: "num", text: h1(r.weight) }), "1 tasi, ball"),
     label(h("td", { class: "num" }, some(r.count)), "Tasdiqlangan, ta"),
     label(h("td", { class: "num" }, some(r.review)), "Tekshiruvda, ta"),
@@ -2694,7 +2694,7 @@ function greenCard(kpi) {
   if (!p) return null;
   const fmt = (v) => h1(v);
   const lead = p.left > 0 ? "Nima qilish kerak: yana " + fmt(p.left) + " ball topish" : p.gap > 0 ? "Tekshiruvdagilar tasdiqlansa, yashilga chiqasiz" : "Yashil zonadasiz";
-  const pathTitle = { capped: "Cheklovli bandlar bilan", mixed: "Cheklovli bandlar + bitta Scopus maqola", scopus: "Bitta Scopus maqola bilan" };
+  const pathTitle = { capped: "Cheklovli bandlar bilan", mixed: "Cheklovli bandlar + bitta Scopus maqola", books: "Kitoblar bilan, Scopus siz", scopus: "Bitta Scopus maqola bilan" };
   return h("section", { class: "card green-plan", "aria-labelledby": "green-h" },
     h("h2", { id: "green-h", text: lead }),
     p.pending > 0 && p.left > 0 ? h("p", { class: "muted small", text: "Yashilgacha " + fmt(p.gap) + " ball; tekshiruvdagi ishlar " + fmt(p.pending) + " ballgacha beradi deb hisoblandi (yakka muallif bo'lsangiz)." }) : null,

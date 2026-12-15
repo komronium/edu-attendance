@@ -96,7 +96,8 @@ type KPIBand struct {
 	Limit  string `json:"limit"`
 	Min    string `json:"min,omitempty"` // required count, when the item has one
 	// Str is how the site counts the band: A capped and personal, B strategic and personal (no cap),
-	// C and D the department's (not in the teacher's K).
+	// C and D the department's (not in the teacher's K). The page goes by the regulation instead, which
+	// counts the books (D) as the teacher's own: ownerOf in web/lib/kpiplan.js.
 	Str string `json:"str,omitempty"`
 }
 
