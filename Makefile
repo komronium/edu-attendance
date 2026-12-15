@@ -1,4 +1,4 @@
-.PHONY: build linux test vuln e2e check hooks demo run clean
+.PHONY: build linux test vuln e2e check hooks demo run clean extension
 
 # the commit the binary was built from, "-dirty" when the tree had changes; `attendance version` prints it
 VERSION := $(shell git describe --always --dirty 2>/dev/null || echo dev)
@@ -27,6 +27,11 @@ check: test vuln e2e
 # use the repository's hooks (.githooks/pre-push runs `make check` before every push)
 hooks:
 	git config core.hooksPath .githooks
+
+# the browser extension as one file: Firefox installs it once it is signed (README), Chrome loads the folder
+extension:
+	mkdir -p bin && rm -f bin/attendance-extension.zip
+	cd extension && zip -q -X -r ../bin/attendance-extension.zip manifest.json background.js bridge.js site.js options.html options.js
 
 demo: build
 	./bin/attendance demo --no-login
