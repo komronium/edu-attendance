@@ -194,6 +194,25 @@ const FLOWS = {
   },
   // an independent-study para (the site's type "Mustaqil talim") stays on the timetable with a neutral badge,
   // and is never missing attendance, though the site lists it as unsaved
+  async "dark is the default; Avto follows the system; the choice is kept"() {
+    const out = [];
+    const themeWith = async (saved, system) => {
+      await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: system }] });
+      await send("Page.navigate", { url: base + "/healthz" });
+      await evaluate(saved ? `localStorage.setItem("theme", ${JSON.stringify(saved)})` : `localStorage.removeItem("theme")`);
+      await send("Page.navigate", { url: base + "/#/" });
+      for (let i = 0; i < 40; i++) { await sleep(50); if (await evaluate(`!!document.documentElement.dataset.theme`)) break; }
+      return evaluate(`[document.documentElement.dataset.theme, document.querySelector('meta[name="theme-color"]').content]`);
+    };
+    for (const [saved, system, want, color] of [[null, "light", "dark", "#1F1E1D"], [null, "dark", "dark", "#1F1E1D"], ["light", "dark", "light", "#FAF9F5"],
+      ["auto", "light", "light", "#FAF9F5"], ["auto", "dark", "dark", "#1F1E1D"]]) {
+      const [got, meta] = await themeWith(saved, system);
+      if (got !== want || meta !== color) out.push(`saved ${saved} on a ${system} system: ${got} ${meta}, expected ${want} ${color}`);
+    }
+    await evaluate(`localStorage.removeItem("theme")`);
+    return out;
+  },
+
   async "the Kutayotgan pills only filter what is shown"() {
     await open("#/kutayotgan");
     const count = () => evaluate(`document.querySelectorAll(".inbox .tasks li").length`);
