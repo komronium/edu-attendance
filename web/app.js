@@ -3331,8 +3331,8 @@ async function loadDay() {
     atRisk ? ["#/talabalar", "clock", atRisk + " ta talaba darslarning 25% dan ko'pini qoldirgan"] : null,
     syncText && status.state === "none" ? ["#/sozlamalar", "clock", "Sinxronlash sozlanmagan: sayt ma'lumotlari yangilanmaydi"] : null,
     ready ? ["#/ilmiy-kpi", "check", ready + " ta ish saytga yuklashga tayyor"] : null,
-    // the year's personal work plan is an obligation of its own; the site makes it, so the link goes there
-    data && data.plan && !data.plan.exists ? [SITE + "/shaxsiy_ish_reja/reja.asp", "alert", "Shaxsiy ish rejasi yaratilmagan" + (data.plan.year ? " (" + data.plan.year + " o'quv yili)" : ""), "warn"] : null,
+    // the year's personal work plan has no near deadline, so it waits under "Keyinroq"; the site makes it, so the link goes there
+    data && data.plan && !data.plan.exists ? [SITE + "/shaxsiy_ish_reja/reja.asp", "clock", "Shaxsiy ish rejasi yaratilmagan" + (data.plan.year ? " (" + data.plan.year + " o'quv yili)" : "")] : null,
     // only this month's latest held open lesson needs its report (bayonnoma), for this month's bonus; older ones are left alone
     ...(() => {
       const due = reportDue(data && data.open_lessons, t, openLessonOver(t, now));

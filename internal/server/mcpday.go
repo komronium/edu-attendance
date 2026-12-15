@@ -932,7 +932,7 @@ func (in *dayInputs) pending(p pendingInputs) []mcpTask {
 			if pl.Year != "" {
 				text += " (" + pl.Year + " o'quv yili)"
 			}
-			add(true, text, "", site+"/shaxsiy_ish_reja/reja.asp", nil)
+			add(false, text, "", site+"/shaxsiy_ish_reja/reja.asp", nil)
 		}
 		var due []string // this month's only: the report counts for this month's bonus, earlier months are settled
 		for _, o := range in.data.Open {

@@ -464,6 +464,29 @@ func newTestServer(t *testing.T, h *Server) *httptest.Server {
 }
 
 // the bonus items are due by the 20th: the alert three days before, a quiet line once it has passed
+// The year's personal plan has no near deadline: it waits under "keyinroq", in both tools.
+func TestMissingWorkPlanIsNotUrgent(t *testing.T) {
+	e, db := newMCPEnv(t, testToken)
+	seed(t, db)
+	for _, tool := range []string{"bugun", "kutayotgan"} {
+		out, _ := e.tool(tool, nil)
+		found := false
+		for _, x := range out["kutayotgan"].([]any) {
+			task := x.(map[string]any)
+			if task["matn"] != "Shaxsiy ish rejasi yaratilmagan (2026-2027 o'quv yili)" {
+				continue
+			}
+			found = true
+			if task["daraja"] != "keyinroq" || task["havola"] != "https://digital.oxu.uz/shaxsiy_ish_reja/reja.asp" {
+				t.Errorf("%s: %v", tool, task)
+			}
+		}
+		if !found {
+			t.Errorf("%s does not list the missing plan", tool)
+		}
+	}
+}
+
 func TestBonusDueBy20th(t *testing.T) {
 	data := &oxu.Data{Periods: []oxu.KPIPeriod{{Label: "2026 — Dekabr", Items: []oxu.KPIItem{
 		{Title: "Ochiq dars o'tkazish", Max: "5", Min: "0"}, {Title: "Rektor ustamasi", Max: "15", Min: "0"},
