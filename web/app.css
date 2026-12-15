@@ -91,7 +91,7 @@
     grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
     min-height: 100vh;
     /* the side menu's colour runs the page's full height, past its sticky 100vh */
-    background: linear-gradient(to right, var(--bg-sidebar) var(--sidebar-w), var(--bg-shell) var(--sidebar-w));
+    background: linear-gradient(to right, var(--bg-sidebar) calc(var(--sidebar-w) - 1px), var(--border-frame) calc(var(--sidebar-w) - 1px), var(--border-frame) var(--sidebar-w), var(--bg-shell) var(--sidebar-w));
   }
   .sidebar {
     position: sticky;
@@ -423,7 +423,7 @@
   .avatar { display: inline-grid; place-items: center; border-radius: var(--r-full); font-weight: var(--fw-semibold); flex: none; letter-spacing: -.01em; user-select: none; }
   .avatar-sm { width: 28px; height: 28px; font-size: var(--t-micro); }
   .avatar-md { width: 36px; height: 36px; font-size: var(--t-xs); }
-  .avatar-lg { width: 54px; height: 54px; border-radius: var(--r-lg); font-size: 1.125rem; font-weight: var(--fw-bold); }
+  .avatar-lg { width: 54px; height: 54px; border-radius: var(--r-full); font-size: 1.125rem; font-weight: var(--fw-bold); }
   .av-1 { background: var(--av1-bg); color: var(--av1-fg); }
   .av-2 { background: var(--av2-bg); color: var(--av2-fg); }
   .av-3 { background: var(--av3-bg); color: var(--av3-fg); }
@@ -486,7 +486,8 @@
   .tile { padding: 14px 18px; display: grid; gap: 4px; align-content: start; }
   .tile + .tile { border-left: 1px solid var(--border-subtle); }
   .tile .label, .absent-list .label { color: var(--text-muted); font-size: var(--t-xs); font-weight: var(--fw-medium); }
-  .tile b { font-size: var(--t-stat); line-height: 1.2; font-weight: var(--fw-bold); letter-spacing: -.02em; }
+  .tile b { font-size: var(--t-stat); line-height: 1.2; font-weight: var(--fw-semibold); letter-spacing: -.01em; }
+  .tile b small, .big-count .muted { font-family: var(--font); }
   .tile b small { font-size: var(--t-sm); font-weight: var(--fw-medium); color: var(--text-muted); letter-spacing: 0; }
   .tile .note { color: var(--text-muted); font-size: var(--t-xs); font-weight: var(--fw-regular); }
   .meter { display: block; flex: 1; min-width: 40px; height: 5px; border-radius: var(--r-full); background: var(--bg-sunk); overflow: hidden; }
@@ -721,7 +722,7 @@
   .week-body { display: grid; gap: 12px; }
   .week-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   /* a report's headline figure: the serif of the headings, lining and tabular, so it reads as the page's title */
-  .figure, .load-hero-pct, .load-kpi-val, .month-big, .att-trend-avg, .fact b {
+  .figure, .load-hero-pct, .load-kpi-val, .month-big, .att-trend-avg, .fact b, .big-count, .tile b {
     font-family: var(--font-serif);
     font-variant-numeric: lining-nums tabular-nums;
   }
@@ -817,7 +818,7 @@
   .card.today > button, .card.today > p.muted { margin-top: var(--s3); }
   .notice { background: var(--status-warning-bg); border-color: var(--status-warning-border); }
   .notice h2 { color: var(--status-warning-fg); margin-bottom: var(--s2); font-size: var(--t-body); }
-  .big-count { display: block; font-size: 1.75rem; line-height: 1.08; font-weight: var(--fw-bold); letter-spacing: -.025em; }
+  .big-count { display: block; font-size: 1.75rem; line-height: 1.08; font-weight: var(--fw-semibold); letter-spacing: -.015em; }
   .big-count .muted { font-size: var(--t-sm); font-weight: var(--fw-medium); letter-spacing: 0; }
   .absent-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; max-height: 112px; overflow: auto; overscroll-behavior: contain; }
   .absent-pill { min-height: 30px; padding: 3px 10px; gap: 5px; border-radius: var(--r-full); border: 1px solid var(--tone-bad-border); background: var(--tone-bad-bg); color: var(--tone-bad-fg); font-size: var(--t-micro); font-weight: var(--fw-medium); }
@@ -893,7 +894,7 @@
   .att-trend { display: grid; gap: 14px; padding: 18px 22px; }
   .att-trend-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .att-trend-vals { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-  .att-trend-avg { display: block; font-size: var(--t-stat); font-weight: var(--fw-bold); letter-spacing: -.02em; color: var(--text-primary); }
+  .att-trend-avg { display: block; font-size: var(--t-stat); font-weight: var(--fw-semibold); letter-spacing: -.01em; color: var(--text-primary); }
   .att-trend .mini-cols { gap: 10px; }
   .att-trend .mcol-track { max-width: 24px; height: 74px; }
   .profile-hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
