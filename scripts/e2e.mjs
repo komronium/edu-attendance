@@ -259,6 +259,28 @@ const FLOWS = {
     return out;
   },
 
+  // the year's missing personal plan waits under Keyinroq, on both pages and in the menu's count
+  async "a missing personal plan is not urgent"() {
+    const out = [];
+    const listed = (k) => evaluate(`(() => { document.querySelector('.task-filter .seg[data-k="${k}"]').click();
+      const more = [...document.querySelectorAll(".tasks li")];
+      return { plan: more.filter((li) => /Shaxsiy ish rejasi yaratilmagan/.test(li.textContent)).map((li) => li.className + " " + li.querySelector("a").getAttribute("href")), n: more.length }; })()`);
+    for (const page of ["#/kutayotgan", "#/"]) {
+      await open(page);
+      const model = await evaluate(`dayModel().then((m) => ({ urgent: m.urgent.length, inUrgent: m.urgent.some((x) => /Shaxsiy ish rejasi/.test(x[2])), inLater: m.later.some((x) => /Shaxsiy ish rejasi/.test(x[2])) }))`);
+      if (model.inUrgent || !model.inLater) out.push(page + ": " + JSON.stringify(model));
+      const urgent = await listed("urgent");
+      if (urgent.plan.length) out.push(page + ": listed as urgent");
+      const badge = await evaluate(`+document.getElementById("inbox-badge").textContent`);
+      if (badge !== model.urgent) out.push(page + ": the menu counts " + badge + ", urgent are " + model.urgent);
+      if (page === "#/kutayotgan") {
+        const later = await listed("later");
+        if (later.plan.join() !== "is-neutral https://digital.oxu.uz/shaxsiy_ish_reja/reja.asp") out.push("under Keyinroq: " + JSON.stringify(later.plan));
+      }
+    }
+    return out;
+  },
+
   async "independent study has no attendance"() {
     await open("#/jadval");
     const r = await evaluate(`(() => {
