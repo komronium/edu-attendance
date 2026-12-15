@@ -194,6 +194,14 @@ per address before the password is checked, and only two passwords are checked a
 Deleting a lesson hides it with its attendance, grades and retakes; "Qaytarish" in the toast brings it back
 whole, and it is purged 30 days later. A student added after a lesson started is offered under its roster.
 
+## Erasing a student
+
+An archived student's page has "Butunlay o'chirish": once their full name is typed, the student and every row
+that points at them (attendance, grades, debts, any later table that references `students`) are deleted in one
+transaction. This cannot be undone in the app. The rows are first written to `backups/student-<time>-<id>.json`
+in the data directory; if that fails, nothing is deleted. These files are never pruned, and earlier database
+copies still hold the student. An active student is refused, by the API too.
+
 ## Cancelled lessons
 
 A lesson that did not happen can be marked on its timetable card (`cancelled_lessons`). It leaves the

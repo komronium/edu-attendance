@@ -627,6 +627,23 @@ func (s *Server) routes() {
 		}
 		return 200, okBody, db.UpdateStudent(n, b["name"], b["active"])
 	})
+	// for good, unlike a lesson: only an archived student, and only with their full name in the body
+	s.handle("DELETE /api/students/{id}", func(r *http.Request) (int, any, error) {
+		n, err := id(r, "id")
+		if err != nil {
+			return 0, nil, err
+		}
+		b, err := body(r)
+		if err != nil {
+			return 0, nil, err
+		}
+		file, err := db.EraseStudent(n, b["name"])
+		if err != nil {
+			return 0, nil, err
+		}
+		slog.Info("student erased", "id", n, "backup", file)
+		return 200, okBody, nil
+	})
 
 	// lessons
 	s.handle("GET /api/sessions", func(r *http.Request) (int, any, error) {

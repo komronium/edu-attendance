@@ -83,7 +83,8 @@ func verify(path string) error {
 	return nil
 }
 
-// WriteCopy writes a small file (the redacted auth.json) into dir under prefix+stamp+ext, mode 0600.
+// WriteCopy writes a small file (the redacted auth.json, an erased student's records) into dir under
+// prefix+stamp+ext, mode 0600. It is on the disk, not only in the cache, when this returns.
 func WriteCopy(raw []byte, dir, prefix, ext string) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
@@ -92,7 +93,16 @@ func WriteCopy(raw []byte, dir, prefix, ext string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return path, os.WriteFile(path, raw, 0o600)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return "", err
+	}
+	_, err = f.Write(raw)
+	if err = errors.Join(err, f.Sync(), f.Close()); err != nil {
+		os.Remove(path)
+		return "", err
+	}
+	return path, nil
 }
 
 // freshName is dir/prefix + a timestamp that sorts by time + ext, one that does not exist yet.
