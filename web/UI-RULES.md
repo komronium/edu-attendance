@@ -58,22 +58,22 @@ o'lchaydi.
 
 ### Shriftlar
 
-- Sarlavhalar (`h1`, `h2`), ilova nomi va hisobot sahifasining bosh raqami (Yuklama foizi, Ustama foizi,
-  KPI bali, Bugundagi qisqa raqamlar): `--font-serif`, **Source Serif 4**, 600, tabular.
-- Matn va raqamlar: `--font`. Qurilmada o'rnatilgan bo'lsa **Anthropic Sans Text** (egasining tanlovi;
+- Serif shrift ishlatilmaydi (egasining qarori). Hamma narsa, sarlavhalar, ilova nomi va bosh raqamlar ham,
+  bitta sans-serif `--font` da; sarlavha va bosh raqam qalinligi 600, raqamlar tabular.
+- Matn, sarlavha va raqamlar: `--font`. Qurilmada o'rnatilgan bo'lsa **Anthropic Sans Text** (egasining tanlovi;
   tizim shrifti, faylini repoga qo'shmaymiz va serverdan bermaymiz: litsenziyasi bizniki emas), aks holda
   **Inter**. Og'irliklar 400/500/600 (va 700); Anthropic Sans Text ning Light, Regular, Medium, Semibold va
   Bold yuzlari o'rnatilgan, shuning uchun qalin chizilmaydi (`font-synthesis: none`).
-- Inter va Source Serif 4 o'zimizda (`web/fonts/*.woff2`, OFL, `LICENSE-*.txt`), CDN emas. Faqat latin va latin-ext:
+- Inter o'zimizda (`web/fonts/*.woff2`, OFL, `LICENSE-Inter.txt`), CDN emas. Faqat latin va latin-ext:
   o'zbekcha `oʻ`, `gʻ` va `ʼ` shu ichida.
 - Raqamlar tabular (`tabular-nums`): jadval ustuni, son, vaqt, katta ko'rsatkich (`.num`, `.figure`,
   `.count`, `time`). Oddiy matnga emas: Inter da tabular sozlama chiziqchani ham kengaytiradi.
 
 | Token | O'lcham | Qayerda |
 |---|---|---|
-| `--t-title` | 2rem (32px) | `h1`, serif |
+| `--t-title` | 2rem (32px) | `h1` |
 | `--t-stat` | 1.5rem | katta raqam |
-| `--t-head` | 1.1875rem (19px) | `h2`, serif |
+| `--t-head` | 1.1875rem (19px) | `h2` |
 | `--t-body` | 1rem | matn |
 | `--t-small` | .9375rem | menyu, tugma |
 | `--t-label` | .875rem | yorliq, izoh |

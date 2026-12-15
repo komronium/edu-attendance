@@ -1,7 +1,7 @@
 /* Design tokens: dark, warm and calm by default. A warm dark page with a darker side menu, cards one step
    lighter, hairline borders and no shadow; one terracotta accent for what can be clicked, highlighted items in
    a dark copper with peach text, warm grey-brown neutrals for the rest. A light theme has the same roles.
-   Headings in Source Serif 4, text and figures in Inter (both self-hosted, OFL), figures tabular.
+   One sans-serif for everything, headings included; figures tabular.
    Every value used by the page is here; web/UI-RULES.md says how they are used. Contrast pairs are WCAG AA
    (text 4.5:1, controls 3:1), checked by scripts/e2e.mjs in both themes.
    The values under :root are the light theme, those under data-theme="dark" the dark one. Dark is the default:
@@ -119,11 +119,10 @@
     --toast-accent: #F0B392;
     --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2369625A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 
-    /* typography: text and figures in "Anthropic Sans Text" where the device has it installed (the owner's
-       choice; a system font, never copied here or served), else Inter; headings in Source Serif 4. Inter and
-       Source Serif 4 are self-hosted (web/fonts, OFL) */
+    /* typography: one sans-serif for text, headings and figures (no serif anywhere): "Anthropic Sans Text"
+       where the device has it installed (the owner's choice; a system font, never copied here or served),
+       else Inter, self-hosted (web/fonts, OFL) */
     --font: "Anthropic Sans Text", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-serif: "Source Serif 4", ui-serif, Georgia, "Times New Roman", serif;
     --font-mono: var(--font);
     --fw-regular: 400;
     --fw-medium: 500;

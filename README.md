@@ -3,7 +3,7 @@
 Attendance tracker for a university teacher: students, lessons (2 "paras" a day), who attended,
 missed-lesson debts with retake dates, and grades.
 
-Go + SQLite, one static binary. The web page (vanilla JS, no build step, Inter and Source Serif 4 self-hosted in
+Go + SQLite, one static binary. The web page (vanilla JS, no build step, Inter self-hosted in
 `web/fonts/`) is embedded in it. The interface text is Uzbek; the look is dark and warm by default, with a light
 theme (Sozlamalar), and works from a 360px phone up. Colours, fonts and sizes are tokens in `web/css/tokens.css`,
 described in `web/UI-RULES.md` and `DESIGN.md`.
