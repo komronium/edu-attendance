@@ -40,15 +40,40 @@ test("the stages follow the owner's words, in order", () => {
   assert.deepEqual(Rules.stepsFor("Metodik ishlanma", { "Metodik ishlanma": ["A"] }), ["A"]);
 });
 
-test("open lesson: the site's report means the stages before it were done too; Telegram stays the teacher's", () => {
+test("open lesson: the site's report fills its own stages only; the rest are the teacher's, each on its own", () => {
   const steps = Rules.defaultSteps(T.open);
   const held = [{ date: "2026-12-10", para: "3", status: "Tasdiqlangan", written: false }];
-  assert.equal(O.openLessonStep(steps, 0, held, "2026-12", "2026-12-12").step, 1);
+  assert.equal(O.openLessonStages(steps, 0, held, "2026-12", "2026-12-12").count, 1);
   const written = [{ ...held[0], written: true }];
-  const r = O.openLessonStep(steps, 0, written, "2026-12", "2026-12-12");
-  assert.equal(r.step, 6);
+  const r = O.openLessonStages(steps, 0, written, "2026-12", "2026-12-12");
+  assert.equal(r.count, 4);
   assert.deepEqual(r.auto, [true, false, false, true, true, true, false]);
-  assert.equal(O.openLessonStep(steps, 7, written, "2026-12", "2026-12-12").step, 7);
+  assert.equal(O.openLessonStages(steps, 0b1000110, written, "2026-12", "2026-12-12").count, 7);
+});
+
+test("the stage 7 tick alone: 4/7 saved before becomes 5/7, stages 5 and 6 stay unticked", () => {
+  const steps = Rules.defaultSteps(T.open);
+  assert.equal(steps.length, 7);
+  // a row saved before the stages were ticked one by one: its first 4 stages, still 4/7
+  const old = { period: "2026-12", item: T.open, step: 4 };
+  const bits = Ustama.stageBits(old, steps.length);
+  assert.equal(Ustama.bitsOn(bits), 4);
+  assert.equal(O.openLessonStages(steps, bits, [], "2026-12", "2026-12-12").count, 4);
+  // ticking stage 7 ticks it alone
+  const after = Ustama.stageToggle(bits, 6);
+  const r = O.openLessonStages(steps, after, [], "2026-12", "2026-12-12");
+  assert.equal(r.count, 5);
+  assert.deepEqual(r.done, [true, true, true, true, false, false, true]);
+  // taking a stage back takes it alone
+  assert.deepEqual(O.openLessonStages(steps, Ustama.stageToggle(after, 1), [], "2026-12", "2026-12-12").done, [true, false, true, true, false, false, true]);
+  // the bonus counts only when all seven are done: 5/7 is not ticked, 7/7 is
+  const data = { periods: [{ items: [{ title: T.open }] }], open_lessons: [] };
+  const ticked = (stages) => Ustama.effectiveMarks(data, [], [{ ...old, stages }], "2026-12", "2026-12-12", () => true).some((m) => m.item === T.open);
+  assert.equal(ticked(after), false);
+  assert.equal(ticked(0b1111111), true);
+  // a row with stages: its stages, not its step
+  assert.equal(Ustama.stageBits({ step: 5, stages: after }, 7), after);
+  assert.equal(Ustama.stageBits({ step: -1 }, 7), 0);
 });
 
 test("mentor lessons: two groups, each on its own; none held is the -5% fine", () => {

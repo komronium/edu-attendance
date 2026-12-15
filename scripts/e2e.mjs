@@ -213,6 +213,34 @@ const FLOWS = {
     return out;
   },
 
+  async "an open-lesson stage is ticked and taken back on its own"() {
+    const state = () => evaluate(`(() => {
+      const row = [...document.querySelectorAll(".track")].find((t) => t.querySelectorAll("li").length === 7 && /Telegram/.test(t.textContent));
+      return row ? { done: [...row.querySelectorAll("li")].map((li) => li.classList.contains("done")), label: row.getAttribute("aria-label"),
+        free: !row.querySelector("li:last-child button").disabled } : null;
+    })()`);
+    const click = async () => {
+      await evaluate(`[...document.querySelectorAll(".track")].find((t) => t.querySelectorAll("li").length === 7 && /Telegram/.test(t.textContent)).querySelector("li:last-child button").click()`);
+      for (let i = 0; i < 40; i++) { await sleep(50); if (await evaluate(`!!document.querySelector(".track") && !document.querySelector("#view .skeleton")`)) break; }
+      await sleep(200);
+    };
+    await open("#/ustama");
+    const before = await state();
+    if (!before) return ["no seven-stage open lesson track on Ustama"];
+    if (!before.free) return ["the Telegram stage is not the teacher's to tick"];
+    const out = [];
+    await click();
+    const after = await state();
+    const changed = before.done.map((d, n) => d !== after.done[n] ? n : -1).filter((n) => n >= 0);
+    if (changed.join() !== "6") out.push("ticking stage 7 changed stages " + JSON.stringify(changed.map((n) => n + 1)) + ", expected only 7");
+    const count = (d) => d.filter(Boolean).length;
+    if (!after.label.includes(count(after.done) + " / 7")) out.push("the track says " + after.label + " for " + count(after.done) + " done");
+    await click();
+    const back = await state();
+    if (back.done.join() !== before.done.join()) out.push("taking stage 7 back did not leave the rest as they were: " + JSON.stringify(back.done));
+    return out;
+  },
+
   async "the Kutayotgan pills only filter what is shown"() {
     await open("#/kutayotgan");
     const count = () => evaluate(`document.querySelectorAll(".inbox .tasks li").length`);

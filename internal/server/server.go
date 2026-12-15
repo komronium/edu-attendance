@@ -769,6 +769,9 @@ func (s *Server) routes() {
 			d := store.Truthy(v)
 			done = &d
 		}
+		if v, ok := b["stages"]; ok { // the stages ticked one by one
+			return 200, okBody, db.SetKPIStages(b["period"], b["item"], v, done)
+		}
 		return 200, okBody, db.SetKPIStep(b["period"], b["item"], b["step"], done)
 	})
 	s.handle("PUT /api/kpi-steps", func(r *http.Request) (int, any, error) {

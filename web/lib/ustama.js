@@ -46,6 +46,17 @@
   }
   const mentorToggle = (step, n) => (step > 0 ? step : 0) ^ (1 << n);
 
+  // an item's ticked stages as bits (bit n is stage n), from its progress row, of its n stages. Each stage is
+  // ticked on its own (`stages`); a row saved before that has only `step`, and its first `step` stages are
+  // the ticked ones, so 4/7 stays 4/7
+  function stageBits(row, n) {
+    if (!row) return 0;
+    if (row.stages !== undefined && row.stages !== null) return row.stages;
+    return row.step > 0 ? (1 << Math.min(row.step, n)) - 1 : 0;
+  }
+  const stageToggle = (bits, n) => (bits || 0) ^ (1 << n);
+  const bitsOn = (bits) => { let c = 0; for (let b = bits || 0; b; b &= b - 1) c++; return c; };
+
   const nextMonth = (key) => { const [y, m] = key.split("-").map(Number); return m === 12 ? (y + 1) + "-01" : y + "-" + String(m + 1).padStart(2, "0"); };
 
   // the local OAK article on the site that counts for the month: one uploaded in it or in the month before;
@@ -72,13 +83,13 @@
       const reached = (progress || []).find((p) => p.period === month && p.item === title);
       if (reached && reached.step === SKIPPED) continue;
       const steps = defaultSteps(title);
-      if (OpenLessons.openLessonStep(steps, reached ? reached.step : 0, data && data.open_lessons, month, t, over).step === steps.length) add(title);
+      if (OpenLessons.openLessonStages(steps, stageBits(reached, steps.length), data && data.open_lessons, month, t, over).count === steps.length) add(title);
     }
     if (articleCover(data && data.kpi && data.kpi.papers, month)) titles("article").forEach(add);
     if (month === t.slice(0, 7) && Lms.lmsBonus(data && data.lms, t).state === "approved") titles("lms").forEach(add);
     return out;
   }
 
-  const Ustama = { DUE_DAY, ustamaDue, daysToDue, ustamaOpen, ustamaFigure, mentorState, mentorToggle, nextMonth, articleCover, effectiveMarks };
+  const Ustama = { DUE_DAY, ustamaDue, daysToDue, ustamaOpen, ustamaFigure, mentorState, mentorToggle, stageBits, stageToggle, bitsOn, nextMonth, articleCover, effectiveMarks };
   if (typeof module !== "undefined" && module.exports) module.exports = Ustama; else root.Ustama = Ustama;
 })(typeof self !== "undefined" ? self : this);

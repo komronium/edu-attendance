@@ -522,6 +522,13 @@ func (in *dayInputs) bonusOpen(p pendingInputs) (count, days int) {
 			skipped[pr.Item] = true
 		}
 	}
+	// the open lesson is done once every stage is, each on its own: the teacher's ticks and what the site
+	// shows (effectiveMarks in web/lib/ustama.js)
+	for _, pr := range p.progress {
+		if pr.Period == month && itemKind(pr.Item) == "open" && !skipped[pr.Item] && in.openLessonDone(pr, month) {
+			ticked[pr.Item] = true
+		}
+	}
 	// what the site settles: an article of this month or the last, the LMS approved for the semester
 	if template != nil {
 		var papers []oxu.Paper
@@ -548,6 +555,61 @@ func (in *dayInputs) bonusOpen(p pendingInputs) (count, days int) {
 	}
 	d, _ := parseDay(in.t)
 	return count, bonusDueDay - d.Day()
+}
+
+// openSteps is RULE_STEPS.open in web/lib/rules.js: the owner's stages of the "Ochiq dars" item.
+var openSteps = []string{"Dars o'tildi", "Kuzatuvchi o'qituvchi qatnashdi", "Videoga olindi", "Bayonnoma yozildi (qo'lda)",
+	"Rahbarlar imzoladi", "Tizimga yuklandi", "Lavhalar izoh bilan Telegram guruhiga tashlandi"}
+
+var (
+	stageTeacherRe   = regexp.MustCompile(`(?i)telegram|instagram|guruhga`)
+	stageReportRe    = regexp.MustCompile(`(?i)bayonnoma|imzo|tizimga|yuklan|yukla`)
+	stageHeldRe      = regexp.MustCompile(`(?i)o.tildi|o.tkazildi|o.tdi`)
+	stageAnnouncedRe = regexp.MustCompile(`(?i)rejalash|e.lon`)
+	refusedRe        = regexp.MustCompile(`(?i)rad|bekor`)
+)
+
+// stageKind is stageKind in web/lib/openlessons.js: what the site can show of a stage; "" when only the
+// teacher can know it.
+func stageKind(name string) string {
+	switch {
+	case stageTeacherRe.MatchString(name):
+		return ""
+	case stageReportRe.MatchString(name):
+		return "report"
+	case stageHeldRe.MatchString(name):
+		return "held"
+	case stageAnnouncedRe.MatchString(name):
+		return "announced"
+	}
+	return ""
+}
+
+// openLessonDone is openLessonStages in web/lib/openlessons.js, whole: every stage of the month's open
+// lesson ticked by the teacher (each on its own) or shown by the site.
+func (in *dayInputs) openLessonDone(pr store.KPIProgress, month string) bool {
+	has := map[string]bool{}
+	if in.data != nil {
+		for _, o := range in.data.Open {
+			if !strings.HasPrefix(o.Date, month) || refusedRe.MatchString(o.Status) {
+				continue
+			}
+			has["announced"] = true
+			if tasdiq.MatchString(o.Status) && in.paraOver(o.Date, atoi(o.Para)) {
+				has["held"] = true
+				if o.Written {
+					has["report"] = true
+				}
+			}
+		}
+	}
+	bits := pr.StageBits(len(openSteps))
+	for n, name := range openSteps {
+		if bits&(1<<n) == 0 && !has[stageKind(name)] {
+			return false
+		}
+	}
+	return true
 }
 
 var (

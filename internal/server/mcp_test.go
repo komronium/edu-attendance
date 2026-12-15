@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -435,6 +436,19 @@ func TestMCPMirrorsPageRules(t *testing.T) {
 			}
 		}
 	}
+	// the open lesson's stages and what the site can show of them (openLessonDone)
+	quoted := make([]string, len(openSteps))
+	for n, st := range openSteps {
+		quoted[n] = strconv.Quote(st)
+	}
+	if !strings.Contains(rules, "open: ["+strings.Join(quoted, ", ")+"]") {
+		t.Error("RULE_STEPS.open in rules.js differs from openSteps in mcpday.go")
+	}
+	for _, re := range []string{`/telegram|instagram|guruhga/i`, `/bayonnoma|imzo|tizimga|yuklan|yukla/i`, `/o.tildi|o.tkazildi|o.tdi/i`, `/rejalash|e.lon/i`, `/rad|bekor/i`} {
+		if !strings.Contains(read("lib/openlessons.js"), re) {
+			t.Errorf("openlessons.js no longer has %s; update stageKind in mcpday.go to match", re)
+		}
+	}
 	if !strings.Contains(read("lib/ustama.js"), fmt.Sprintf("const DUE_DAY = %d;", bonusDueDay)) {
 		t.Error("DUE_DAY in ustama.js differs from bonusDueDay in mcpday.go")
 	}
@@ -479,6 +493,40 @@ func TestBonusDueBy20th(t *testing.T) {
 	}
 	if got := bonusDue("2026-01-03"); got != "20-yanvar" {
 		t.Errorf("bonusDue = %q", got)
+	}
+}
+
+// The open lesson's stages are each ticked on their own: the item is open until all seven are done, the
+// teacher's ticks and what the site shows (held, its report) together, as the Ustama page counts it.
+func TestBonusOpenLessonStagesOneByOne(t *testing.T) {
+	const open = "Ochiq dars o'tkazish"
+	data := &oxu.Data{Periods: []oxu.KPIPeriod{{Label: "2026 — Dekabr", Items: []oxu.KPIItem{{Title: open, Max: "5", Min: "0"}}}},
+		Open: []oxu.OpenLesson{{Date: "2026-12-10", Para: "3", Status: "Tasdiqlangan"}}}
+	bits := func(b int) *int { return &b }
+	count := func(rows []store.KPIProgress, written bool) int {
+		data.Open[0].Written = written
+		n, _ := (&dayInputs{t: "2026-12-15", now: "09:00", data: data}).bonusOpen(pendingInputs{progress: rows})
+		return n
+	}
+	// an older row: its first four stages, 4/7, open
+	if n := count([]store.KPIProgress{{Period: "2026-12", Item: open, Step: 4}}, false); n != 1 {
+		t.Errorf("4/7: %d open, want 1", n)
+	}
+	// stage 7 ticked alone on top: 5/7, still open
+	if n := count([]store.KPIProgress{{Period: "2026-12", Item: open, Step: 5, Stages: bits(0b1001111)}}, false); n != 1 {
+		t.Errorf("5/7: %d open, want 1", n)
+	}
+	// the teacher's observer, video and Telegram ticks, and the site's held lesson and written report: all seven
+	if n := count([]store.KPIProgress{{Period: "2026-12", Item: open, Step: 3, Stages: bits(0b1000110)}}, true); n != 0 {
+		t.Errorf("7/7 with the site: %d open, want 0", n)
+	}
+	// without the report the three report stages are missing
+	if n := count([]store.KPIProgress{{Period: "2026-12", Item: open, Step: 3, Stages: bits(0b1000110)}}, false); n != 1 {
+		t.Errorf("4/7 without the report: %d open, want 1", n)
+	}
+	// put aside this month: not open, whatever its stages
+	if n := count([]store.KPIProgress{{Period: "2026-12", Item: open, Step: -1}}, false); n != 0 {
+		t.Errorf("skipped: %d open, want 0", n)
 	}
 }
 
