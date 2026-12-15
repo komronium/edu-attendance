@@ -47,6 +47,7 @@ create table if not exists kpi_marks (
 );
 create table if not exists kpi_progress (
     period text not null, item text not null, step integer not null, updated_at real not null,
+    stages integer,
     primary key (period, item)
 );
 create table if not exists notifications (
@@ -323,6 +324,17 @@ func (s *Store) migrate() error {
 			}
 		}
 	}
+	// the stages ticked one by one (bit n is stage n); a row from before has none, and its first `step`
+	// stages are the ticked ones, so what it said is kept as it was
+	kcols, err := columns(s.db, "kpi_progress")
+	if err != nil {
+		return err
+	}
+	if !kcols["stages"] {
+		if _, err := s.db.Exec("alter table kpi_progress add column stages integer"); err != nil {
+			return err
+		}
+	}
 	lpcols, err := columns(s.db, "load_plans")
 	if err != nil {
 		return err
@@ -547,19 +559,84 @@ func (s *Store) DeleteKPIWork(id int64) error {
 	return affected(s.db.Exec("delete from kpi_works where id=?", id))
 }
 
-// KPIProgress is how many stages of an item are finished in a month.
+// KPIProgress is how far an item got in a month. Step is how many of its stages are finished (or -1:
+// cannot be done this month; the mentor item keeps its groups' ticks there as bits). Stages, when set, says
+// which: bit n is stage n, each ticked on its own. A row without it is one saved before that, whose ticked
+// stages are its first Step ones.
 type KPIProgress struct {
 	Period string `json:"period"`
 	Item   string `json:"item"`
 	Step   int    `json:"step"`
+	Stages *int   `json:"stages,omitempty"`
 }
 
 func (s *Store) KPIProgress() ([]KPIProgress, error) {
-	return list(s.db, "select period, item, step from kpi_progress", nil, func(r *sql.Rows) (KPIProgress, error) {
+	return list(s.db, "select period, item, step, stages from kpi_progress", nil, func(r *sql.Rows) (KPIProgress, error) {
 		var p KPIProgress
-		err := r.Scan(&p.Period, &p.Item, &p.Step)
+		var stages sql.NullInt64
+		err := r.Scan(&p.Period, &p.Item, &p.Step, &stages)
+		if stages.Valid {
+			v := int(stages.Int64)
+			p.Stages = &v
+		}
 		return p, err
 	})
+}
+
+// StageBits is the item's ticked stages as bits, of its n stages: Stages, or for an older row its first Step.
+func (p KPIProgress) StageBits(n int) int {
+	if p.Stages != nil {
+		return *p.Stages
+	}
+	if p.Step <= 0 {
+		return 0
+	}
+	return 1<<min(p.Step, n) - 1
+}
+
+// maxStages bounds an item's stage list, as the step check below does.
+const maxStages = 12
+
+// SetKPIStages saves which stages of an item are ticked (bit n is stage n), each on its own; Step becomes
+// their count. 0 clears the row. done non-nil sets or clears the item's tick in the same step.
+func (s *Store) SetKPIStages(period, item, stages any, done *bool) error {
+	p, _ := period.(string)
+	if !periodRe.MatchString(p) {
+		return invalid("oy noto'g'ri")
+	}
+	title, err := cleanText(item, "band", 400, true)
+	if err != nil {
+		return err
+	}
+	n, ok := stages.(float64)
+	if !ok || n < 0 || n >= 1<<maxStages || n != float64(int(n)) {
+		return invalid("bosqichlar noto'g'ri")
+	}
+	bits := int(n)
+	return s.tx(func(tx *sql.Tx) error {
+		if bits == 0 {
+			if _, err := tx.Exec("delete from kpi_progress where period=? and item=?", p, title); err != nil {
+				return err
+			}
+		} else if _, err := tx.Exec("insert into kpi_progress (period, item, step, stages, updated_at) values (?, ?, ?, ?, ?)"+
+			" on conflict (period, item) do update set step = excluded.step, stages = excluded.stages, updated_at = excluded.updated_at",
+			p, title, bitsOn(bits), bits, now()); err != nil {
+			return err
+		}
+		if done == nil {
+			return nil
+		}
+		return setKPIMark(tx, p, title, *done)
+	})
+}
+
+// bitsOn counts the set bits.
+func bitsOn(b int) int {
+	n := 0
+	for ; b > 0; b &= b - 1 {
+		n++
+	}
+	return n
 }
 
 // SetKPIProgress saves the finished stages of an item for a month; 0 clears it, and -1 marks the item
@@ -580,7 +657,7 @@ func (s *Store) SetKPIStep(period, item, step any, done *bool) error {
 		return err
 	}
 	n, ok := step.(float64)
-	if !ok || n < -1 || n > 12 || n != float64(int(n)) {
+	if !ok || n < -1 || n > maxStages || n != float64(int(n)) {
 		return invalid("bosqich noto'g'ri")
 	}
 	return s.tx(func(tx *sql.Tx) error {
@@ -588,8 +665,8 @@ func (s *Store) SetKPIStep(period, item, step any, done *bool) error {
 			if _, err := tx.Exec("delete from kpi_progress where period=? and item=?", p, title); err != nil {
 				return err
 			}
-		} else if _, err := tx.Exec("insert into kpi_progress (period, item, step, updated_at) values (?, ?, ?, ?)"+
-			" on conflict (period, item) do update set step = excluded.step, updated_at = excluded.updated_at", p, title, int(n), now()); err != nil {
+		} else if _, err := tx.Exec("insert into kpi_progress (period, item, step, stages, updated_at) values (?, ?, ?, null, ?)"+
+			" on conflict (period, item) do update set step = excluded.step, stages = null, updated_at = excluded.updated_at", p, title, int(n), now()); err != nil {
 			return err
 		}
 		if done == nil {

@@ -42,23 +42,24 @@ test("stage names are read for what the site can show", () => {
   assert.equal(O.isOpenLessonItem("Maqola"), false);
 });
 
-test("the bonus item's stages follow the site, the teacher's ticks fill what the site cannot show", () => {
+test("the bonus item's stages: the site fills the ones it shows, the teacher's ticks the rest, each on its own", () => {
   // December: the lesson was held, the report is not written; Telegram is the teacher's own step
-  const dec = O.openLessonStep(steps, 0, list, "2026-12", "2026-12-12");
-  assert.equal(dec.step, 2);
+  const dec = O.openLessonStages(steps, 0, list, "2026-12", "2026-12-12");
+  assert.equal(dec.count, 2);
   assert.deepEqual(dec.auto, [true, true, false, false, false]);
-  // the report on the site carries the count past the stages before it, the teacher's own included
+  // the report on the site fills the report stages only: the teacher's stage before them stays as it was
   const written = list.map((o) => o.code === "1354523" ? { ...o, written: true } : o);
-  assert.equal(O.openLessonStep(steps, 0, written, "2026-12", "2026-12-12").step, 5);
-  assert.equal(O.openLessonStep(steps, 3, written, "2026-12", "2026-12-12").step, 5);
-  // the teacher's own ticks are never taken back
-  assert.equal(O.openLessonStep(steps, 4, [], "2026-12", "2026-12-12").step, 4);
+  assert.deepEqual(O.openLessonStages(steps, 0, written, "2026-12", "2026-12-12").done, [true, true, false, true, true]);
+  assert.equal(O.openLessonStages(steps, 0b100, written, "2026-12", "2026-12-12").count, 5);
+  // the teacher's own ticks are never taken back, and a later one does not tick the ones before it
+  assert.equal(O.openLessonStages(steps, 0b1111, [], "2026-12", "2026-12-12").count, 4);
+  assert.deepEqual(O.openLessonStages(steps, 0b10000, [], "2026-12", "2026-12-12").done, [false, false, false, false, true]);
   // the default stages finish from the site alone
-  assert.equal(O.openLessonStep(["Rejalashtirildi", "O'tildi", "Tizimga yuklandi"], 0, written, "2026-12", "2026-12-12").step, 3);
+  assert.equal(O.openLessonStages(["Rejalashtirildi", "O'tildi", "Tizimga yuklandi"], 0, written, "2026-12", "2026-12-12").count, 3);
   // another month's lessons do not count; an announced lesson still ahead is only planned
-  assert.equal(O.openLessonStep(steps, 0, list, "2027-01", "2027-01-05").step, 0);
+  assert.equal(O.openLessonStages(steps, 0, list, "2027-01", "2027-01-05").count, 0);
   const ahead = [{ date: "2027-01-20", para: "3", status: "Tasdiqlangan", written: false }];
-  assert.equal(O.openLessonStep(steps, 0, ahead, "2027-01", "2027-01-05").step, 1);
+  assert.equal(O.openLessonStages(steps, 0, ahead, "2027-01", "2027-01-05").count, 1);
 });
 
 test("the default open-lesson stages: the site shows held and the report, the rest are the teacher's", () => {
@@ -66,9 +67,10 @@ test("the default open-lesson stages: the site shows held and the report, the re
   const steps = R.defaultSteps("Ochiq dars o'tkazish");
   assert.deepEqual(steps.map(O.stageKind), ["held", null, null, "report", "report", "report", null]);
   // held, report not written: only "Dars o'tildi"
-  assert.equal(O.openLessonStep(steps, 0, list, "2026-12", "2026-12-12").step, 1);
-  // the report on the site means it was written, signed and uploaded; the Telegram clips stay the teacher's
+  assert.equal(O.openLessonStages(steps, 0, list, "2026-12", "2026-12-12").count, 1);
+  // the report on the site means it was written, signed and uploaded; the observer, the video and the
+  // Telegram clips stay the teacher's
   const written = list.map((o) => o.code === "1354523" ? { ...o, written: true } : o);
-  assert.equal(O.openLessonStep(steps, 0, written, "2026-12", "2026-12-12").step, 6);
-  assert.equal(O.openLessonStep(steps, 7, written, "2026-12", "2026-12-12").step, 7);
+  assert.equal(O.openLessonStages(steps, 0, written, "2026-12", "2026-12-12").count, 4);
+  assert.equal(O.openLessonStages(steps, 0b1000110, written, "2026-12", "2026-12-12").count, 7);
 });

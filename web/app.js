@@ -5,7 +5,7 @@ const { COURSE, HOURS_PER_PARA, canonSubject, fmtRoom, fmtType, isSirtqi, normTi
 const { cancelKey, entriesFor, paraOver, courseGaps, nextEntry, entryInfo, sameClass, nextOfClass } = Timetable;
 const { PARA_SLACK, needPct, total, lineKey, sessionWindows, groupByPeriod } = Load;
 const { ustamaFigure } = Ustama;
-const { reportDue, isOpenLessonItem, openLessonStep } = OpenLessons;
+const { reportDue, isOpenLessonItem, openLessonStages } = OpenLessons;
 const { planStage } = Plans;
 const { fmtNum, pct, hrs, h1, pct1, signed, noteLessons, cleanText } = Format;
 const { resolve: resolveQuestions, pick: pickQuestions } = Questions;
@@ -27,11 +27,12 @@ const dueWhen = (days) => days <= 0 ? "bugun" : days === 1 ? "ertaga" : days + "
 const dueDate = () => shortDate(Ustama.ustamaDue(today()));
 // a site open lesson counts as held once its para has ended
 const openLessonOver = (t, now) => (o) => paraOver({ date: o.date, para: Number(o.para) }, t, now);
-// the "Ochiq dars" bonus item as the site's open lessons carry it: its stage and which stages the site showed; null for other items
-function openLessonAuto(data, title, steps, manual, month) {
+// the "Ochiq dars" bonus item as the site's open lessons carry it: which stages the site shows done (auto) and,
+// with the teacher's ticks (bits), which are done; null for other items
+function openLessonAuto(data, title, steps, bits, month) {
   if (!isOpenLessonItem(title) || !steps.length) return null;
   const t = today();
-  return openLessonStep(steps, manual, data && data.open_lessons, month, t, openLessonOver(t, nowTime()));
+  return openLessonStages(steps, bits, data && data.open_lessons, month, t, openLessonOver(t, nowTime()));
 }
 // the month's ticks as the rules read them: what the site settles (open lesson, article, LMS) is ticked
 const siteMarks = (data, marks, progress, month) => Ustama.effectiveMarks(data, marks, progress, month, today(), openLessonOver(today(), nowTime()));
@@ -2846,7 +2847,8 @@ async function monthsView() {
   const pending = waiting.reduce((n, i) => n + Number(i.max), 0);
   const fined = onSite ? penalties.reduce((n, i) => n + (Number(i.value) || 0), 0) : 0;
 
-  const reached = new Map(progress.filter((p) => p.period === month).map((p) => [p.item, p.step]));
+  const rows = new Map(progress.filter((p) => p.period === month).map((p) => [p.item, p]));
+  const reached = new Map([...rows].map(([item, p]) => [item, p.step]));
   // the mentor lessons can always be held, and the LMS item is the site's: neither is put aside
   const skippable = (i) => itemKind(i.title) !== "mentor" && itemKind(i.title) !== "lms";
   const skipped = (i) => !graded(i) && skippable(i) && reached.get(i.title) === SKIPPED;
@@ -2866,33 +2868,39 @@ async function monthsView() {
   const lmsNow = isNow ? Lms.lmsBonus(data && data.lms, today()) : null;
   const cover = Ustama.articleCover(data && data.kpi && data.kpi.papers, month);
   const mentor = (i) => Ustama.mentorState(reached.get(i.title) ?? 0);
-  // a stage the site shows done, per stage; null when the site says nothing about the item
+  // the teacher's own ticks as bits, each stage on its own: the saved ones, or for an item ticked without
+  // stages, all of them
+  const allBits = (i) => (1 << stepsOf(i).length) - 1;
+  const ownBits = (i) => rows.has(i.title) ? Ustama.stageBits(rows.get(i.title), stepsOf(i).length) : ticked.has(i.title) ? allBits(i) : 0;
+  // the stages the site shows done, per stage; null when the site says nothing about the item
   const siteSteps = (i) => {
     if (skipped(i) || graded(i)) return null;
-    const n = stepsOf(i).length;
-    if (kind(i) === "lms") return lmsNow ? { step: lmsNow.step, auto: lmsNow.done } : null;
-    if (kind(i) === "article" && cover) return { step: n, auto: stepsOf(i).map(() => true) };
-    return openLessonAuto(data, i.title, stepsOf(i), reached.get(i.title) ?? 0, month);
+    if (kind(i) === "lms") return lmsNow ? { auto: stepsOf(i).map((_, n) => n < lmsNow.step) } : null;
+    if (kind(i) === "article" && cover) return { auto: stepsOf(i).map(() => true) };
+    return openLessonAuto(data, i.title, stepsOf(i), 0, month);
   };
-  const stepNow = (i) => {
-    const n = stepsOf(i).length;
-    if (graded(i)) return n;
-    if (skipped(i)) return 0;
-    if (kind(i) === "mentor") return mentor(i).count;
-    if (kind(i) === "lms") return lmsNow ? lmsNow.step : ticked.has(i.title) ? n : 0;
-    const own = Math.min(n, reached.get(i.title) ?? (ticked.has(i.title) ? n : 0)), auto = siteSteps(i);
-    return auto ? Math.max(own, auto.step) : own;
+  // which stages are done, each on its own: the teacher's ticks and what the site shows
+  const doneOf = (i) => {
+    const list = stepsOf(i);
+    if (graded(i)) return list.map(() => true);
+    if (skipped(i)) return list.map(() => false);
+    if (kind(i) === "lms") return lmsNow ? list.map((_, n) => n < lmsNow.step) : list.map(() => ticked.has(i.title));
+    const bits = ownBits(i), auto = siteSteps(i);
+    return list.map((_, n) => !!(bits & (1 << n)) || !!(auto && auto.auto[n]));
   };
+  const stepNow = (i) => kind(i) === "mentor" && !graded(i) ? (skipped(i) ? 0 : mentor(i).count) : doneOf(i).filter(Boolean).length;
   // the mentor lessons: each group is ticked on its own; both held ticks the item
   const saveMentor = async (i, n) => {
     const step = Ustama.mentorToggle(reached.get(i.title) ?? 0, n);
     if (await act(async () => { await api("PUT", "/api/kpi-progress", { period: month, item: i.title, step, done: step === 3 }); return true; })) monthsView();
   };
-  // finishing the last stage is the same as ticking the item, and stepping back from it unticks it
-  const saveStep = async (i, step) => {
-    const last = stepsOf(i).length;
+  // a stage is ticked or taken back on its own, the others stay as they are. Every stage done (the teacher's
+  // and the site's together) is the same as ticking the item, and taking one back unticks it
+  const saveStage = async (i, n) => {
+    const bits = Ustama.stageToggle(ownBits(i), n), auto = siteSteps(i);
+    const all = stepsOf(i).every((_, k) => !!(bits & (1 << k)) || !!(auto && auto.auto[k]));
     const ok = await act(async () => {
-      await api("PUT", "/api/kpi-progress", { period: month, item: i.title, step, done: step === last });   // one request: the stage and the tick
+      await api("PUT", "/api/kpi-progress", { period: month, item: i.title, stages: bits, done: all });   // one request: the stages and the tick
       return true;
     });
     if (ok) monthsView();
@@ -2908,10 +2916,10 @@ async function monthsView() {
       h("p", { class: "muted", text: i.title }), field("Har qatorda bitta bosqich, barcha oylar uchun", area),
       h("div", { class: "dialog-actions" }, h("button", { type: "button", text: "Yopish", onclick: () => sheetBox.close() }), h("button", { type: "submit", class: "primary", text: "Saqlash" }))));
   };
-  // the stages as a track: done ones green with a check, the next one ringed, the rest quiet.
-  // Clicking a done stage takes it (and the ones after it) back; any other marks up to it.
+  // the stages as a track: done ones green with a check, the first one not done ringed, the rest quiet.
+  // Each is ticked and taken back on its own: they are done in any order.
   const stepper = (i) => {
-    const list = stepsOf(i), now = stepNow(i), auto = siteSteps(i);
+    const list = stepsOf(i), now = stepNow(i), auto = siteSteps(i), done = doneOf(i), first = done.indexOf(false);
     if (!list.length) return null;
     if (kind(i) === "mentor") {
       const { held } = graded(i) ? { held: list.map(() => true) } : mentor(i);
@@ -2922,16 +2930,16 @@ async function monthsView() {
     }
     const siteOnly = kind(i) === "lms" && isNow;   // the LMS item is read from the site, not ticked here
     return h("ol", { class: "track" + (skipped(i) ? " off" : ""), "aria-label": "Bosqichlar: " + now + " / " + list.length }, list.map((name, n) => {
-      const state = n < now ? "done" : n === now ? "current" : "todo";
-      const fromSite = siteOnly || !!(auto && auto.auto[n] && n < now);   // the site shows it: a click would not undo it
+      const state = done[n] ? "done" : n === first ? "current" : "todo";
+      const fromSite = siteOnly || !!(auto && auto.auto[n]);   // the site shows it: a click would not undo it
       return h("li", { class: state },
-        h("button", { type: "button", disabled: graded(i) || skipped(i) || fromSite, "aria-pressed": String(n < now),
-          title: fromSite ? (kind(i) === "lms" ? "digital.oxu.uz LMS dan" : kind(i) === "article" ? "digital.oxu.uz da yuklangan maqoladan" : "digital.oxu.uz ochiq darslar ro'yxatidan") : n < now ? "Bekor qilish: «" + name + "» va keyingilari" : "Bajarildi deb belgilash" + (n > now ? " (oldingilari bilan)" : ""),
-          onclick: () => saveStep(i, n < now ? n : n + 1) }, h("span", { class: "dot" }, n < now ? icon("check") : null), h("span", { class: "step-name", text: name })));
+        h("button", { type: "button", disabled: graded(i) || skipped(i) || fromSite, "aria-pressed": String(done[n]),
+          title: fromSite ? (kind(i) === "lms" ? "digital.oxu.uz LMS dan" : kind(i) === "article" ? "digital.oxu.uz da yuklangan maqoladan" : "digital.oxu.uz ochiq darslar ro'yxatidan") : done[n] ? "Bekor qilish: «" + name + "»" : "Bajarildi deb belgilash: «" + name + "»",
+          onclick: () => saveStage(i, n) }, h("span", { class: "dot" }, done[n] ? icon("check") : null), h("span", { class: "step-name", text: name })));
     }));
   };
   const skip = async (i, on) => {
-    const prevStep = reached.get(i.title) ?? 0, prevDone = ticked.has(i.title);
+    const prev = rows.get(i.title), prevDone = ticked.has(i.title);
     const ok = await act(async () => {
       await api("PUT", "/api/kpi-progress", { period: month, item: i.title, step: on ? SKIPPED : 0, ...(on ? { done: false } : {}) });
       return true;
@@ -2940,7 +2948,8 @@ async function monthsView() {
     monthsView();
     if (on) {
       sayUndo("«Bajarib bo'lmaydi» deb belgilandi.", async () => {
-        await api("PUT", "/api/kpi-progress", { period: month, item: i.title, step: prevStep, done: prevDone });
+        await api("PUT", "/api/kpi-progress", prev && prev.stages != null ? { period: month, item: i.title, stages: prev.stages, done: prevDone }
+          : { period: month, item: i.title, step: prev ? prev.step : 0, done: prevDone });
         monthsView();
         return true;
       });
@@ -3005,7 +3014,7 @@ async function monthsView() {
           : line("Bu oy uchun tizimga yuklangan mahalliy OAK maqola yo'q.");
       case "foreign":
         if (!openItem || !videoStage) return waits;
-        return [stepNow(openItem) >= videoStage ? line("Bu oyning ochiq darsi videoga olingan.") : line("Avval bu oyning ochiq darsi o'tilib, videoga olinishi kerak."), waits];
+        return [doneOf(openItem)[videoStage - 1] ? line("Bu oyning ochiq darsi videoga olingan.") : line("Avval bu oyning ochiq darsi o'tilib, videoga olinishi kerak."), waits];
       case "lms":
         // a semester item: once approved it is closed until the semester ends
         if (!isNow) return line("Holati faqat joriy oy uchun saytdan o'qiladi.");
