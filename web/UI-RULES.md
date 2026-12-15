@@ -58,7 +58,8 @@ o'lchaydi.
 
 ### Shriftlar
 
-- Sarlavhalar (`h1`, `h2`) va ilova nomi: `--font-serif`, **Source Serif 4**, 600.
+- Sarlavhalar (`h1`, `h2`), ilova nomi va hisobot sahifasining bosh raqami (Yuklama foizi, Ustama foizi,
+  KPI bali, Bugundagi qisqa raqamlar): `--font-serif`, **Source Serif 4**, 600, tabular.
 - Matn va raqamlar: `--font`. Qurilmada o'rnatilgan bo'lsa **Anthropic Sans Text** (egasining tanlovi;
   tizim shrifti, faylini repoga qo'shmaymiz va serverdan bermaymiz: litsenziyasi bizniki emas), aks holda
   **Inter**. Og'irliklar 400/500/600 (va 700); Anthropic Sans Text ning Light, Regular, Medium, Semibold va
