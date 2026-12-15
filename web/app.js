@@ -2566,9 +2566,7 @@ async function kpiView() {
   const [{ data }, { works }, { steps: customSteps }] = await Promise.all([api("GET", "/api/oxu"), api("GET", "/api/kpi-works"), api("GET", "/api/kpi-marks")]);
   const kpi = data && data.kpi;
   if (!kpi) return needSync("Ilmiy KPI", show);
-  const score = kpi.bands.reduce((n, b) => n + (Number(b.score) || 0), 0);
-  const approved = kpi.papers.filter((p) => /tasdiq/i.test(p.status)).length;
-  const required = kpi.bands.filter((b) => b.min);
+  const o = KpiPlan.overview(kpi);
   const stepsOf = (w) => customSteps[w.band] ?? workSteps(w.band);
   const onSite = (w) => kpi.papers.find((p) => sameWork(p.title, w.title));
   const active = works.filter((w) => !onSite(w));
@@ -2576,7 +2574,7 @@ async function kpiView() {
 
   const addWork = () => {
     const title = h("textarea", { name: "title", rows: "3", required: true, maxlength: "400", placeholder: "Ish nomi" });
-    const band = h("select", { name: "band" }, kpi.bands.map((b) => h("option", { value: b.name, text: b.name })));
+    const band = h("select", { name: "band" }, o.rows.map((r) => h("option", { value: r.band.name, text: r.title + (r.owner === "dept" ? " (kafedraga)" : "") })));
     openSheet("Yangi ish", h("form", { class: "stack", onsubmit: async (e) => {
         e.preventDefault();
         if (await act(() => api("POST", "/api/kpi-works", { title: title.value, band: band.value }))) { sheetBox.close(); say("Qo'shildi", true); kpiView(); }
@@ -2598,7 +2596,7 @@ async function kpiView() {
   const setStep = async (w, step) => { if (await act(() => api("PATCH", "/api/kpi-works/" + w.id, { step }))) kpiView(); };
   const workRow = (w) => {
     const list = stepsOf(w), paper = onSite(w), now = paper ? list.length : Math.min(w.step, list.length);
-    const status = paper ? badge("Saytda: " + paper.status, /tasdiq/i.test(paper.status) ? "ok" : "neutral", /tasdiq/i.test(paper.status) ? "check" : null)
+    const status = paper ? paperBadge(paper)
       : list.length && now >= list.length ? badge("Yuklashga tayyor", "neutral") : now > 0 ? badge(list[now - 1]) : h("span", { class: "muted", text: "Boshlanmagan" });
     return h("li", { class: "work" },
       h("div", { class: "work-main" }, h("b", { text: w.title }), h("small", { text: w.band }),
@@ -2619,57 +2617,74 @@ async function kpiView() {
         } })));
   };
 
-  const inBand = (b) => active.filter((w) => w.band === b.name).length;
-  const hasAny = (b) => Number(b.count) > 0 || inBand(b) > 0;
-  // a band's figures (web/UI-RULES.md 3, 4): whole numbers whole, one decimal at most, units in the header
-  const numText = (v) => (v === "" || v === null || v === undefined || isNaN(Number(v)) ? (v || "–") : h1(Number(v)));
+  const drafts = (r) => active.filter((w) => w.band === r.band.name).length;
+  // figures (web/UI-RULES.md 3, 4): whole numbers whole, one decimal at most, units in the header
   const label = (td, text) => { td.dataset.label = text; return td; };
-  // one badge per band: a minimum not met is bad; a full cap, a met minimum or points earned are good;
-  // works under way are a warning; a band with nothing is neutral
-  const bandStatus = (b) => {
-    const count = Number(b.count) || 0, sc = Number(b.score) || 0, cap = Number(b.limit) || 0;
-    if (b.min && count < Number(b.min)) return h("span", { title: "Kamida " + b.min + " ta kerak" }, badge("Talab: " + b.min + " ta", "bad", "alert"));
-    if (cap > 0 && sc >= cap) return badge("Cheklov to'ldi", "ok", "check");
-    if (b.min) return badge("Talab bajarilgan", "ok", "check");
-    if (sc > 0) return badge("Ball olingan", "ok");
-    if (inBand(b)) return badge(inBand(b) + " ta jarayonda", "warn");
-    return badge("Ish yo'q");
+  const some = (v) => h("span", { class: v ? "strong" : "muted", text: String(v) });
+  // one badge per band, the first that applies: what needs the teacher comes before what is fine
+  const bandStatus = (r) => {
+    const missing = r.min - r.count;
+    if (r.rejected) return badge("Rad etilgan: " + r.rejected + " ta", "bad", "alert");
+    if (r.cap > 0 && r.score >= r.cap) return badge("Cheklov to'ldi", "ok", "check");
+    if (r.review) return h("span", { title: "Yuklangan, ball tasdiqlangandan keyin qo'shiladi" }, badge("Tekshiruvda", "warn"));
+    if (missing > 0) return h("span", { title: "Kamida " + r.min + " ta kerak" }, badge("Yana " + missing + " ta kerak", "bad", "alert"));
+    if (r.min) return badge("Talab bajarilgan", "ok", "check");
+    if (r.score > 0) return badge("Ball olingan", "ok");
+    return badge(drafts(r) ? "Jarayonda" : "Ish yo'q");
   };
-  const row = (b) => h("tr", { class: hasAny(b) ? null : "off" },
-    h("td", { class: "strong" }, b.name, inBand(b) && (Number(b.score) || 0) > 0 ? h("small", { class: "item-note muted", text: inBand(b) + " ta ish jarayonda" }) : null),
-    label(h("td", { class: "num", text: numText(b.weight) }), "Vazn, ball"),
-    label(h("td", { class: "num", text: numText(b.count) }), "Soni, ta"),
-    label(h("td", { class: "num strong", text: numText(b.score) }), "Ball"),
-    label(h("td", { class: "num muted", text: Number(b.limit) > 0 ? numText(b.limit) : "–" }), "Cheklov, ball"),
-    label(h("td", { class: "status-cell" }, bandStatus(b)), "Holat"));
-  const others = kpi.papers.filter((p) => !works.some((w) => sameWork(p.title, w.title)));
+  const row = (r) => h("tr", { class: r.count || r.review || r.rejected || r.min || drafts(r) ? null : "off" },
+    h("td", { class: "strong" }, r.title,
+      r.min || drafts(r) ? h("small", { class: "item-note muted", text: [r.min ? "kamida " + r.min + " ta" : null, drafts(r) ? drafts(r) + " ta ish jarayonda" : null].filter(Boolean).join(" · ") }) : null),
+    label(h("td", { class: "num", text: h1(r.weight) }), "1 tasi, ball"),
+    label(h("td", { class: "num" }, some(r.count)), "Tasdiqlangan, ta"),
+    label(h("td", { class: "num" }, some(r.review)), "Tekshiruvda, ta"),
+    label(h("td", { class: "num" }, h("b", { text: h1(r.score) }), r.cap !== null ? h("span", { class: "muted", text: " / " + h1(r.cap) }) : null), "Ball"),
+    label(h("td", { class: "status-cell" }, bandStatus(r)), "Holat"));
+  const busy = (r) => (r.count || r.review || r.rejected || drafts(r) ? 0 : r.min ? 1 : 2);
+  const group = (owner, title) => {
+    const rows = o.rows.filter((r) => r.owner === owner).sort((x, y) => busy(x) - busy(y));
+    return rows.length ? h("tbody", {}, h("tr", { class: "group" }, h("th", { colspan: "6", scope: "colgroup", text: title })), rows.map(row)) : null;
+  };
+  const bandsCard = h("div", { class: "card flush" }, h("table", { class: "kpi-bands cards-sm" },
+    h("caption", { class: "sr-only", text: "Ilmiy KPI bandlari: o'zingizning va kafedraning hisobiga" }),
+    h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Band" }),
+      [["1 tasi", "ball", "Bitta ish uchun ball; hammualliflar o'rtasida bo'linadi"], ["Tasdiqlangan", "ta", null], ["Tekshiruvda", "ta", "Saytga yuklangan, hali tekshirilmagan: ballga kirmagan"], ["Ball", "cheklov", "Olingan ball va shu banddan olish mumkin bo'lgan eng ko'p ball"]]
+        .map(([x, u, title]) => h("th", { scope: "col", class: "num", title }, x, h("span", { class: "unit", text: u }))),
+      h("th", { scope: "col", text: "Holat" }))),
+    group("self", "O'zimning hisobimga: shaxsiy ballimga qo'shiladi"),
+    group("dept", "Kafedra hisobiga: kafedra balliga qo'shiladi, shaxsiy ballimga kirmaydi")));
 
+  const order = { rejected: 0, review: 1, approved: 2 };
+  const others = o.papers.filter((p) => !works.some((w) => sameWork(p.title, w.title))).sort((x, y) => order[x.state] - order[y.state]);
+  const papersCard = h("section", { class: "card", "aria-labelledby": "papers-h" }, h("h2", { id: "papers-h", text: "Saytdagi ishlar" }),
+    o.twice.length ? h("p", { class: "muted small", text: "Bir nom ikki bandga yuklangan: " + o.twice.map((t) => "«" + t + "»").join(", ") + ". Nizomda (11.2) bitta natija bir marta, o'z bandiga yuklanadi; tekshiruvda bittasi rad etilishi mumkin." }) : null,
+    others.length ? h("ul", { class: "plain papers" }, others.map((p) => h("li", {}, h("b", { text: p.title }), h("small", { text: p.band + " · " + dayText(p.date) }), paperBadge(p))))
+      : h("p", { class: "muted small", text: o.papers.length ? "Saytdagi barcha ishlar «Ishlarim» da bog'langan." : "Saytga hali ish yuklanmagan." }));
   const worksCard = h("section", { class: "card flush", "aria-labelledby": "works-h" }, h("h2", { id: "works-h", class: "card-title", text: "Ishlarim" }),
     works.length ? h("ul", { class: "plain" }, works.map(workRow))
-      : h("p", { class: "empty-line", text: "Hali ish qo'shilmagan. «Yangi ish» bilan boshlang: saytga yuklangunicha bo'lgan jarayonni shu yerda kuzatasiz." }));
-  show(withAge(data, "kpi", "Saytdagi keyingi o'zgarishlar bu yerda ko'rinmaydi.", pageHead("Ilmiy KPI", "Ishlaringiz jarayoni va to'plangan ball", h("button", { type: "button", class: "primary", onclick: addWork }, icon("plus"), "Yangi ish"))),
-    // the lead: the score and the requirement summary; each band's share of its cap is a meter in the table
-    h("section", { class: "card kpi-hero", "aria-label": "Ball" },
-      h("div", { class: "month-lead-top" },
-        h("div", { class: "month-score-wrap" }, h("b", { class: "month-big num", text: h1(score) }), h("span", { class: "month-unit", text: "ball" })),
-        h("div", {}, h("p", { class: "strong", text: required.length ? (required.every((b) => Number(b.count) >= Number(b.min)) ? "Minimal talablar bajarilgan" : required.filter((b) => Number(b.count) < Number(b.min)).length + " ta minimal talab bajarilmagan") : "To'plangan ball" }),
-          h("p", { class: "muted", text: [approved + " ta ish saytda tasdiqlangan", works.length ? active.length + " ta jarayonda" + (ready.length ? ", " + ready.length + " tasi yuklashga tayyor" : "") : null].filter(Boolean).join(" · ") })))),
-    greenCard(kpi),
-    works.length ? worksCard : null,
-    h("div", { class: "split" },
-      h("div", { class: "card flush" }, h("table", { class: "kpi-bands cards-sm" },
-        h("caption", { class: "sr-only", text: "Ilmiy KPI bandlari" }),
-        h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Band" }),
-          [["Vazn", "ball"], ["Soni", "ta"], ["Ball", null], ["Cheklov", "ball"]].map(([x, u]) => h("th", { scope: "col", class: "num", title: x === "Cheklov" ? "Shu banddan olish mumkin bo'lgan eng ko'p ball" : null }, x, u ? h("span", { class: "unit", text: u }) : null)),
-          h("th", { scope: "col", text: "Holat" }))),
-        h("tbody", {}, [...kpi.bands.filter(hasAny), ...kpi.bands.filter((b) => !hasAny(b))].map(row)))),
-      h("aside", { class: "rail sticky" },
-        h("section", { class: "card", "aria-labelledby": "papers-h" }, h("h2", { id: "papers-h", text: "Saytdagi ishlar" }),
-          others.length ? h("ul", { class: "plain papers" }, others.map((p) => h("li", {},
-            h("b", { text: p.title }), h("small", { text: p.band + " · " + p.date }), badge(p.status, /tasdiq/i.test(p.status) ? "ok" : /rad/i.test(p.status) ? "bad" : null, /tasdiq/i.test(p.status) ? "check" : null))))
-            : h("p", { class: "muted small", text: "Saytdagi barcha ishlar yuqorida bog'langan." })))),
-    works.length ? null : h("section", { class: "card note-cta" },
-      h("div", {}, h("h2", { text: "Ishlarim ro'yxati bo'sh" }), h("p", { class: "sub", text: "Yuqoridagi «+ Yangi ish» tugmasi orqali maqola, tezis yoki o'quv qo'llanmani qo'shing: saytga yuklangunicha bo'lgan bosqichlarni shu yerda kuzatasiz." }))));
+      : h("p", { class: "empty-line", text: "Saytga hali yuklanmagan ishlar shu yerda kuzatiladi. «Yangi ish» bilan maqola, tezis yoki qo'llanma qo'shing." }));
+
+  // the lead: the teacher's own score against the green threshold, then what is in and what still waits
+  const gap = o.threshold === null ? 0 : Math.max(0, o.threshold - o.k);
+  const hero = h("section", { class: "card kpi-hero", "aria-label": "Shaxsiy ball" },
+    h("div", { class: "month-lead-top" },
+      h("div", { class: "month-score-wrap" }, h("b", { class: "month-big num", text: h1(o.k) }), h("span", { class: "month-unit", text: o.threshold === null ? "ball" : "/ " + h1(o.threshold) + " ball" })),
+      h("div", {}, h("p", { class: "strong", text: o.threshold === null ? "Shaxsiy ball" : gap ? "Yashil zonagacha " + h1(gap) + " ball qoldi" : "Yashil zonadasiz" }),
+        h("p", { class: "muted", text: [kpi.category ? kpi.category + " toifa" : null, kpi.rank ? kpi.rank + "-o'rin" + (kpi.of ? ", jami " + kpi.of + " o'qituvchi" : "") : null].filter(Boolean).join(" · ") }))),
+    o.threshold ? meter(o.k / o.threshold * 100, gap ? "low" : "ok") : null,
+    h("div", { class: "kpi-states" },
+      tile("Tasdiqlangan", o.approved + " ta", "ballga kirgan"),
+      tile("Tekshiruvda", o.review + " ta", !o.review ? "kutilayotgan ish yo'q" : [o.pending ? "tasdiqlansa +" + h1(o.pending) + " ballgacha" : null, o.unknown ? o.unknown + " tasining balli hali noma'lum" : null].filter(Boolean).join(", ") || "shaxsiy ballga ta'sir qilmaydi"),
+      tile("Rad etilgan", o.rejected + " ta", o.rejected ? "izohini saytda ko'ring" : null)));
+
+  show(withAge(data, "kpi", "Saytdagi keyingi o'zgarishlar bu yerda ko'rinmaydi.", pageHead("Ilmiy KPI", "To'plangan ball, tekshiruvdagi ishlar va bandlar", h("button", { type: "button", class: "primary", onclick: addWork }, icon("plus"), "Yangi ish"))),
+    hero, bandsCard, papersCard, worksCard, greenCard(kpi));
+}
+
+// an uploaded work's one badge: the same word and tone on every list
+function paperBadge(p) {
+  const st = KpiPlan.paperState(p.status);
+  return st === "approved" ? badge("Tasdiqlangan", "ok", "check") : st === "rejected" ? badge("Rad etilgan", "bad", "alert") : badge("Tekshiruvda", "warn");
 }
 
 // Ilmiy KPI: the way to the green threshold, mixing bands within their caps. K, the category and the
@@ -2678,17 +2693,16 @@ function greenCard(kpi) {
   const p = KpiPlan.greenPlan(kpi);
   if (!p) return null;
   const fmt = (v) => h1(v);
-  const lead = p.gap > 0 ? "Yashilga chiqish uchun yana " + fmt(p.gap) + " ball kerak" : "Yashil zonadasiz";
+  const lead = p.left > 0 ? "Nima qilish kerak: yana " + fmt(p.left) + " ball topish" : p.gap > 0 ? "Tekshiruvdagilar tasdiqlansa, yashilga chiqasiz" : "Yashil zonadasiz";
   const pathTitle = { capped: "Cheklovli bandlar bilan", mixed: "Cheklovli bandlar + bitta Scopus maqola", scopus: "Bitta Scopus maqola bilan" };
   return h("section", { class: "card green-plan", "aria-labelledby": "green-h" },
     h("h2", { id: "green-h", text: lead }),
-    h("p", { class: "muted small", text: ["K = " + fmt(p.k) + " (chegara " + fmt(p.threshold) + ")", kpi.category ? "toifa " + kpi.category : null,
-      kpi.rank ? kpi.rank + "-o'rin" + (kpi.of ? " / " + kpi.of : "") : null].filter(Boolean).join(" · ") }),
+    p.pending > 0 && p.left > 0 ? h("p", { class: "muted small", text: "Yashilgacha " + fmt(p.gap) + " ball; tekshiruvdagi ishlar " + fmt(p.pending) + " ballgacha beradi deb hisoblandi (yakka muallif bo'lsangiz)." }) : null,
     p.paths.length ? h("ol", { class: "plain green-paths" }, p.paths.map((x) => h("li", {},
       h("b", { text: pathTitle[x.kind] + ": +" + fmt(x.points) + " ball" }),
-      h("ul", { class: "plain" }, x.items.map((i) => h("li", { text: i.units + " ta " + i.name + " → +" + fmt(i.points) }))))))
+      h("ul", { class: "plain" }, x.items.map((i) => h("li", { text: i.units + " ta " + KpiPlan.bandTitle(i.name) + " → +" + fmt(i.points) }))))))
       : null,
-    p.gap > 0 ? h("p", { class: "small" }, "Cheklovli bandlarda jami " + fmt(p.plainRoom) + " ball bo'sh joy qolgan" +
+    p.left > 0 ? h("p", { class: "small" }, "Cheklovli bandlarda jami " + fmt(p.plainRoom) + " ball bo'sh joy qolgan" +
       (p.money ? "; xo'jalik shartnomasi yana " + fmt(p.money.room) + " ballgacha beradi (1 mln so'm = 1 ball)." : ".")) : null,
     h("p", { class: "muted small" }, "Oraliq kesim yanvar oxirida, yillik kesim iyun oxirida. Yarim yillik chegara yillikning yarmi (~" + fmt(p.half) +
       ", loyiha hujjati bo'yicha). Natija qo'lga kirgach 30 kun ichida yuklang: ",
@@ -3144,7 +3158,7 @@ async function monthsView() {
 }
 
 /* ------------------------------------------------------------ notifications */
-const NOTE_ICONS = { lesson_added: "plus", lesson_removed: "x", attendance_missing: "alert" };
+const NOTE_ICONS = { lesson_added: "plus", lesson_removed: "x", attendance_missing: "alert", kpi_approved: "check", kpi_rejected: "alert", kpi_up: "up", kpi_down: "down" };
 const canNotify = "Notification" in window;
 function lastShown(set) {
   try { if (set !== undefined) localStorage.setItem("lastNote", String(set)); return Number(localStorage.getItem("lastNote")) || 0; } catch (err) { return 0; }
@@ -3273,7 +3287,7 @@ async function loadDay() {
   const clashesAhead = Timetable.clashes(entriesFor([...Array(14).keys()].map((i) => shiftDay(t, i)), ctx).filter((e) => !paraOver(e, t, now)));
   const upcoming = nextEntry(ctx, t, now);
   const P = data && data.load ? loadPace(data, sessions, coursePlan, cancelled, semester, ownPlans) : null;
-  const score = ((data && data.kpi && data.kpi.bands) || []).reduce((n, b) => n + (Number(b.score) || 0), 0);
+  const sci = KpiPlan.overview(data && data.kpi);
   const bonusNow = ustamaFigure(data, marks, t.slice(0, 7));
 
   const start = (data && data.load && data.load.start) || "";
@@ -3335,7 +3349,7 @@ async function loadDay() {
   const urgent = tasks.filter((x) => x[1] === "alert").map((x, i) => [x, i]).sort((a, b) => (rank[taskTone(a[0])] - rank[taskTone(b[0])]) || a[1] - b[1]).map(([x]) => x);
   const later = tasks.filter((x) => x[1] !== "alert");
   return { t, now, tomorrow, data, sessions, coursePlan, cancelled, status, semester, students, ctx, colorOf, entries, upcoming,
-    gapList, siteGaps, tasks, urgent, later, P, behind, bonus, bonusNow, bonusClosing, score, ready };
+    gapList, siteGaps, tasks, urgent, later, P, behind, bonus, bonusNow, bonusClosing, sci, ready };
 }
 // one read serves the page and the list beside it; any change drops it
 let dayMemo = null;
@@ -3453,7 +3467,7 @@ function focusDeck(m, day, dayDate, open) {
 async function homeView() {
   const show = painter(homeView, null);   // paints only while this is still the page
   const m = await dayModel();
-  const { t, now, data, sessions, status, semester, ctx, entries, urgent, later, P, behind, bonus, bonusNow, bonusClosing, score, ready } = m;
+  const { t, now, data, sessions, status, semester, ctx, entries, urgent, later, P, behind, bonus, bonusNow, bonusClosing, sci, ready } = m;
   const taken = (e) => (e.kind === "site" ? Timetable.siteStatus(e.lesson, ctx, t, now) === "taken" : !!(e.session && e.session.finished_at));
 
   // today's lessons; on a free day, the next teaching day's, so the page still says what comes
@@ -3516,7 +3530,7 @@ async function homeView() {
     fact("#/yuklama", "Yuklama", P ? pct1(P.all.pct) : "–", behind ? P.est + h1(behind) + " soat orqada" : P && P.all.expected !== null ? "rejada" : "sinxronlanmagan", P && P.all.diff !== null ? paceTone(P.all.diff) : null, P ? P.all.pct : null),
     fact("#/guruh", "Davomat", attRate !== null ? pct1(attRate) : "–", fin.length ? COURSE.group + " · " + fin.length + " ta dars" : "hali olinmagan", null, attRate),
     fact("#/ustama", "Ustama", bonusNow.known ? hrs(bonusNow.value) + "%" : "–", bonus.count ? bonus.count + " ta band ochiq" : "barchasi yakunlangan", bonusClosing ? "bad" : null, bonusNow.known ? bonusNow.value : null),
-    fact("#/ilmiy-kpi", "Ilmiy KPI", h1(score), ready ? ready + " ta ish tayyor" : "saytdagi joriy ball"));
+    fact("#/ilmiy-kpi", "Ilmiy KPI", sci ? h1(sci.k) : "–", ready ? ready + " ta ish tayyor" : sci && sci.review ? sci.review + " ta ish tekshiruvda" : "saytdagi joriy ball"));
 
   const S = Pace.semester(semester.start, semester.weeks, t);
   const head = pageHead("Bugun", [capital(longDay(t)), S.weeks && S.week ? S.week + "/" + S.weeks + "-hafta" : null, S.week ? S.left + " ish kuni qoldi" : "semestr boshlanmagan"].filter(Boolean).join(" · "));

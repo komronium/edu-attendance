@@ -113,3 +113,54 @@ func TestIndependentStudyIsNeverMissing(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+func TestKPIChangesAreTold(t *testing.T) {
+	now := at("2026-12-15", "20:00")
+	paper := func(title, status string) Paper {
+		return Paper{Title: title, Band: "Xalqaro anjuman tezisi", Date: "2026-11-27", Status: status}
+	}
+	kpi := func(k string, papers ...Paper) *Data { return &Data{KPI: &KPI{K: k, Papers: papers}} }
+	prev := kpi("2.00", paper("A", "Yuklandi"), paper("B", "Yuklandi"), paper("C", "Yuklandi"), paper("D", "Tasdiqlandi"))
+	next := kpi("3.50", paper("A", "Tasdiqlandi"), paper("B", "Rad etildi"), paper("C", "Yuklandi"), paper("D", "Tasdiqlandi"),
+		paper("E", "Tasdiqlandi"), paper("F", "Yuklandi"))
+
+	got := Changes(prev, next, now, now.Add(-time.Hour))
+	want := []Change{
+		{Kind: "kpi_rejected", Title: "Ilmiy ish rad etildi", Body: "B · Xalqaro anjuman tezisi\nIzohini saytda ko'ring: 5 ish kuni ichida tuzatib qayta yuklash mumkin.", Link: "#/ilmiy-kpi"},
+		{Kind: "kpi_approved", Title: "2 ta ilmiy ish tasdiqlandi", Body: "A · Xalqaro anjuman tezisi\nE · Xalqaro anjuman tezisi", Link: "#/ilmiy-kpi"},
+		{Kind: "kpi_up", Title: "Ilmiy KPI ball oshdi: 2 → 3.5", Body: "+1.5 ball", Link: "#/ilmiy-kpi"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("%+v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("%d:\n got %+v\nwant %+v", i, got[i], want[i])
+		}
+	}
+
+	if got := Changes(next, next, now, now); len(got) != 0 {
+		t.Fatalf("told twice: %+v", got)
+	}
+	if got := Changes(next, kpi("2.00", next.KPI.Papers...), now, now); len(got) != 1 || got[0].Kind != "kpi_down" || got[0].Title != "Ilmiy KPI ball kamaydi: 3.5 → 2" {
+		t.Fatalf("a drop: %+v", got)
+	}
+	// nothing to compare with, or a page that did not say
+	for _, d := range []*Data{{}, kpi("")} {
+		if got := Changes(d, kpi("2.00"), now, now); len(got) != 0 {
+			t.Fatalf("%+v", got)
+		}
+		if got := Changes(kpi("2.00"), d, now, now); len(got) != 0 {
+			t.Fatalf("%+v", got)
+		}
+	}
+}
+
+func TestOnlyARealApprovalIsOne(t *testing.T) {
+	for status, want := range map[string]string{"Tasdiqlandi": "approved", "Tasdiqlangan": "approved", "Rad etildi": "rejected",
+		"Qaytarildi": "rejected", "Tasdiqlanmadi": "rejected", "Yuklandi": "review", "Tasdiqlash kutilmoqda": "review", "": "review"} {
+		if got := (Paper{Status: status}).State(); got != want {
+			t.Errorf("%q: %s, want %s", status, got, want)
+		}
+	}
+}
