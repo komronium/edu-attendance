@@ -31,10 +31,22 @@ Environment (each has a matching flag): `ATTENDANCE_DATA` (default `/var/lib/att
 `ATTENDANCE_BIND` (default `127.0.0.1`), `ATTENDANCE_PORT` (default `8766`),
 `ATTENDANCE_PASSWORD` (for `set-password`), `ATTENDANCE_SECURE_COOKIE=1` (when served over HTTPS).
 
-## Login to digital.oxu.uz (Chrome extension)
+## Login to digital.oxu.uz (browser extension: Chrome or Firefox)
 
-Install the extension once: `chrome://extensions` → turn on Developer mode → Load unpacked → choose
-the `extension/` folder (after an update, press the reload arrow on its card).
+Install the extension once.
+
+- **Chrome**: `chrome://extensions` → turn on Developer mode → Load unpacked → choose the `extension/`
+  folder (after an update, press the reload arrow on its card).
+- **Firefox** (128 or newer; Ubuntu's snap Firefox included): the same `extension/` folder works, with the
+  `background.scripts` and `browser_specific_settings` keys Chrome ignores.
+  - To try it: `about:debugging#/runtime/this-firefox` → Load Temporary Add-on → choose
+    `extension/manifest.json`. Firefox removes it again when it restarts.
+  - To keep it: Firefox only installs extensions Mozilla has signed. `make extension` writes
+    `bin/attendance-extension.zip`; upload it at addons.mozilla.org → Developer Hub → Submit a New Add-on →
+    "On your own" (unlisted: it is signed, not published), then open the signed `.xpi` it gives you in
+    Firefox. After a change, raise `version` in the manifest and sign again.
+  - After installing, check `about:addons` → the extension → Permissions: access to digital.oxu.uz and the
+    app's address must be on.
 
 Then just open digital.oxu.uz in any tab and log in by hand (login, password and the robot check
 stay manual). Once the site answers as logged in, the extension reads the session cookie (including
