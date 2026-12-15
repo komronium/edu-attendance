@@ -140,7 +140,7 @@
     padding: 0 10px 4px;
     color: var(--text-muted);
     font-size: var(--t-micro);
-    font-weight: var(--fw-semibold);
+    font-weight: var(--fw-medium);
   }
   .side-nav a, .side-sys a {
     position: relative;
@@ -153,7 +153,7 @@
     border-radius: var(--r-sm);
     color: var(--text-secondary);
     font-size: var(--t-small);
-    font-weight: var(--fw-medium);
+    font-weight: var(--fw-regular);   /* the menu is read often: plain words, the current one a step heavier */
     white-space: nowrap;
     transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
   }
@@ -163,7 +163,7 @@
   .side-nav a[aria-current="page"], .side-sys a[aria-current="page"] {
     background: var(--bg-selected);
     color: var(--fg-selected);
-    font-weight: var(--fw-semibold);
+    font-weight: var(--fw-medium);
   }
   .side-nav a[aria-current="page"] .icon, .side-sys a[aria-current="page"] .icon { color: var(--fg-selected); }
   .nav-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
