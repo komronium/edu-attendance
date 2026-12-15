@@ -1,6 +1,6 @@
 ---
 name: "ustoz"
-description: "Dark, warm and calm by default: a warm dark page with a darker side menu, cards one step lighter, hairline borders, no shadow; a terracotta accent, highlighted items in dark copper with peach text; serif headings over Inter. A light theme with the same roles."
+description: "Dark, warm and calm by default: a warm dark page with a darker side menu, cards one step lighter, hairline borders, no shadow; a terracotta accent, highlighted items in dark copper with peach text; one sans-serif (Inter) for everything. A light theme with the same roles."
 colors:
   dark-page: "#1F1E1D"
   dark-sidebar: "#1A1918"
@@ -24,7 +24,7 @@ colors:
   warn: "#E2B45C / #8A5200"
   bad: "#F2948A / #B0281F"
 typography:
-  heading: "\"Source Serif 4\", ui-serif, Georgia, serif — 600 (headings and the app's name)"
+  heading: "the body font, 600 (no serif anywhere)"
   body: "\"Anthropic Sans Text\" where installed (system font, not served), else \"Inter\" — 400/500/600, tabular figures"
 rounded:
   control: "12px"
@@ -63,9 +63,9 @@ colours are muted and appear only as a dot or the timetable card's left edge.
 
 ## Type
 
-Headings and the app's name are Source Serif 4, which gives the page its quiet, printed feel; everything else is
-Inter, figures tabular where they line up. Both are self-hosted (`web/fonts`, OFL), latin and latin-ext only,
-which covers Uzbek's `oʻ`, `gʻ` and `ʼ`.
+One sans-serif for everything, headings and the app's name included; no serif anywhere (the owner's choice).
+Anthropic Sans Text where the device has it installed, else Inter, self-hosted (`web/fonts`, OFL), latin and
+latin-ext only, which covers Uzbek's `oʻ`, `gʻ` and `ʼ`. Figures tabular where they line up.
 
 ## Space and shape
 
