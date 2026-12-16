@@ -90,12 +90,22 @@ test("a module's topics take the video of the planned topic of that name and for
   assert.ok(Lms.lmsTasks({ modules: [kechki] }, [], plans).some((t) => t[2] === "1 ta mavzuga video yozish kerak"));
 });
 
-test("a module's rows: its own topics, then the planned ones the site does not have yet", () => {
-  const rows = (m, v) => Lms.moduleRows(m, v || [], plans).map((r) => [r.n, r.video, !!r.topic]);
-  assert.deepEqual(rows(kechki), [["1", "sirtqi", true], ["2", "yozildi", true], ["3", "yozish", true], ["A4", "yozish", false]]);
-  assert.deepEqual(rows({ ...kechki, topic_list: [] }), [["A1", "sirtqi", false], ["A2", "yozildi", false], ["A4", "yozish", false]], "a module with no topic shows the whole plan");
+test("a module's rows: named and numbered as on the site, in the plan's order, then topics outside the plan", () => {
+  const rows = (m) => Lms.moduleRows(m, [], plans).map((r) => [r.n, r.title, r.video, !!r.topic]);
+  const second = { ...kechki, topic_list: [{ n: "7", title: "Boshqa mavzu" }, { n: "2", title: "2-mavzu. Axborot xavfsizligini ta'minlash darajalari" }] };
+  assert.deepEqual(rows(second), [["1", "1-mavzu. Kiberxavfsizlikning asosiy tushunchalari", "sirtqi", false], ["2", "2-mavzu. Axborot xavfsizligini ta'minlash darajalari", "yozildi", true],
+    ["3", "3-mavzu. Simmetrik kriptotizimlar", "yozish", false], ["7", "Boshqa mavzu", "yozish", true]]);
   assert.deepEqual(rows({ ...kechki, subject: "Boshqa fan · Kafedra", topic_list: null }), [], "no plan, no topic");
-  assert.equal(Lms.moduleRows(kechki, [], plans)[3].plan, plans[0]);
+  const last = Lms.moduleRows(second, [], plans)[2];
+  assert.deepEqual([last.plan, last.planned], [plans[0], plans[0].topics[2]]);
+});
+
+test("a topic with no name, only a number, is not shown or counted", () => {
+  const m = { ...kechki, topic_list: [{ n: "1", title: "1", state: "draft", video: false }] };
+  assert.deepEqual(Lms.topicsOf(m), []);
+  assert.equal(Lms.moduleRows(m, [], plans).length, 3);
+  assert.deepEqual(Lms.moduleSummary(m, [{ module: "7", topic: "1", state: "sirtqi" }], plans).count, { bor: 0, yozish: 0, yozildi: 0, sirtqi: 0 });
+  assert.ok(!Lms.lmsTasks({ modules: [m] }, [], plans).some((t) => /video/.test(t[2])));
 });
 
 test("a module's topic total: the site's count, else the plan's, never less than it has", () => {

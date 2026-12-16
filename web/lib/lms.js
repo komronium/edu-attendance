@@ -26,20 +26,30 @@
     return plan && key ? plan.topics.find((x) => topicKey(x.title) === key) : undefined;
   }
 
-  // The rows of a module: the topics it has on the site, then the planned ones it does not have yet
-  // ({ topic: null }), whose video is the plan's.
+  // a module's topics; one whose title is only a number ("1") is an empty draft, not a topic
+  const topicsOf = (m) => (m.topic_list || []).filter((t) => !t.title || /\p{L}/u.test(t.title));
+
+  // a planned topic as the site names its topics: its place in the plan, "2-mavzu. Nomi"
+  const plannedName = (i, t) => ({ n: String(i + 1), title: i + 1 + "-mavzu. " + t.title });
+
+  // The rows of a module in the plan's order: a topic of the site, or the planned one it does not have yet
+  // ({ topic: null }), whose video is the plan's. The site's topics outside the plan come last.
   function moduleRows(m, videos, plans) {
-    const topics = m.topic_list || [], plan = planOf(m, plans), have = new Set(topics.map((t) => topicKey(t.title)));
-    return [
-      ...topics.map((t) => ({ n: t.n, title: t.title, video: videoState(m, t, videos, plans), topic: t, plan })),
-      ...(plan ? plan.topics.filter((t) => !have.has(topicKey(t.title))).map((t) => ({ n: t.n, title: t.title, video: t.video, topic: null, plan })) : []),
-    ];
+    const topics = topicsOf(m), plan = planOf(m, plans);
+    const row = (t, planned) => ({ n: t.n, title: t.title, video: videoState(m, t, videos, plans), topic: t, planned, plan });
+    const met = new Set();
+    const rows = (plan ? plan.topics : []).flatMap((p, i) => {
+      const same = topics.filter((t) => topicKey(t.title) === topicKey(p.title));
+      same.forEach((t) => met.add(t));
+      return same.length ? same.map((t) => row(t, p)) : [{ ...plannedName(i, p), video: p.video, topic: null, planned: p, plan }];
+    });
+    return [...rows, ...topics.filter((t) => !met.has(t)).map((t) => row(t, null))];
   }
 
   // how many topics a module is to have: the count set on the site, else the teacher's plan; never less than it has
   function moduleTotal(m, plans) {
     const plan = planOf(m, plans);
-    return Math.max(Number(m.plan) || (plan ? plan.topics.length : 0), (m.topic_list || []).length);
+    return Math.max(Number(m.plan) || (plan ? plan.topics.length : 0), topicsOf(m).length);
   }
 
   // plans whose module is not on the site yet
@@ -72,7 +82,7 @@
 
   // per module: topics by video state, topics returned by the reviewers, and topics planned but not yet made
   function moduleSummary(m, videos, plans) {
-    const topics = m.topic_list || [];
+    const topics = topicsOf(m);
     const count = { bor: 0, yozish: 0, yozildi: 0, sirtqi: 0 };
     for (const t of topics) count[videoState(m, t, videos, plans)]++;
     const plan = Number(m.plan) || 0;
@@ -158,6 +168,6 @@
     return { state: step === done.length ? "approved" : step === done.length - 1 ? "waiting" : "open", step, done };
   }
 
-  const Lms = { topicKey, formOf, moduleRows, moduleTotal, plansWithout, realSubjects, parsePlan, videoState, liveModules, moduleSummary, lmsTasks, subjectTasks, currentTerm, termOf, LMS_STEPS, lmsBonus };
+  const Lms = { topicKey, formOf, topicsOf, plannedName, moduleRows, moduleTotal, plansWithout, realSubjects, parsePlan, videoState, liveModules, moduleSummary, lmsTasks, subjectTasks, currentTerm, termOf, LMS_STEPS, lmsBonus };
   if (typeof module !== "undefined" && module.exports) module.exports = Lms; else root.Lms = Lms;
 })(typeof self !== "undefined" ? self : this);

@@ -2775,8 +2775,8 @@ function planCard(waiting, plans) {
     h("table", { class: "lms-topics cards-sm" },
       h("caption", { class: "sr-only", text: p.subject + ", " + formName(p.form) + ": mavzular rejasi" }),
       h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "№" }), h("th", { scope: "col", text: "Mavzu" }), h("th", { scope: "col", text: "Video" }))),
-      h("tbody", {}, p.topics.map((t) => h("tr", {},
-        h("td", { class: "num muted w-n", text: t.n }), h("td", { class: "w-title", text: t.title }),
+      h("tbody", {}, p.topics.map((t, i) => h("tr", {},
+        h("td", { class: "num muted w-n", text: Lms.plannedName(i, t).n }), h("td", { class: "w-title", text: Lms.plannedName(i, t).title }),
         cell(h("td", { class: "w-video" }, planVideo(p, t, "plan|" + p.code + "|" + p.form)), "Video"))))),
     h("p", {}, planEditButton(plans, p)));
   return h("section", { class: "card flush lms-module", "aria-labelledby": "plan-h" },
@@ -2810,7 +2810,7 @@ async function lmsView() {
   // a module's one badge, from its topics: returned bad; approved but without every video bad; under review warn;
   // all approved with videos ok; nothing sent yet neutral
   const moduleBadge = (m, s) => {
-    const topics = m.topic_list || [];
+    const topics = Lms.topicsOf(m);
     if (!topics.length) return badge("Mavzu yo'q", "bad", "alert");
     if (s.returned) return badge(s.returned + " ta qaytarilgan", "bad", "alert");
     const approved = topics.filter((t) => t.state === "approved").length;
@@ -2820,7 +2820,7 @@ async function lmsView() {
   };
   const n = (v) => Number(v) || 0;
   const moduleCard = (m) => {
-    const s = Lms.moduleSummary(m, videos, plans), topics = m.topic_list || [];
+    const s = Lms.moduleSummary(m, videos, plans), topics = Lms.topicsOf(m);
     const rows = Lms.moduleRows(m, videos, plans), total = Lms.moduleTotal(m, plans), plan = rows.length ? rows[0].plan : null;
     const approved = topics.filter((t) => t.state === "approved").length;
     // grey facts once: the plan is in the notice when topics are missing, so it is not repeated here
@@ -2836,7 +2836,7 @@ async function lmsView() {
         total ? h("dl", { class: "lms-counts" },
           h("div", {}, h("dt", { text: "Tasdiqlangan" }), h("dd", {}, of(approved, total, "mavzu"))),
           h("div", {}, h("dt", { text: "Video" }), h("dd", {}, of(s.count.bor, total, "mavzu"))),
-          m.topics ? h("div", {}, h("dt", { text: "Ochiq" }), h("dd", {}, of(n(m.open), n(m.topics), "mavzu"))) : null) : null),
+          m.topics ? h("div", {}, h("dt", { text: "Ochiq" }), h("dd", {}, of(n(m.open), total, "mavzu"))) : null) : null),
       s.noPlan ? h("p", { class: "notice-line warn" }, icon("alert"), h("span", { text: "Mavzular soni belgilanmagan: kafedra mudiri belgilagach mavzularni tekshiruvga yuborish mumkin." + (m.warning && !/belgilanmagan/.test(m.warning) ? " " + m.warning : "") })) : null,
       s.unmade ? h("p", { class: "notice-line warn" }, icon("alert"), h("span", { text: s.unmade + " ta mavzu hali yaratilmagan (rejada " + m.plan + " ta, yaratilgan " + topics.length + " ta). Ularga ham video kerak bo'ladi." })) : null,
       rows.length ? h("table", { class: "lms-topics cards-sm" },
@@ -2847,7 +2847,7 @@ async function lmsView() {
           const t = r.topic, [tl, tt, ti] = t ? TOPIC_STATE[t.state] || ["–", null, null] : ["Yaratilmagan", null, null];   // planned, not on the site yet
           return h("tr", {}, h("td", { class: "num muted w-n", text: r.n }), h("td", { class: "w-title", text: r.title }), label(h("td", { class: "w-state" }, badge(tl, tt, ti)), "Holat"),
             label(h("td", { class: "num w-res", text: t ? String(t.resources) : "–" }), "Resurs, ta"),
-            label(h("td", { class: "w-video" }, t ? videoCell(m, t) : planVideo(r.plan, r, "video|" + m.id)), "Video"));
+            label(h("td", { class: "w-video" }, t ? videoCell(m, t) : planVideo(r.plan, r.planned, "video|" + m.id)), "Video"));
         })))
         : h("p", { class: "empty-line", text: "Bu modulda hali mavzu yo'q." }),
       plan ? h("p", { class: "lms-plan" }, h("span", { class: "muted small", text: "Mavzular rejasi: " + plan.code + ", " + formName(plan.form).toLowerCase() + ", " + plan.topics.length + " ta mavzu" }), planEditButton(plans, plan)) : null);

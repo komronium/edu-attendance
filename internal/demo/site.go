@@ -152,7 +152,7 @@ func Snapshot(start, today time.Time) *oxu.Data {
 		{ID: "102", Title: "Kiberxavfsizlik asoslari (kechki) K1-ATT-25 4-semestr", Subject: "Kiberxavfsizlik asoslari · Aniq fanlar va raqamli texnologiyalar kafedrasi",
 			Status: "Qoralama", State: "draft", Open: "0", Topics: "1", Credits: "6", Hours: "180", Students: "0",
 			Notes: []string{"1 qoralama"}, Warning: "mavzular soni belgilanmagan",
-			TopicList: []oxu.LMSTopic{topic("1", "1-mavzu. Kirish", "draft", 0, false)}},
+			TopicList: []oxu.LMSTopic{topic("1", "1", "draft", 0, false)}},
 	}}
 	return &oxu.Data{Account: Owner, Lessons: lessons, Unsaved: unsaved, Load: load, KPI: kpi, Periods: periods, LMS: lms,
 		Open: []oxu.OpenLesson{
