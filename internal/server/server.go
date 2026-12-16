@@ -824,6 +824,28 @@ func (s *Server) routes() {
 		}
 		return 200, okBody, db.SetLMSVideo(b["module"], b["topic"], b["state"])
 	})
+	s.handle("GET /api/topic-plans", func(r *http.Request) (int, any, error) {
+		v, err := db.TopicPlans()
+		return 200, map[string]any{"plans": v}, err
+	})
+	s.handle("PUT /api/topic-plans", func(r *http.Request) (int, any, error) {
+		b, err := body(r)
+		if err != nil {
+			return 0, nil, err
+		}
+		topics, ok := b["topics"].([]any)
+		if !ok {
+			return 0, nil, &store.ValidationError{Msg: "mavzular ro'yxat bo'lishi kerak"}
+		}
+		return 200, okBody, db.SetTopicPlan(b["code"], b["subject"], b["form"], topics)
+	})
+	s.handle("PUT /api/topic-plans/video", func(r *http.Request) (int, any, error) {
+		b, err := body(r)
+		if err != nil {
+			return 0, nil, err
+		}
+		return 200, okBody, db.SetPlanVideo(b["code"], b["form"], b["n"], b["state"])
+	})
 	s.handle("GET /api/notifications", func(r *http.Request) (int, any, error) {
 		items, err := db.Notifications()
 		unread := 0

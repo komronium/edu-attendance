@@ -378,6 +378,28 @@ func fmtAny(v any) string { b, _ := json.Marshal(v); return string(b) }
 
 func itoa(n int) string { return strconv.Itoa(n) }
 
+func TestTopicPlansAPI(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	for _, c := range []struct {
+		path, body string
+		want       int
+	}{
+		{"/api/topic-plans", `{"code":"AL1","subject":"Algoritmlash","form":"kunduzgi","topics":[{"n":"A1","title":"Kirish"}]}`, 200},
+		{"/api/topic-plans", `{"code":"AL1","subject":"Algoritmlash","form":"kunduzgi"}`, 400},
+		{"/api/topic-plans/video", `{"code":"AL1","form":"kunduzgi","n":"A1","state":"yozildi"}`, 200},
+		{"/api/topic-plans/video", `{"code":"AL1","form":"kunduzgi","n":"A9","state":"yozildi"}`, 404},
+	} {
+		if st, out := e.api("PUT", c.path, c.body); st != c.want {
+			t.Errorf("%s %s: %d %v", c.path, c.body, st, out)
+		}
+	}
+	_, out := e.api("GET", "/api/topic-plans", "")
+	if plans, _ := out["plans"].([]any); len(plans) != 4 || !strings.Contains(fmtAny(plans[0]), `"video":"yozildi"`) {
+		t.Fatalf("%v", out)
+	}
+}
+
 func TestPlansAPI(t *testing.T) {
 	e := newEnv(t)
 	e.login()

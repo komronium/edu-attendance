@@ -1487,6 +1487,10 @@
   .topic-list li { display: grid; grid-template-columns: 2.2em 1fr auto auto; gap: 10px; align-items: center; font-size: var(--t-sm); }
 
   .lms-module { display: grid; gap: 0; }
+  .topic-plan { margin: 0; border-bottom: 1px solid var(--border-subtle); }
+  .topic-plan:last-child { border-bottom: 0; }
+  .topic-plan > summary { padding-block: 12px; }
+  .topic-plan > summary b { color: var(--text-primary); }
   .lms-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: var(--card-pad); border-bottom: 1px solid var(--border-subtle); }
   .lms-head h2 { margin: 0; }
   .lms-head-side { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }

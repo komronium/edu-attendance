@@ -64,6 +64,10 @@ create table if not exists lms_videos (
     module text not null, topic text not null, state text not null, updated_at real not null,
     primary key (module, topic)
 );
+create table if not exists topic_plans (
+    code text not null, form text not null, subject text not null, topics text not null, updated_at real not null,
+    primary key (code, form)
+);
 create table if not exists kpi_works (
     id integer primary key, title text not null, band text not null default '', step integer not null default 0, created_at real not null
 );
@@ -349,7 +353,7 @@ func (s *Store) migrate() error {
 			}
 		}
 	}
-	return nil
+	return s.seedTopicPlans()
 }
 
 // ---------------------------------------------------------------- KPI self-tracking
@@ -396,7 +400,7 @@ func setKPIMark(q querier, p, title string, done bool) error {
 // ---------------------------------------------------------------- LMS videos
 
 // LMSVideo is the teacher's own plan for a topic's video, while the site shows none: to record it
-// ("yozish", the default, kept as no row), recorded and waiting to be uploaded ("yozildi"), or to be
+// ("yozish", the default), recorded and waiting to be uploaded ("yozildi"), or to be
 // taken from the same topic of an extramural (sirtqi) module ("sirtqi").
 type LMSVideo struct {
 	Module string `json:"module"` // modul_id on the site
@@ -414,7 +418,8 @@ func (s *Store) LMSVideos() ([]LMSVideo, error) {
 	})
 }
 
-// SetLMSVideo records a topic's video plan; "yozish" removes the row, as that is the default.
+// SetLMSVideo records a topic's video plan. "yozish" is kept as well: without a row of its own a topic takes
+// the state of its TopicPlan.
 func (s *Store) SetLMSVideo(module, topic, state any) error {
 	m, _ := module.(string)
 	t, _ := topic.(string)
@@ -424,10 +429,6 @@ func (s *Store) SetLMSVideo(module, topic, state any) error {
 	}
 	if !lmsVideoStates[st] {
 		return invalid("video holati noto'g'ri")
-	}
-	if st == "yozish" {
-		_, err := s.db.Exec("delete from lms_videos where module=? and topic=?", m, t)
-		return err
 	}
 	_, err := s.db.Exec("insert into lms_videos (module, topic, state, updated_at) values (?, ?, ?, ?)"+
 		" on conflict (module, topic) do update set state = excluded.state, updated_at = excluded.updated_at", m, t, st, now())

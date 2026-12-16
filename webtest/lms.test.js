@@ -46,3 +46,58 @@ test("subjects without a syllabus or a programme are named", () => {
   assert.deepEqual(Lms.subjectTasks(subjects).map((t) => t[2]), ["Sillabus yo'q: Bulutli, Algoritmlar", "Fan dasturi yo'q: Bulutli"]);
   assert.deepEqual(Lms.subjectTasks(undefined), []);
 });
+
+// ---- the teacher's own topic plans
+const plans = [
+  { code: "KA1406", form: "kechki", subject: "Kiberxavfsizlik asoslari", topics: [
+    { n: "A1", title: "Kiberxavfsizlikning asosiy tushunchalari", video: "sirtqi" }, { n: "A2", title: "Axborot xavfsizligini ta'minlash darajalari", video: "yozildi" },
+    { n: "A4", title: "Simmetrik kriptotizimlar", video: "yozish" }] },
+  { code: "KA1406", form: "sirtqi", subject: "Kiberxavfsizlik asoslari", topics: [{ n: "A1", title: "Kiberxavfsizlikning asosiy tushunchalari", video: "bor" }] },
+];
+const subject = "Kiberxavfsizlik asoslari · Aniq fanlar kafedrasi";
+const site = (title, topics) => ({ id: "7", title, subject, state: "draft", plan: "", topic_list: topics.map((t, i) => ({ n: String(i + 1), title: t, state: "draft", video: false })) });
+const kechki = site("Kiberxavfsizlik asoslari (kechki) K1-ATT-25 4-semestr",
+  ["1-mavzu. KIBERXAVFSIZLIKNING asosiy tushunchalari", "2-mavzu: Axborot xavfsizligini ta’minlash  darajalari", "Boshqa mavzu"]);
+
+test("topic names meet without their number, case and apostrophes", () => {
+  for (const t of ["1-mavzu. Ta'minlash", "12 - mavzu: TA‘MINLASH", "A3. Taʼminlash", "A3 ta'minlash", "3) Ta'minlash", "2-amaliy mashg'ulot. Ta'minlash"]) assert.equal(Lms.topicKey(t), "taminlash", t);
+  assert.equal(Lms.topicKey("3D grafika"), "3d grafika");
+  assert.equal(Lms.topicKey("1-mavzu. 3D grafika"), "3d grafika");
+});
+
+test("a module's form of study comes from its title", () => {
+  assert.equal(Lms.formOf("Fan (S1-ATT-24) (5-semestr)"), "sirtqi");
+  assert.equal(Lms.formOf("Fan (SM7-KT-22)"), "sirtqi");
+  assert.equal(Lms.formOf("Fan K1-ATT-25 4-semestr"), "kechki");
+  assert.equal(Lms.formOf("Fan (2-ATT-25) (4-semestr)"), "kunduzgi");
+  assert.equal(Lms.formOf("Fan (Kunduzgi)"), "kunduzgi");
+  assert.equal(Lms.formOf("Fan"), "");
+});
+
+test("a module's topics take the video of the planned topic of that name and form", () => {
+  const st = (m, i, v) => Lms.videoState(m, m.topic_list[i], v || [], plans);
+  assert.deepEqual([0, 1, 2].map((i) => st(kechki, i)), ["sirtqi", "yozildi", "yozish"]);
+  assert.equal(st(kechki, 0, [{ module: "7", topic: "1", state: "yozish" }]), "yozish", "the teacher's choice on the module wins");
+  const unknown = site("Kiberxavfsizlik asoslari", ["Kiberxavfsizlikning asosiy tushunchalari"]);
+  assert.equal(st(unknown, 0), "yozish", "no form, no match");
+  assert.equal(st({ ...kechki, subject: "Boshqa fan · Kafedra" }, 0), "yozish", "another subject");
+  const sirtqi = site("Kiberxavfsizlik asoslari (S1-ATT-24)", ["1-mavzu. Kiberxavfsizlikning asosiy tushunchalari"]);
+  assert.equal(st(sirtqi, 0), "yozildi", "made, but not on this module");
+  assert.deepEqual(Lms.moduleSummary(kechki, [], plans).count, { bor: 0, yozish: 1, yozildi: 1, sirtqi: 1 });
+  assert.ok(Lms.lmsTasks({ modules: [kechki] }, [], plans).some((t) => t[2] === "1 ta mavzuga video yozish kerak"));
+});
+
+test("a planned topic shows its own video until a module on the site has it", () => {
+  const [p] = plans, at = (i, lms, v) => Lms.planState(p, p.topics[i], lms, v || [], plans);
+  assert.deepEqual(at(0, null), { state: "sirtqi", linked: false });
+  assert.deepEqual(at(2, { modules: [kechki] }), { state: "yozish", linked: false });
+  assert.deepEqual(at(0, { modules: [{ ...kechki, state: "del" }] }), { state: "sirtqi", linked: false });
+  const made = { ...kechki, topic_list: kechki.topic_list.map((t) => ({ ...t, video: true })) };
+  assert.deepEqual(at(0, { modules: [made] }), { state: "bor", linked: true });
+  assert.deepEqual(at(0, { modules: [made, { ...kechki, id: "8" }] }), { state: "sirtqi", linked: true }, "two groups: the one behind");
+});
+
+test("a plan is typed a topic on a line", () => {
+  assert.deepEqual(Lms.parsePlan("A1 Kirish\n\n a3. Tarmoq: asoslar\n7) Parol\nAxborot\n3D grafika"), [{ n: "A1", title: "Kirish" }, { n: "A3", title: "Tarmoq: asoslar" },
+    { n: "A7", title: "Parol" }, { n: "A4", title: "Axborot" }, { n: "A5", title: "3D grafika" }]);
+});
