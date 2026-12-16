@@ -2557,8 +2557,8 @@ function newSemesterSheet(sem) {
 }
 
 /* ------------------------------------------------------------ scientific KPI */
-function needSync(title, show) {
-  return show(pageHead(title), emptyState("sync", "Ma'lumot hali yo'q", "digital.oxu.uz bilan sinxronlang — bu bo'lim ma'lumotlari shu yerda ko'rinadi.", h("a", { class: "button primary", href: "#/sozlamalar", text: "Sozlamalarda sinxronlang" }), "primary"));
+function needSync(title, show, ...first) {   // `first`: what the page has without the site
+  return show(pageHead(title), ...first, emptyState("sync", "Ma'lumot hali yo'q", "digital.oxu.uz bilan sinxronlang — bu bo'lim ma'lumotlari shu yerda ko'rinadi.", h("a", { class: "button primary", href: "#/sozlamalar", text: "Sozlamalarda sinxronlang" }), "primary"));
 }
 
 async function kpiView() {
@@ -2715,11 +2715,77 @@ const TOPIC_STATE = { approved: ["Tasdiqlangan", "ok", "check"], review: ["Teksh
 const MODULE_STATE = { faol: "faol", review: "tekshiruvda", draft: "qoralama", del: "o'chirilgan" };   // the module's own state on the site: grey words
 const VIDEO_CHOICES = [["yozish", "Yozish kerak"], ["yozildi", "Yozildi"], ["sirtqi", "Sirtqidan"]];
 
+// the choice of a topic's video; `place` keeps the focus on the pressed button when the page is drawn again
+function videoChoice(title, choices, now, place, set) {
+  return h("div", { class: "seg-row", role: "group", "aria-label": title + ": video" },
+    choices.map(([key, text]) => h("button", { type: "button", class: "seg", "data-key": place + "|" + key, "aria-pressed": String(now === key), text,
+      onclick: () => now === key ? null : set(key) })));
+}
+
+/* the teacher's own topic plans: one per subject and form of study, kept only here, so they need no module on the site */
+const PLAN_FORMS = [["kunduzgi", "Kunduzgi"], ["kechki", "Kechki"], ["sirtqi", "Sirtqi"]];
+const SIRTQI_CHOICES = [["yozish", "Yozish kerak"], ["yozildi", "Yozildi"], ["bor", "Video bor"]];   // nothing to take it from
+function planCard(plans, lms, videos) {
+  const formName = (key) => PLAN_FORMS.find(([k]) => k === key)[1];
+  const edit = (p) => {
+    const name = h("input", { name: "subject", required: true, maxlength: "300", value: p ? p.subject : "", placeholder: "Kiberxavfsizlik asoslari" });
+    const code = h("input", { name: "code", required: true, maxlength: "20", value: p ? p.code : "", placeholder: "KA1406", autocapitalize: "characters", readonly: p ? true : null });
+    const form = h("select", { name: "form", disabled: p ? true : null }, PLAN_FORMS.map(([key, text]) => h("option", { value: key, text })));
+    if (p) form.value = p.form;
+    const area = h("textarea", { name: "topics", rows: "12", spellcheck: "false", placeholder: "A1 Kiberxavfsizlikning asosiy tushunchalari\nA2 Axborot xavfsizligini ta'minlash darajalari" });
+    area.value = p ? p.topics.map((t) => t.n + " " + t.title).join("\n") : "";
+    const save = async (topics, done) => {
+      if (await act(() => api("PUT", "/api/topic-plans", { code: code.value, subject: name.value, form: form.value, topics }))) { sheetBox.close(); say(done, true); lmsView(); }
+    };
+    openSheet(p ? "Mavzular rejasini tahrirlash" : "Mavzular rejasini qo'shish", h("form", { class: "stack", onsubmit: (ev) => {
+        ev.preventDefault();
+        const topics = Lms.parsePlan(area.value), key = code.value.trim().toUpperCase();
+        if (!topics.length) return say("Kamida bitta mavzu yozing", false, false, "topics");
+        if (!p && plans.some((x) => x.code === key && x.form === form.value)) return say("Bu fan va ta'lim shakli uchun reja bor: uni tahrirlang", false, false, "code");
+        save(topics, "Reja saqlandi");
+      } },
+      field("Fan nomi", name), field("Fan kodi", code), field("Ta'lim shakli", form),
+      field("Har qatorda bitta amaliy mavzu", area),
+      h("p", { class: "sub", text: "Nomi o'zgarmagan mavzuning video holati saqlanadi. Yangi mavzu shu fanning sirtqi rejasida bo'lsa, «Sirtqidan» bo'ladi." }),
+      h("div", { class: "dialog-actions" },
+        p ? h("button", { type: "button", class: "danger", text: "O'chirish", onclick: async () => { if (await ask(p.subject + ", " + formName(p.form).toLowerCase() + ": reja va video holatlari o'chirilsinmi?", "O'chirish", true)) save([], "Reja o'chirildi"); } }) : null,
+        h("button", { type: "button", text: "Yopish", onclick: () => sheetBox.close() }), h("button", { type: "submit", class: "primary", text: "Saqlash" }))));
+    if (!p) name.focus();
+  };
+  const cell = (td, text) => { td.dataset.label = text; return td; };
+  const one = (p) => {
+    const rows = p.topics.map((t) => ({ t, ...Lms.planState(p, t, lms, videos, plans) }));
+    const count = (st) => rows.filter((r) => r.state === st).length;
+    const sums = [["yozish", "yozish kerak"], ["yozildi", "yozildi"], ["sirtqi", "sirtqidan"], ["bor", "video bor"]]
+      .map(([st, text]) => count(st) ? count(st) + " " + text : null).filter(Boolean).join(" · ");
+    const choices = p.form === "sirtqi" ? SIRTQI_CHOICES : VIDEO_CHOICES;
+    const word = (st) => [...VIDEO_CHOICES, ...SIRTQI_CHOICES].find(([k]) => k === st)[1];
+    return h("details", { class: "fold-line subject-topics topic-plan", "data-key": "plan|" + p.code + "|" + p.form },
+      h("summary", {}, h("b", { text: formName(p.form) }), " · " + p.subject + " · " + p.code + " · " + p.topics.length + " ta mavzu", h("span", { class: "muted", text: " · " + sums })),
+      h("table", { class: "lms-topics cards-sm" },
+        h("caption", { class: "sr-only", text: p.subject + ", " + formName(p.form) + ": mavzular rejasi" }),
+        h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "№" }), h("th", { scope: "col", text: "Mavzu" }), h("th", { scope: "col", text: "Video" }))),
+        h("tbody", {}, rows.map(({ t, state, linked }) => h("tr", {},
+          h("td", { class: "num muted w-n", text: t.n }), h("td", { class: "w-title", text: t.title }),
+          cell(h("td", { class: "w-video" }, linked ? h("span", { class: "muted" }, state === "bor" ? icon("check") : null, " " + word(state) + " · LMS modulida")
+            : videoChoice(t.title, choices, state, "plan|" + p.code + "|" + p.form + "|" + t.n, async (key) => {
+              if (await act(() => api("PUT", "/api/topic-plans/video", { code: p.code, form: p.form, n: t.n, state: key }))) lmsView();
+            })), "Video"))))),
+      h("p", {}, h("button", { type: "button", class: "small", "aria-label": "Rejani tahrirlash: " + p.subject + ", " + formName(p.form), text: "Rejani tahrirlash", onclick: () => edit(p) })));
+  };
+  return h("section", { class: "card flush lms-module", "aria-labelledby": "plan-h" },
+    h("header", { class: "lms-head" },
+      h("div", {}, h("h2", { id: "plan-h", text: "Mavzular rejasi" }),
+        h("p", { class: "muted small", text: "Fan o'quv dasturidagi amaliy mavzular va videolari. Faqat shu ilovada saqlanadi." })),
+      h("button", { type: "button", onclick: () => edit(null) }, icon("plus"), "Reja qo'shish")),
+    plans.length ? plans.map(one) : h("p", { class: "empty-line", text: "Hali reja yo'q." }));
+}
+
 async function lmsView() {
   const show = painter(lmsView, null);   // paints only while this is still the page
-  const [{ data }, { videos }] = await Promise.all([api("GET", "/api/oxu"), api("GET", "/api/lms-videos")]);
+  const [{ data }, { videos }, { plans }] = await Promise.all([api("GET", "/api/oxu"), api("GET", "/api/lms-videos"), api("GET", "/api/topic-plans")]);
   const lms = data && data.lms;
-  if (!lms) return needSync("LMS", show);
+  if (!lms) return needSync("LMS", show, planCard(plans, null, videos));
   const modules = Lms.liveModules(lms);
   const siteLink = (path, text) => h("a", { href: SITE + path, target: "_blank", rel: "noopener", text });
   const setVideo = async (m, t, st) => { if (await act(() => api("PUT", "/api/lms-videos", { module: m.id, topic: t.n, state: st }))) lmsView(); };
@@ -2730,11 +2796,9 @@ async function lmsView() {
   const of = (a, b, unit) => h("span", { class: "num nowrap" }, a + "/" + b, h("span", { class: "unit", text: " " + unit }));
   // a topic's video: the site's is grey text (the row's one badge is the topic's state); the teacher's own plan is a choice
   const videoCell = (m, t) => {
-    const st = Lms.videoState(m, t, videos);
+    const st = Lms.videoState(m, t, videos, plans);
     if (st === "bor") return h("span", { class: "muted nowrap" }, icon("check"), t.ready ? " bor" : " ishlanmoqda");
-    return h("div", { class: "seg-row", role: "group", "aria-label": t.title + ": video" },
-      VIDEO_CHOICES.map(([key, text]) => h("button", { type: "button", class: "seg", "aria-pressed": String(st === key), text,
-        onclick: () => st === key ? null : setVideo(m, t, key) })));
+    return videoChoice(t.title, VIDEO_CHOICES, st, "video|" + m.id + "|" + t.n, (key) => setVideo(m, t, key));
   };
   // a module's one badge, from its topics: returned bad; approved but without every video bad; under review warn;
   // all approved with videos ok; nothing sent yet neutral
@@ -2749,7 +2813,7 @@ async function lmsView() {
   };
   const n = (v) => Number(v) || 0;
   const moduleCard = (m) => {
-    const s = Lms.moduleSummary(m, videos), topics = m.topic_list || [];
+    const s = Lms.moduleSummary(m, videos, plans), topics = m.topic_list || [];
     const approved = topics.filter((t) => t.state === "approved").length;
     // grey facts once: the plan is in the notice when topics are missing, so it is not repeated here
     const facts = [MODULE_STATE[m.state] ? "Modul " + MODULE_STATE[m.state] : m.status || null, m.plan && !s.unmade ? "reja: " + m.plan + " ta mavzu" : null,
@@ -2780,7 +2844,7 @@ async function lmsView() {
         : h("p", { class: "empty-line", text: "Bu modulda hali mavzu yo'q." }));
   };
 
-  const allTopics = modules.flatMap((m) => (m.topic_list || []).map((t) => Lms.videoState(m, t, videos)));
+  const allTopics = modules.flatMap((m) => (m.topic_list || []).map((t) => Lms.videoState(m, t, videos, plans)));
   const withVideo = allTopics.filter((x) => x === "bor").length;
   const fact = (path, label, value, note, tone) => h("a", { class: "fact" + (tone ? " " + tone : ""), href: path.startsWith("#") ? path : SITE + path, target: path.startsWith("#") ? null : "_blank", rel: path.startsWith("#") ? null : "noopener" },
     h("div", { class: "fact-top" }, h("span", { class: "fact-label", text: label }), icon("forward")),
@@ -2828,6 +2892,7 @@ async function lmsView() {
       fact("#/lms", "Video darslar", withVideo + "/" + allTopics.length, "mavzuda video bor", null)),
     bonusLine,
     bandNote,
+    planCard(plans, lms, videos),
     subjectsCard,
     modules.length ? modules.map(moduleCard) : emptyState("book", "LMS da modul yo'q", "Saytda modul ochilgach, mavzulari va videolari shu yerda kuzatiladi.", siteLink("/lms/modules/modullar.asp", "Saytda ochish")));
 }
@@ -3270,9 +3335,9 @@ async function notesView() {
 const DAY_SHORT = ["Yak", "Du", "Se", "Chor", "Pay", "Ju", "Sha"];
 // Everything about today: read once, used by Bugun, Kutayotgan and the list pane.
 async function loadDay() {
-  const [{ data }, { sessions }, { hours: coursePlan }, { items: cancelledList }, status, notes, debts, { works }, { steps: customSteps, marks: ownMarks, progress }, semester, { students }, { videos: lmsVideos }, { plans: ownPlans }] = await Promise.all([
+  const [{ data }, { sessions }, { hours: coursePlan }, { items: cancelledList }, status, notes, debts, { works }, { steps: customSteps, marks: ownMarks, progress }, semester, { students }, { videos: lmsVideos }, { plans: ownPlans }, { plans: topicPlans }] = await Promise.all([
     api("GET", "/api/oxu"), api("GET", "/api/sessions"), api("GET", "/api/course-plan"), api("GET", "/api/cancelled"), api("GET", "/api/oxu/status"),
-    api("GET", "/api/notifications"), api("GET", "/api/retakes"), api("GET", "/api/kpi-works"), api("GET", "/api/kpi-marks"), api("GET", "/api/semester"), api("GET", "/api/students"), api("GET", "/api/lms-videos"), api("GET", "/api/load-plans"), loadPlans()]);
+    api("GET", "/api/notifications"), api("GET", "/api/retakes"), api("GET", "/api/kpi-works"), api("GET", "/api/kpi-marks"), api("GET", "/api/semester"), api("GET", "/api/students"), api("GET", "/api/lms-videos"), api("GET", "/api/load-plans"), api("GET", "/api/topic-plans"), loadPlans()]);
   const t = today(), now = nowTime();
   const marks = siteMarks(data, ownMarks, progress, t.slice(0, 7));   // the open lesson, the article and the LMS tick themselves from the site
   planCache.sessions = sessions;
@@ -3341,7 +3406,7 @@ async function loadDay() {
     // a document the site addressed to the teacher in the last two weeks: a warning is urgent
     ...recentDocuments(data, t).map((d) => [SITE + "/hujjat.asp?id=" + encodeURIComponent(d.id), /ogohlantirish/i.test(d.type) ? "alert" : "clock",
       "Yangi hujjat: " + d.type + " — " + d.name + " (" + dayText(d.date) + ")"]),
-    ...Lms.lmsTasks(data && data.lms, lmsVideos),
+    ...Lms.lmsTasks(data && data.lms, lmsVideos, topicPlans),
     ...Lms.subjectTasks(data && data.subjects),
   ].filter(Boolean);
   // the urgent list shows its "bad" items first; which items are urgent is unchanged

@@ -618,6 +618,27 @@ const FLOWS = {
     if (!/green-plan/.test(r.last)) out.push("the plan is not last: " + r.last);
     return out;
   },
+  // LMS: the teacher's own topic plans, with the video of each topic; a topic a module already has follows the module
+  async "topic plans on the LMS page"() {
+    await open("#/lms");
+    const out = [];
+    const plan = (form) => `document.querySelector('[data-key="plan|KA1406|${form}"]')`;
+    const states = (form) => evaluate(`Object.fromEntries([...${plan(form)}.querySelectorAll("tbody tr")].map((r) => [r.cells[0].textContent, (r.querySelector("[aria-pressed=true]") || r.cells[2]).textContent.trim()]))`);
+    const day = await states("kunduzgi"), evening = await states("kechki"), extramural = await states("sirtqi");
+    if (Object.keys(day).length !== 22 || day.A1 !== "Sirtqidan" || day.A2 !== "Yozish kerak" || day.A21 !== "Sirtqidan") out.push("kunduzgi: " + JSON.stringify(day));
+    if (Object.keys(evening).length !== 15 || evening.A14 !== "Sirtqidan" || evening.A15 !== "Yozish kerak") out.push("kechki: " + JSON.stringify(evening));
+    if (extramural.A1 !== "Video bor · LMS modulida" || extramural.A9 !== "Yozildi · LMS modulida") out.push("sirtqi does not follow its module: " + JSON.stringify(extramural));
+    await evaluate(`(() => { const d = ${plan("kechki")}; d.open = true; const b = d.querySelector('[data-key="plan|KA1406|kechki|A2|yozildi"]'); b.focus(); b.click(); })()`);
+    await sleep(500);
+    const after = await evaluate(`({ open: ${plan("kechki")}.open, focus: document.activeElement.dataset.key, sum: ${plan("kechki")}.querySelector("summary").textContent })`);
+    if (!after.open || after.focus !== "plan|KA1406|kechki|A2|yozildi" || !/10 yozish kerak · 1 yozildi · 4 sirtqidan/.test(after.sum)) out.push("after a choice: " + JSON.stringify(after));
+    await evaluate(`[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Reja qo'shish").click()`);
+    await evaluate(`(() => { const f = document.querySelector("#sheet form"); f.subject.value = "Algoritmlash"; f.code.value = "al1"; f.form.value = "kechki"; f.topics.value = "A1 Kirish\\n2. Sikllar"; f.requestSubmit(); })()`);
+    await sleep(500);
+    const added = await evaluate(`({ open: document.getElementById("sheet").open, text: document.querySelector('[data-key="plan|AL1|kechki"]')?.innerText })`);
+    if (added.open || !/Kechki · Algoritmlash · AL1 · 2 ta mavzu/.test(added.text || "")) out.push("plan not added: " + JSON.stringify(added));
+    return out;
+  },
   // UX-07: a rejected form shows its error inside the sheet, marks the field, and shows no toast
   async "error inside the sheet"() {
     await open("#/qarzlar");

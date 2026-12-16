@@ -1,22 +1,66 @@
 "use strict";
 // The site's LMS: which topics still need a video, and what of the LMS waits for the teacher.
 (function (root) {
-  // A topic's video: "bor" when the site has one, else the teacher's own plan for it:
+  // The teacher's own topic plans (one per subject and form of study, kept only in this app) meet the site's
+  // modules here, by name. A name is compared without its number ("1-mavzu.", "A3."), case, apostrophes and punctuation.
+  const topicKey = (t) => (t || "").toLowerCase().replace(/[ʻʼ'`‘’]/g, "")
+    .replace(/^\s*(?:\d+\s*-?\s*(?:mavzu|amaliy(?:\s+mashgulot)?)|a\s*-?\d+(?=[\s.:)–-])|\d+(?=\s*[.)]))/, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+  // a module's form of study from its title: the word, else the group's code (S1-ATT-24, K1-ATT-25, 2-ATT-25)
+  function formOf(title) {
+    const word = /sirtqi|kechki|kunduzgi/i.exec(title || "");
+    if (word) return word[0].toLowerCase();
+    const g = /(?:^|[\s(,])([A-Z]*)\d+-[A-Z]+-\d{2}\b/i.exec(title || "");
+    return !g ? "" : /^S/i.test(g[1]) ? "sirtqi" : /^K$/i.test(g[1]) ? "kechki" : g[1] ? "" : "kunduzgi";
+  }
+
+  const planOf = (module, plans) => {
+    const subject = topicKey((module.subject || "").split("·")[0]), form = formOf(module.title);
+    return (plans || []).find((p) => p.form === form && topicKey(p.subject) === subject);
+  };
+  function plannedTopic(module, topic, plans) {
+    const plan = planOf(module, plans), key = topicKey(topic.title);
+    return plan && key ? plan.topics.find((x) => topicKey(x.title) === key) : undefined;
+  }
+
+  // A planned topic's video. Once modules on the site have the topic, their state is the one shown (the least
+  // advanced of them): { state, linked }.
+  const VIDEO_ORDER = ["yozish", "yozildi", "sirtqi", "bor"];
+  function planState(plan, topic, lms, videos, plans) {
+    const key = topicKey(topic.title);
+    const states = liveModules(lms).filter((m) => planOf(m, plans) === plan)
+      .flatMap((m) => (m.topic_list || []).filter((t) => topicKey(t.title) === key).map((t) => videoState(m, t, videos, plans)));
+    return states.length ? { state: VIDEO_ORDER.find((s) => states.includes(s)), linked: true } : { state: topic.video, linked: false };
+  }
+
+  // the plan as it is typed, a topic on a line: "A3 Nomi", "3. Nomi" or just "Nomi" (numbered by its line)
+  function parsePlan(text) {
+    return text.split("\n").map((x) => x.trim()).filter(Boolean).map((line, i) => {
+      const g = /^(?:A\s*-?\s*(\d{1,3})(?:\s*[.:)–-]+\s*|\s+)|(\d{1,3})\s*[.)]\s*)(\S.*)$/i.exec(line);
+      return g ? { n: "A" + Number(g[1] || g[2]), title: g[3] } : { n: "A" + (i + 1), title: line };
+    });
+  }
+
+  // A topic's video: "bor" when the site has one, else the teacher's own choice for it, else its planned topic's:
   // "yozish" (to record, the default), "yozildi" (recorded, not yet uploaded) or "sirtqi" (taken from the extramural module).
-  function videoState(module, topic, videos) {
+  // A video the plan counts as made is, on a module without it, one still to upload.
+  function videoState(module, topic, videos, plans) {
     if (topic.video) return "bor";
     const mark = (videos || []).find((v) => v.module === module.id && v.topic === topic.n);
-    return mark ? mark.state : "yozish";
+    if (mark) return mark.state;
+    const planned = plannedTopic(module, topic, plans);
+    return !planned ? "yozish" : planned.video === "bor" ? "yozildi" : planned.video;
   }
 
   // modules the teacher works on: a deleted one is not
   const liveModules = (lms) => ((lms && lms.modules) || []).filter((m) => m.state !== "del");
 
   // per module: topics by video state, topics returned by the reviewers, and topics planned but not yet made
-  function moduleSummary(m, videos) {
+  function moduleSummary(m, videos, plans) {
     const topics = m.topic_list || [];
     const count = { bor: 0, yozish: 0, yozildi: 0, sirtqi: 0 };
-    for (const t of topics) count[videoState(m, t, videos)]++;
+    for (const t of topics) count[videoState(m, t, videos, plans)]++;
     const plan = Number(m.plan) || 0;
     return {
       count,
@@ -28,14 +72,14 @@
   }
 
   // [href, icon, text] in the shape of the home tasks: "alert" waits on the teacher now, "clock" can wait
-  function lmsTasks(lms, videos) {
+  function lmsTasks(lms, videos, plans) {
     if (!lms) return [];
     const n = (v) => Number(v) || 0, out = [];
     if (n(lms.pending)) out.push(["#/lms", "alert", "LMS: " + n(lms.pending) + " ta topshiriq tekshirilmagan"]);
     if (n(lms.unread)) out.push(["#/lms", "alert", "LMS: " + n(lms.unread) + " ta o'qilmagan xabar"]);
     let returned = 0, record = 0, upload = 0, sirtqi = 0, unmade = 0, noPlan = 0;
     for (const m of liveModules(lms)) {
-      const s = moduleSummary(m, videos);
+      const s = moduleSummary(m, videos, plans);
       returned += s.returned; record += s.count.yozish; upload += s.count.yozildi; sirtqi += s.count.sirtqi;
       unmade += s.unmade; noPlan += s.noPlan ? 1 : 0;
     }
@@ -96,6 +140,6 @@
     return { state: step === done.length ? "approved" : step === done.length - 1 ? "waiting" : "open", step, done };
   }
 
-  const Lms = { videoState, liveModules, moduleSummary, lmsTasks, subjectTasks, currentTerm, termOf, LMS_STEPS, lmsBonus };
+  const Lms = { topicKey, formOf, planState, parsePlan, videoState, liveModules, moduleSummary, lmsTasks, subjectTasks, currentTerm, termOf, LMS_STEPS, lmsBonus };
   if (typeof module !== "undefined" && module.exports) module.exports = Lms; else root.Lms = Lms;
 })(typeof self !== "undefined" ? self : this);

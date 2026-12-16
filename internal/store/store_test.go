@@ -511,8 +511,8 @@ func TestLMSVideos(t *testing.T) {
 	if err := s.SetLMSVideo("1552", "3", "yozish"); err != nil {
 		t.Fatal(err)
 	}
-	if got := must(s.LMSVideos()); len(got) != 0 {
-		t.Fatalf("the default kept a row: %+v", got)
+	if got := must(s.LMSVideos()); len(got) != 1 || got[0].State != "yozish" {
+		t.Fatalf("the choice to record was not kept: %+v", got)
 	}
 	for _, bad := range [][3]any{{"x", "1", "sirtqi"}, {"1", "1", "boshqa"}, {1552, "1", "sirtqi"}} {
 		if err := s.SetLMSVideo(bad[0], bad[1], bad[2]); err == nil {
