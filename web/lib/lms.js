@@ -16,7 +16,9 @@
   }
 
   const planOf = (module, plans) => {
-    const subject = topicKey((module.subject || "").split("·")[0]), form = formOf(module.title);
+    // a new module may have no subject yet ("· Kafedra"): its title starts with the subject, then the group
+    const subject = topicKey((module.subject || "").split("·")[0]) || topicKey((module.title || "").split(/\(|\s[A-Z]*\d+-[A-Z]+-\d/)[0]);
+    const form = formOf(module.title);
     return (plans || []).find((p) => p.form === form && topicKey(p.subject) === subject);
   };
   function plannedTopic(module, topic, plans) {
