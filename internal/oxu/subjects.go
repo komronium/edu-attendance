@@ -58,7 +58,8 @@ func parseSubjects(doc *html.Node) ([]Subject, bool) {
 		}
 		out := []Subject{}
 		for _, r := range t[1:] {
-			if len(r) < len(t[0]) || get(r, "Fan nomi") == "" {
+			// the site repeats the headings as a row ("id", "Fan nomi", …): only a row with a numeric id is a subject
+			if len(r) < len(t[0]) || get(r, "Fan nomi") == "" || !isNumber(get(r, "id")) {
 				continue
 			}
 			out = append(out, Subject{ID: get(r, "id"), Name: get(r, "Fan nomi"), Dept: get(r, "Kafedra nomi"), Resources: get(r, "Resusrs soni"),

@@ -1492,7 +1492,11 @@
   .topic-plan > summary { padding-block: 12px; }
   .topic-plan > summary b { color: var(--text-primary); }
   .lms-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: var(--card-pad); border-bottom: 1px solid var(--border-subtle); }
-  .lms-head h2 { margin: 0; }
+  .lms-head :is(h2, h3) { margin: 0; }
+  .lms-mine { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .lms-mine h2 { margin: 0; }
+  .lms-videos { display: block; }
+  .lms-plan { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin: 0; padding: 10px var(--card-pad); }
   .lms-head-side { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
   .lms-links { display: inline-flex; gap: 12px; font-size: var(--t-sm); }
   /* a subject's colour only as a dot before its name (web/UI-RULES.md 2) */

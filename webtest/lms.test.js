@@ -90,14 +90,33 @@ test("a module's topics take the video of the planned topic of that name and for
   assert.ok(Lms.lmsTasks({ modules: [kechki] }, [], plans).some((t) => t[2] === "1 ta mavzuga video yozish kerak"));
 });
 
-test("a planned topic shows its own video until a module on the site has it", () => {
-  const [p] = plans, at = (i, lms, v) => Lms.planState(p, p.topics[i], lms, v || [], plans);
-  assert.deepEqual(at(0, null), { state: "sirtqi", linked: false });
-  assert.deepEqual(at(2, { modules: [kechki] }), { state: "yozish", linked: false });
-  assert.deepEqual(at(0, { modules: [{ ...kechki, state: "del" }] }), { state: "sirtqi", linked: false });
-  const made = { ...kechki, topic_list: kechki.topic_list.map((t) => ({ ...t, video: true })) };
-  assert.deepEqual(at(0, { modules: [made] }), { state: "bor", linked: true });
-  assert.deepEqual(at(0, { modules: [made, { ...kechki, id: "8" }] }), { state: "sirtqi", linked: true }, "two groups: the one behind");
+test("a module's rows: its own topics, then the planned ones the site does not have yet", () => {
+  const rows = (m, v) => Lms.moduleRows(m, v || [], plans).map((r) => [r.n, r.video, !!r.topic]);
+  assert.deepEqual(rows(kechki), [["1", "sirtqi", true], ["2", "yozildi", true], ["3", "yozish", true], ["A4", "yozish", false]]);
+  assert.deepEqual(rows({ ...kechki, topic_list: [] }), [["A1", "sirtqi", false], ["A2", "yozildi", false], ["A4", "yozish", false]], "a module with no topic shows the whole plan");
+  assert.deepEqual(rows({ ...kechki, subject: "Boshqa fan · Kafedra", topic_list: null }), [], "no plan, no topic");
+  assert.equal(Lms.moduleRows(kechki, [], plans)[3].plan, plans[0]);
+});
+
+test("a module's topic total: the site's count, else the plan's, never less than it has", () => {
+  assert.equal(Lms.moduleTotal({ ...kechki, plan: "6" }, plans), 6);
+  assert.equal(Lms.moduleTotal({ ...kechki, topic_list: kechki.topic_list.slice(0, 1) }, plans), 3);
+  assert.equal(Lms.moduleTotal({ ...kechki, plan: "2" }, plans), 3);
+  assert.equal(Lms.moduleTotal({ ...kechki, title: "Fan", topic_list: [] }, plans), 0);
+});
+
+test("plans of no live module are told apart", () => {
+  assert.deepEqual(Lms.plansWithout({ modules: [kechki] }, plans).map((p) => p.form), ["sirtqi"]);
+  assert.deepEqual(Lms.plansWithout({ modules: [{ ...kechki, state: "del" }] }, plans).length, 2);
+  assert.deepEqual(Lms.plansWithout(null, plans).length, 2);
+});
+
+test("a row of the subject table with no name, or the table's own heading, is not a subject", () => {
+  const real = { id: "121", name: "Bulutli", programme: "0", syllabus: "1" };
+  const list = [real, { id: "id", name: "Fan nomi", programme: "Fan dastur", syllabus: "Silabus" }, { id: "5", name: " ", programme: "0", syllabus: "0" }];
+  assert.deepEqual(Lms.realSubjects(list), [real]);
+  assert.deepEqual(Lms.realSubjects(undefined), []);
+  assert.deepEqual(Lms.subjectTasks(list), [["#/fanlar", "clock", "Fan dasturi yo'q: Bulutli"]]);
 });
 
 test("a plan is typed a topic on a line", () => {

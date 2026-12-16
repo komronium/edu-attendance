@@ -452,7 +452,7 @@ document.getElementById("quick-sync")?.addEventListener("click", async (e) => {
 });
 
 /* ------------------------------------------------------------ sidebar navigation */
-const PAGE_TITLES = { home: "Bugun", inbox: "Kutayotgan", schedule: "Jadval", load: "Yuklama", kpi: "Ilmiy KPI", lms: "LMS", months: "Ustama", group: COURSE.group, notes: "Bildirishnomalar", settings: "Sozlamalar" };
+const PAGE_TITLES = { home: "Bugun", inbox: "Kutayotgan", schedule: "Jadval", load: "Yuklama", kpi: "Ilmiy KPI", lms: "LMS", subjects: "O'tiladigan fanlar", months: "Ustama", group: COURSE.group, notes: "Bildirishnomalar", settings: "Sozlamalar" };
 document.getElementById("course-name").textContent = COURSE.group;   // the nav link for the course is named by its group
 // On the rail and the phone bar a nav link shows only its icon (and a count), so its name is spoken from aria-label, count included.
 function navName(nav, name, count, what) {
@@ -480,6 +480,7 @@ const routes = [
   [/^#\/yuklama$/, loadView, "load"],
   [/^#\/ilmiy-kpi$/, kpiView, "kpi"],
   [/^#\/lms$/, lmsView, "lms"],
+  [/^#\/fanlar$/, subjectsView, "subjects"],
   [/^#\/hujjatlar$/, documentsView, "docs"],
   [/^#\/(?:ustama|oylik-kpi)$/, monthsView, "months"],
   [/^#\/(?:guruh|darslar)$/, lessonsView, "group"],
@@ -2725,67 +2726,73 @@ function videoChoice(title, choices, now, place, set) {
 /* the teacher's own topic plans: one per subject and form of study, kept only here, so they need no module on the site */
 const PLAN_FORMS = [["kunduzgi", "Kunduzgi"], ["kechki", "Kechki"], ["sirtqi", "Sirtqi"]];
 const SIRTQI_CHOICES = [["yozish", "Yozish kerak"], ["yozildi", "Yozildi"], ["bor", "Video bor"]];   // nothing to take it from
-function planCard(plans, lms, videos) {
-  const formName = (key) => PLAN_FORMS.find(([k]) => k === key)[1];
-  const edit = (p) => {
-    const name = h("input", { name: "subject", required: true, maxlength: "300", value: p ? p.subject : "", placeholder: "Kiberxavfsizlik asoslari" });
-    const code = h("input", { name: "code", required: true, maxlength: "20", value: p ? p.code : "", placeholder: "KA1406", autocapitalize: "characters", readonly: p ? true : null });
-    const form = h("select", { name: "form", disabled: p ? true : null }, PLAN_FORMS.map(([key, text]) => h("option", { value: key, text })));
-    if (p) form.value = p.form;
-    const area = h("textarea", { name: "topics", rows: "12", spellcheck: "false", placeholder: "A1 Kiberxavfsizlikning asosiy tushunchalari\nA2 Axborot xavfsizligini ta'minlash darajalari" });
-    area.value = p ? p.topics.map((t) => t.n + " " + t.title).join("\n") : "";
-    const save = async (topics, done) => {
-      if (await act(() => api("PUT", "/api/topic-plans", { code: code.value, subject: name.value, form: form.value, topics }))) { sheetBox.close(); say(done, true); lmsView(); }
-    };
-    openSheet(p ? "Mavzular rejasini tahrirlash" : "Mavzular rejasini qo'shish", h("form", { class: "stack", onsubmit: (ev) => {
-        ev.preventDefault();
-        const topics = Lms.parsePlan(area.value), key = code.value.trim().toUpperCase();
-        if (!topics.length) return say("Kamida bitta mavzu yozing", false, false, "topics");
-        if (!p && plans.some((x) => x.code === key && x.form === form.value)) return say("Bu fan va ta'lim shakli uchun reja bor: uni tahrirlang", false, false, "code");
-        save(topics, "Reja saqlandi");
-      } },
-      field("Fan nomi", name), field("Fan kodi", code), field("Ta'lim shakli", form),
-      field("Har qatorda bitta amaliy mavzu", area),
-      h("p", { class: "sub", text: "Nomi o'zgarmagan mavzuning video holati saqlanadi. Yangi mavzu shu fanning sirtqi rejasida bo'lsa, «Sirtqidan» bo'ladi." }),
-      h("div", { class: "dialog-actions" },
-        p ? h("button", { type: "button", class: "danger", text: "O'chirish", onclick: async () => { if (await ask(p.subject + ", " + formName(p.form).toLowerCase() + ": reja va video holatlari o'chirilsinmi?", "O'chirish", true)) save([], "Reja o'chirildi"); } }) : null,
-        h("button", { type: "button", text: "Yopish", onclick: () => sheetBox.close() }), h("button", { type: "submit", class: "primary", text: "Saqlash" }))));
-    if (!p) name.focus();
+const formName = (key) => PLAN_FORMS.find(([k]) => k === key)[1];
+const planChoices = (p) => (p.form === "sirtqi" ? SIRTQI_CHOICES : VIDEO_CHOICES);
+// the choice of a planned topic's video, for a topic no module on the site has
+function planVideo(p, t, place) {
+  return videoChoice(t.title, planChoices(p), t.video, place + "|" + t.n, async (key) => {
+    if (await act(() => api("PUT", "/api/topic-plans/video", { code: p.code, form: p.form, n: t.n, state: key }))) lmsView();
+  });
+}
+function videoSums(states) {
+  return [["yozish", "yozish kerak"], ["yozildi", "yozildi"], ["sirtqi", "sirtqidan"], ["bor", "video bor"]]
+    .map(([st, text]) => { const n = states.filter((x) => x === st).length; return n ? n + " " + text : null; }).filter(Boolean).join(" · ");
+}
+// the form that adds a plan, or edits `p`
+function planSheet(plans, p) {
+  const name = h("input", { name: "subject", required: true, maxlength: "300", value: p ? p.subject : "", placeholder: "Kiberxavfsizlik asoslari" });
+  const code = h("input", { name: "code", required: true, maxlength: "20", value: p ? p.code : "", placeholder: "KA1406", autocapitalize: "characters", readonly: p ? true : null });
+  const form = h("select", { name: "form", disabled: p ? true : null }, PLAN_FORMS.map(([key, text]) => h("option", { value: key, text })));
+  if (p) form.value = p.form;
+  const area = h("textarea", { name: "topics", rows: "12", spellcheck: "false", placeholder: "A1 Kiberxavfsizlikning asosiy tushunchalari\nA2 Axborot xavfsizligini ta'minlash darajalari" });
+  area.value = p ? p.topics.map((t) => t.n + " " + t.title).join("\n") : "";
+  const save = async (topics, done) => {
+    if (await act(() => api("PUT", "/api/topic-plans", { code: code.value, subject: name.value, form: form.value, topics }))) { sheetBox.close(); say(done, true); lmsView(); }
   };
+  openSheet(p ? "Mavzular rejasini tahrirlash" : "Mavzular rejasini qo'shish", h("form", { class: "stack", onsubmit: (ev) => {
+      ev.preventDefault();
+      const topics = Lms.parsePlan(area.value), key = code.value.trim().toUpperCase();
+      if (!topics.length) return say("Kamida bitta mavzu yozing", false, false, "topics");
+      if (!p && plans.some((x) => x.code === key && x.form === form.value)) return say("Bu fan va ta'lim shakli uchun reja bor: uni tahrirlang", false, false, "code");
+      save(topics, "Reja saqlandi");
+    } },
+    field("Fan nomi", name), field("Fan kodi", code), field("Ta'lim shakli", form),
+    field("Har qatorda bitta amaliy mavzu", area),
+    h("p", { class: "sub", text: "Nomi o'zgarmagan mavzuning video holati saqlanadi. Yangi mavzu shu fanning sirtqi rejasida bo'lsa, «Sirtqidan» bo'ladi." }),
+    h("div", { class: "dialog-actions" },
+      p ? h("button", { type: "button", class: "danger", text: "O'chirish", onclick: async () => { if (await ask(p.subject + ", " + formName(p.form).toLowerCase() + ": reja va video holatlari o'chirilsinmi?", "O'chirish", true)) save([], "Reja o'chirildi"); } }) : null,
+      h("button", { type: "button", text: "Yopish", onclick: () => sheetBox.close() }), h("button", { type: "submit", class: "primary", text: "Saqlash" }))));
+  if (!p) name.focus();
+}
+function planEditButton(plans, p) {
+  return h("button", { type: "button", class: "small", "aria-label": "Rejani tahrirlash: " + p.subject + ", " + formName(p.form), text: "Rejani tahrirlash", onclick: () => planSheet(plans, p) });
+}
+// plans whose module is not on the site yet
+function planCard(waiting, plans) {
   const cell = (td, text) => { td.dataset.label = text; return td; };
-  const one = (p) => {
-    const rows = p.topics.map((t) => ({ t, ...Lms.planState(p, t, lms, videos, plans) }));
-    const count = (st) => rows.filter((r) => r.state === st).length;
-    const sums = [["yozish", "yozish kerak"], ["yozildi", "yozildi"], ["sirtqi", "sirtqidan"], ["bor", "video bor"]]
-      .map(([st, text]) => count(st) ? count(st) + " " + text : null).filter(Boolean).join(" · ");
-    const choices = p.form === "sirtqi" ? SIRTQI_CHOICES : VIDEO_CHOICES;
-    const word = (st) => [...VIDEO_CHOICES, ...SIRTQI_CHOICES].find(([k]) => k === st)[1];
-    return h("details", { class: "fold-line subject-topics topic-plan", "data-key": "plan|" + p.code + "|" + p.form },
-      h("summary", {}, h("b", { text: formName(p.form) }), " · " + p.subject + " · " + p.code + " · " + p.topics.length + " ta mavzu", h("span", { class: "muted", text: " · " + sums })),
-      h("table", { class: "lms-topics cards-sm" },
-        h("caption", { class: "sr-only", text: p.subject + ", " + formName(p.form) + ": mavzular rejasi" }),
-        h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "№" }), h("th", { scope: "col", text: "Mavzu" }), h("th", { scope: "col", text: "Video" }))),
-        h("tbody", {}, rows.map(({ t, state, linked }) => h("tr", {},
-          h("td", { class: "num muted w-n", text: t.n }), h("td", { class: "w-title", text: t.title }),
-          cell(h("td", { class: "w-video" }, linked ? h("span", { class: "muted" }, state === "bor" ? icon("check") : null, " " + word(state) + " · LMS modulida")
-            : videoChoice(t.title, choices, state, "plan|" + p.code + "|" + p.form + "|" + t.n, async (key) => {
-              if (await act(() => api("PUT", "/api/topic-plans/video", { code: p.code, form: p.form, n: t.n, state: key }))) lmsView();
-            })), "Video"))))),
-      h("p", {}, h("button", { type: "button", class: "small", "aria-label": "Rejani tahrirlash: " + p.subject + ", " + formName(p.form), text: "Rejani tahrirlash", onclick: () => edit(p) })));
-  };
+  const one = (p) => h("details", { class: "fold-line subject-topics topic-plan", "data-key": "plan|" + p.code + "|" + p.form },
+    h("summary", {}, h("b", { text: formName(p.form) }), " · " + p.subject + " · " + p.code + " · " + p.topics.length + " ta mavzu", h("span", { class: "muted", text: " · " + videoSums(p.topics.map((t) => t.video)) })),
+    h("table", { class: "lms-topics cards-sm" },
+      h("caption", { class: "sr-only", text: p.subject + ", " + formName(p.form) + ": mavzular rejasi" }),
+      h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "№" }), h("th", { scope: "col", text: "Mavzu" }), h("th", { scope: "col", text: "Video" }))),
+      h("tbody", {}, p.topics.map((t) => h("tr", {},
+        h("td", { class: "num muted w-n", text: t.n }), h("td", { class: "w-title", text: t.title }),
+        cell(h("td", { class: "w-video" }, planVideo(p, t, "plan|" + p.code + "|" + p.form)), "Video"))))),
+    h("p", {}, planEditButton(plans, p)));
   return h("section", { class: "card flush lms-module", "aria-labelledby": "plan-h" },
     h("header", { class: "lms-head" },
-      h("div", {}, h("h2", { id: "plan-h", text: "Mavzular rejasi" }),
-        h("p", { class: "muted small", text: "Fan o'quv dasturidagi amaliy mavzular va videolari. Faqat shu ilovada saqlanadi." })),
-      h("button", { type: "button", onclick: () => edit(null) }, icon("plus"), "Reja qo'shish")),
-    plans.length ? plans.map(one) : h("p", { class: "empty-line", text: "Hali reja yo'q." }));
+      h("div", {}, h("h3", { id: "plan-h", text: "Moduli hali yo'q rejalar" }),
+        h("p", { class: "muted small", text: "Saytda modul ochilgach, reja o'sha modul ichida ko'rinadi." }))),
+    waiting.map(one));
 }
 
 async function lmsView() {
   const show = painter(lmsView, null);   // paints only while this is still the page
   const [{ data }, { videos }, { plans }] = await Promise.all([api("GET", "/api/oxu"), api("GET", "/api/lms-videos"), api("GET", "/api/topic-plans")]);
   const lms = data && data.lms;
-  if (!lms) return needSync("LMS", show, planCard(plans, null, videos));
+  const addPlan = () => h("button", { type: "button", onclick: () => planSheet(plans, null) }, icon("plus"), "Reja qo'shish");
+  const waiting = Lms.plansWithout(lms, plans);
+  if (!lms) return needSync("LMS", show, waiting.length ? planCard(waiting, plans) : null, h("p", {}, addPlan()));
   const modules = Lms.liveModules(lms);
   const siteLink = (path, text) => h("a", { href: SITE + path, target: "_blank", rel: "noopener", text });
   const setVideo = async (m, t, st) => { if (await act(() => api("PUT", "/api/lms-videos", { module: m.id, topic: t.n, state: st }))) lmsView(); };
@@ -2814,67 +2821,43 @@ async function lmsView() {
   const n = (v) => Number(v) || 0;
   const moduleCard = (m) => {
     const s = Lms.moduleSummary(m, videos, plans), topics = m.topic_list || [];
+    const rows = Lms.moduleRows(m, videos, plans), total = Lms.moduleTotal(m, plans), plan = rows.length ? rows[0].plan : null;
     const approved = topics.filter((t) => t.state === "approved").length;
     // grey facts once: the plan is in the notice when topics are missing, so it is not repeated here
     const facts = [MODULE_STATE[m.state] ? "Modul " + MODULE_STATE[m.state] : m.status || null, m.plan && !s.unmade ? "reja: " + m.plan + " ta mavzu" : null,
-      m.credits ? m.credits + " kredit" : null, m.hours ? m.hours + " soat" : null, m.students ? m.students + " talaba" : null,
-      s.count.yozildi ? s.count.yozildi + " ta video yozilgan, yuklanmagan" : null, s.count.sirtqi ? s.count.sirtqi + " ta video sirtqidan" : null].filter(Boolean).join(" · ");
+      n(m.credits) ? m.credits + " kredit" : null, n(m.hours) ? m.hours + " soat" : null, m.students ? m.students + " talaba" : null].filter(Boolean).join(" · ");
     return h("section", { class: "card flush lms-module", "aria-label": m.title },
       h("header", { class: "lms-head" },
-        h("div", {}, h("h2", {}, dot(m.subject), m.title), h("p", { class: "muted small", text: m.subject })),
+        h("div", {}, h("h3", {}, dot(m.subject), m.title), h("p", { class: "muted small", text: (m.subject || "").replace(/^\s*·\s*/, "") })),
         h("div", { class: "lms-head-side" }, moduleBadge(m, s),
           m.id ? h("span", { class: "lms-links" }, siteLink("/lms/topics/mavzular.asp?modul_id=" + m.id, "Mavzular"), siteLink("/lms/modules/gradebook.asp?modul_id=" + m.id, "Jurnal")) : null)),
       h("div", { class: "lms-sums" },
-        h("p", { class: "muted small", text: facts }),
-        topics.length ? h("dl", { class: "lms-counts" },
-          h("div", {}, h("dt", { text: "Tasdiqlangan" }), h("dd", {}, of(approved, topics.length, "mavzu"))),
-          h("div", {}, h("dt", { text: "Video" }), h("dd", {}, of(s.count.bor, topics.length, "mavzu"))),
+        h("p", { class: "muted small" }, facts, rows.length ? h("span", { class: "lms-videos", text: "Videolar: " + videoSums(rows.map((r) => r.video)) }) : null),
+        total ? h("dl", { class: "lms-counts" },
+          h("div", {}, h("dt", { text: "Tasdiqlangan" }), h("dd", {}, of(approved, total, "mavzu"))),
+          h("div", {}, h("dt", { text: "Video" }), h("dd", {}, of(s.count.bor, total, "mavzu"))),
           m.topics ? h("div", {}, h("dt", { text: "Ochiq" }), h("dd", {}, of(n(m.open), n(m.topics), "mavzu"))) : null) : null),
       s.noPlan ? h("p", { class: "notice-line warn" }, icon("alert"), h("span", { text: "Mavzular soni belgilanmagan: kafedra mudiri belgilagach mavzularni tekshiruvga yuborish mumkin." + (m.warning && !/belgilanmagan/.test(m.warning) ? " " + m.warning : "") })) : null,
       s.unmade ? h("p", { class: "notice-line warn" }, icon("alert"), h("span", { text: s.unmade + " ta mavzu hali yaratilmagan (rejada " + m.plan + " ta, yaratilgan " + topics.length + " ta). Ularga ham video kerak bo'ladi." })) : null,
-      topics.length ? h("table", { class: "lms-topics cards-sm" },
+      rows.length ? h("table", { class: "lms-topics cards-sm" },
         h("caption", { class: "sr-only", text: m.title + ": mavzular" }),
         h("thead", {}, h("tr", {}, h("th", { scope: "col", class: "num", text: "№" }), h("th", { scope: "col", text: "Mavzu" }), h("th", { scope: "col", text: "Holat" }),
           h("th", { scope: "col", class: "num" }, "Resurs", h("span", { class: "unit", text: "ta" })), h("th", { scope: "col", text: "Video" }))),
-        h("tbody", {}, topics.map((t) => {
-          const [tl, tt, ti] = TOPIC_STATE[t.state] || ["–", null, null];
-          return h("tr", {}, h("td", { class: "num muted w-n", text: t.n }), h("td", { class: "w-title", text: t.title }), label(h("td", { class: "w-state" }, badge(tl, tt, ti)), "Holat"),
-            label(h("td", { class: "num w-res", text: String(t.resources) }), "Resurs, ta"), label(h("td", { class: "w-video" }, videoCell(m, t)), "Video"));
+        h("tbody", {}, rows.map((r) => {
+          const t = r.topic, [tl, tt, ti] = t ? TOPIC_STATE[t.state] || ["–", null, null] : ["Yaratilmagan", null, null];   // planned, not on the site yet
+          return h("tr", {}, h("td", { class: "num muted w-n", text: r.n }), h("td", { class: "w-title", text: r.title }), label(h("td", { class: "w-state" }, badge(tl, tt, ti)), "Holat"),
+            label(h("td", { class: "num w-res", text: t ? String(t.resources) : "–" }), "Resurs, ta"),
+            label(h("td", { class: "w-video" }, t ? videoCell(m, t) : planVideo(r.plan, r, "video|" + m.id)), "Video"));
         })))
-        : h("p", { class: "empty-line", text: "Bu modulda hali mavzu yo'q." }));
+        : h("p", { class: "empty-line", text: "Bu modulda hali mavzu yo'q." }),
+      plan ? h("p", { class: "lms-plan" }, h("span", { class: "muted small", text: "Mavzular rejasi: " + plan.code + ", " + formName(plan.form).toLowerCase() + ", " + plan.topics.length + " ta mavzu" }), planEditButton(plans, plan)) : null);
   };
 
-  const allTopics = modules.flatMap((m) => (m.topic_list || []).map((t) => Lms.videoState(m, t, videos, plans)));
-  const withVideo = allTopics.filter((x) => x === "bor").length;
+  const withVideo = modules.reduce((sum, m) => sum + Lms.moduleSummary(m, videos, plans).count.bor, 0);
+  const allTopics = modules.reduce((sum, m) => sum + Lms.moduleTotal(m, plans), 0);
   const fact = (path, label, value, note, tone) => h("a", { class: "fact" + (tone ? " " + tone : ""), href: path.startsWith("#") ? path : SITE + path, target: path.startsWith("#") ? null : "_blank", rel: path.startsWith("#") ? null : "noopener" },
     h("div", { class: "fact-top" }, h("span", { class: "fact-label", text: label }), icon("forward")),
     h("b", { class: "num", text: value }), note ? h("span", { class: "fact-note", text: note }) : null);
-  // the subjects themselves: the programme and the syllabus come before topics and videos
-  // a subject's one badge: a missing programme or syllabus is bad; then its topics' resources: all ok, some warn, none neutral
-  const subjectBadge = (x) => {
-    const miss = [n(x.programme) ? null : "dastur", n(x.syllabus) ? null : "sillabus"].filter(Boolean);
-    if (miss.length) return badge(capital(miss.join(", ")) + " yo'q", "bad", "alert");
-    const res = n(x.topic_resources), all = n(x.topics);
-    return all && res >= all ? badge("Tayyor", "ok", "check") : res ? badge("Jarayonda", "warn") : badge("Boshlanmagan");
-  };
-  const has = (v) => (n(v) ? "bor" + (n(v) > 1 ? " (" + n(v) + ")" : "") : "yo'q");
-  const subjects = data.subjects || [];
-  const subjectsCard = subjects.length ? h("section", { class: "card flush", "aria-labelledby": "subj-h" },
-    h("header", { class: "lms-head" },
-      h("div", {}, h("h2", { id: "subj-h", text: "Fanlar: dastur va sillabus" }), h("p", { class: "muted small", text: "Saytdagi «Pedagog fanlari» bo'yicha" })),
-      h("a", { href: SITE + "/uqituvchi_fanlari.asp", target: "_blank", rel: "noopener", text: "Saytda ochish" })),
-    h("table", { class: "lms-subjects cards-sm" },
-      h("caption", { class: "sr-only", text: "Fanlar: dastur va sillabus" }),
-      h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Fan" }), h("th", { scope: "col", class: "num", text: "Resursli mavzular" }), h("th", { scope: "col", text: "Holat" }))),
-      h("tbody", {}, subjects.map((x) => h("tr", {},
-        h("td", { class: "w-title" }, h("span", { class: "strong" }, dot(x.name), x.name), h("small", { class: "item-note muted", text: "Fan dasturi " + has(x.programme) + " · sillabus " + has(x.syllabus) })),
-        label(h("td", { class: "num" }, of(n(x.topic_resources), n(x.topics), "mavzu")), "Resursli mavzular"),
-        label(h("td", {}, subjectBadge(x)), "Holat"))))),
-    (data.subject_topics || []).map((st) => h("details", { class: "fold-line subject-topics" },
-      h("summary", {}, "Bu semestr mavzulari: " + cleanText(st.subject) + " · " + st.plan + " · ", of(st.topics.filter((x) => x.resource).length, st.topics.length, "mavzuda resurs")),
-      st.topics.length ? h("ol", { class: "plain topic-list" }, st.topics.map((x) => h("li", {},
-        h("span", { class: "muted num", text: x.n }), h("span", {}, x.title, x.type ? h("span", { class: "muted", text: " · " + x.type }) : null), x.resource ? badge("Resurs bor", "ok", "check") : badge("Resurs yo'q", "bad", "alert"))))
-        : h("p", { class: "muted small", text: "Bu semestr uchun mavzu kiritilmagan." })))) : null;
   // the monthly bonus's LMS video item is a semester item: its state once, in grey, under the head
   const bonus = Lms.lmsBonus(lms, today());
   const bonusLine = h("p", { class: "muted small lms-bonus" }, "Ustama, «LMS uchun video kontent»: ",
@@ -2889,12 +2872,51 @@ async function lmsView() {
       fact("/lms/modules/pending_submissions.asp", "Tekshirilmagan", String(n(lms.pending)), "topshiriq", n(lms.pending) ? "bad" : null),
       fact("/lms/modules/chat_teacher.asp", "Xabarlar", String(n(lms.unread)), "o'qilmagan", n(lms.unread) ? "bad" : null),
       fact("/lms/modules/dashboard.asp", "Yozilish so'rovlari", String(n(lms.requests)), lms.progress ? "o'rtacha o'zlashtirish " + lms.progress : null, n(lms.requests) ? "warn" : null),
-      fact("#/lms", "Video darslar", withVideo + "/" + allTopics.length, "mavzuda video bor", null)),
+      fact("#/lms", "Video darslar", withVideo + "/" + allTopics, "mavzuda video bor", null)),
     bonusLine,
     bandNote,
-    planCard(plans, lms, videos),
-    subjectsCard,
-    modules.length ? modules.map(moduleCard) : emptyState("book", "LMS da modul yo'q", "Saytda modul ochilgach, mavzulari va videolari shu yerda kuzatiladi.", siteLink("/lms/modules/modullar.asp", "Saytda ochish")));
+    h("header", { class: "lms-mine" }, h("h2", { text: "LMS modullarim" }), addPlan()),
+    waiting.length && !modules.length ? planCard(waiting, plans) : null,
+    modules.length ? [...modules.map(moduleCard), waiting.length ? planCard(waiting, plans) : null] : emptyState("book", "LMS da modul yo'q", "Saytda modul ochilgach, mavzulari va videolari shu yerda kuzatiladi.", siteLink("/lms/modules/modullar.asp", "Saytda ochish")));
+}
+
+/* ------------------------------------------------------------ the subjects the teacher teaches («Pedagog fanlari») */
+// Apart from the LMS: nothing here counts towards the modules, their videos or the monthly bonus.
+async function subjectsView() {
+  const show = painter(subjectsView, null);   // paints only while this is still the page
+  const { data } = await api("GET", "/api/oxu");
+  if (!data) return needSync("O'tiladigan fanlar", show);
+  const colorOf = subjectColors(data), n = (v) => Number(v) || 0;
+  const dot = (name) => h("i", { class: "sdot " + colorOf(name), "aria-hidden": "true" });
+  const label = (td, text) => { td.dataset.label = text; return td; };
+  const of = (a, b, unit) => h("span", { class: "num nowrap" }, a + "/" + b, h("span", { class: "unit", text: " " + unit }));
+  // a subject's one badge: a missing programme or syllabus is bad; then its topics' resources: all ok, some warn, none neutral
+  const subjectBadge = (x) => {
+    const miss = [n(x.programme) ? null : "dastur", n(x.syllabus) ? null : "sillabus"].filter(Boolean);
+    if (miss.length) return badge(capital(miss.join(", ")) + " yo'q", "bad", "alert");
+    const res = n(x.topic_resources), all = n(x.topics);
+    return all && res >= all ? badge("Tayyor", "ok", "check") : res ? badge("Jarayonda", "warn") : badge("Boshlanmagan");
+  };
+  const has = (v) => (n(v) ? "bor" + (n(v) > 1 ? " (" + n(v) + ")" : "") : "yo'q");
+  const subjects = Lms.realSubjects(data.subjects);
+  show(withAge(data, "subjects", "Saytdagi keyingi o'zgarishlar bu yerda ko'rinmaydi.", pageHead("O'tiladigan fanlar", "Dars beradigan fanlarim: dastur, sillabus va mavzu resurslari")),
+    subjects.length ? h("section", { class: "card flush", "aria-labelledby": "subj-h" },
+      h("header", { class: "lms-head" },
+        h("div", {}, h("h2", { id: "subj-h", text: "Dastur va sillabus" }), h("p", { class: "muted small", text: "Saytdagi «Pedagog fanlari» bo'yicha. LMS va ustama hisobiga kirmaydi." })),
+        h("a", { href: SITE + "/uqituvchi_fanlari.asp", target: "_blank", rel: "noopener", text: "Saytda ochish" })),
+      h("table", { class: "lms-subjects cards-sm" },
+        h("caption", { class: "sr-only", text: "Fanlar: dastur va sillabus" }),
+        h("thead", {}, h("tr", {}, h("th", { scope: "col", text: "Fan" }), h("th", { scope: "col", class: "num", text: "Resursli mavzular" }), h("th", { scope: "col", text: "Holat" }))),
+        h("tbody", {}, subjects.map((x) => h("tr", {},
+          h("td", { class: "w-title" }, h("span", { class: "strong" }, dot(x.name), x.name), h("small", { class: "item-note muted", text: "Fan dasturi " + has(x.programme) + " · sillabus " + has(x.syllabus) })),
+          label(h("td", { class: "num" }, of(n(x.topic_resources), n(x.topics), "mavzu")), "Resursli mavzular"),
+          label(h("td", {}, subjectBadge(x)), "Holat"))))),
+      (data.subject_topics || []).map((st) => h("details", { class: "fold-line subject-topics" },
+        h("summary", {}, "Bu semestr mavzulari: " + cleanText(st.subject) + " · " + st.plan + " · ", of(st.topics.filter((x) => x.resource).length, st.topics.length, "mavzuda resurs")),
+        st.topics.length ? h("ol", { class: "plain topic-list" }, st.topics.map((x) => h("li", {},
+          h("span", { class: "muted num", text: x.n }), h("span", {}, x.title, x.type ? h("span", { class: "muted", text: " · " + x.type }) : null), x.resource ? badge("Resurs bor", "ok", "check") : badge("Resurs yo'q", "bad", "alert"))))
+          : h("p", { class: "muted small", text: "Bu semestr uchun mavzu kiritilmagan." }))))
+      : emptyState("book", "Fan yo'q", "Saytda sizga fan biriktirilgach, shu yerda ko'rinadi.", h("a", { href: SITE + "/uqituvchi_fanlari.asp", target: "_blank", rel: "noopener", text: "Saytda ochish" })));
 }
 
 /* ------------------------------------------------------------ documents addressed to the teacher */
@@ -3667,7 +3689,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").cat
 
 /* ------------------------------------------------------------ search and keyboard */
 const palette = document.getElementById("palette"), paletteInput = document.getElementById("palette-input"), paletteList = document.getElementById("palette-list");
-const PALETTE_PAGES = [["#/", "Bugun"], ["#/jadval", "Jadval · setka"], ["#/reja", "Jadval · ro'yxat va reja"], ["#/yuklama", "Yuklama"], ["#/ustama", "Ustama"], ["#/ilmiy-kpi", "Ilmiy KPI"], ["#/lms", "LMS · modullar va videolar"], ["#/hujjatlar", "Menga tegishli hujjatlar"], ["#/guruh", COURSE.group + " · darslar"], ["#/guruh/talabalar", COURSE.group + " · talabalar"], ["#/guruh/qarzlar", COURSE.group + " · qarzlar"], ["#/guruh/mavzular", COURSE.group + " · mavzular"], ["#/sozlamalar", "Sozlamalar"], ["#/bildirishnomalar", "Bildirishnomalar"]];
+const PALETTE_PAGES = [["#/", "Bugun"], ["#/jadval", "Jadval · setka"], ["#/reja", "Jadval · ro'yxat va reja"], ["#/yuklama", "Yuklama"], ["#/ustama", "Ustama"], ["#/ilmiy-kpi", "Ilmiy KPI"], ["#/lms", "LMS · modullarim va videolar"], ["#/fanlar", "O'tiladigan fanlar"], ["#/hujjatlar", "Menga tegishli hujjatlar"], ["#/guruh", COURSE.group + " · darslar"], ["#/guruh/talabalar", COURSE.group + " · talabalar"], ["#/guruh/qarzlar", COURSE.group + " · qarzlar"], ["#/guruh/mavzular", COURSE.group + " · mavzular"], ["#/sozlamalar", "Sozlamalar"], ["#/bildirishnomalar", "Bildirishnomalar"]];
 let paletteItems = [], paletteAt = 0;
 function renderPalette() {
   const q = paletteInput.value.trim().toLowerCase();

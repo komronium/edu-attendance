@@ -18,7 +18,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Remove an entry when its task is done; the script says so when one starts passing.
 const EXPECTED = {};
 
-const ROUTES = ["#/", "#/kutayotgan", "#/jadval", "#/reja", "#/yuklama", "#/ilmiy-kpi", "#/lms", "#/hujjatlar", "#/ustama", "#/guruh", "#/dars/8", "#/guruh/talabalar", "#/talaba/1", "#/guruh/qarzlar", "#/guruh/mavzular", "#/bildirishnomalar", "#/sozlamalar", "#/darslar", "#/talabalar", "#/qarzlar", "#/kabinet"];
+const ROUTES = ["#/", "#/kutayotgan", "#/jadval", "#/reja", "#/yuklama", "#/ilmiy-kpi", "#/lms", "#/fanlar", "#/hujjatlar", "#/ustama", "#/guruh", "#/dars/8", "#/guruh/talabalar", "#/talaba/1", "#/guruh/qarzlar", "#/guruh/mavzular", "#/bildirishnomalar", "#/sozlamalar", "#/darslar", "#/talabalar", "#/qarzlar", "#/kabinet"];
 const SIZES = [[1280, 720], [1440, 900]];
 const TIMETABLE_WIDTHS = [1024, 1280, 1366, 1440, 1920];
 const NARROW_WIDTHS = [360, 390, 768];   // phone, phone, tablet
@@ -351,7 +351,7 @@ const FLOWS = {
     await evaluate(`document.getElementById("more-btn").click()`);
     await sleep(150);
     const items = await evaluate(`[...document.querySelectorAll("#more-menu a, #more-menu button")].filter((el) => el.offsetParent).map((el) => el.textContent.trim())`);
-    for (const want of ["Yuklama", "Ustama", "Ilmiy KPI", "LMS", "Hujjatlar", "Sozlamalar", "Qidirish", "Chiqish"]) if (!items.includes(want)) out.push("Yana menu has no " + want);
+    for (const want of ["Yuklama", "Ustama", "Ilmiy KPI", "LMS", "Fanlar", "Hujjatlar", "Sozlamalar", "Qidirish", "Chiqish"]) if (!items.includes(want)) out.push("Yana menu has no " + want);
     await evaluate(`[...document.querySelectorAll("#more-menu a")].find((a) => a.textContent.trim() === "Ustama").click()`);
     await sleep(600);
     if ((await evaluate(`location.hash`)) !== "#/ustama") out.push("Yana menu link did not navigate");
@@ -618,25 +618,45 @@ const FLOWS = {
     if (!/green-plan/.test(r.last)) out.push("the plan is not last: " + r.last);
     return out;
   },
-  // LMS: the teacher's own topic plans, with the video of each topic; a topic a module already has follows the module
-  async "topic plans on the LMS page"() {
+  // LMS: only the teacher's modules, each with its topics and the planned ones not made yet; a plan with no
+  // module waits under them
+  async "my modules on the LMS page"() {
     await open("#/lms");
     const out = [];
-    const plan = (form) => `document.querySelector('[data-key="plan|KA1406|${form}"]')`;
-    const states = (form) => evaluate(`Object.fromEntries([...${plan(form)}.querySelectorAll("tbody tr")].map((r) => [r.cells[0].textContent, (r.querySelector("[aria-pressed=true]") || r.cells[2]).textContent.trim()]))`);
-    const day = await states("kunduzgi"), evening = await states("kechki"), extramural = await states("sirtqi");
-    if (Object.keys(day).length !== 22 || day.A1 !== "Sirtqidan" || day.A2 !== "Yozish kerak" || day.A21 !== "Sirtqidan") out.push("kunduzgi: " + JSON.stringify(day));
-    if (Object.keys(evening).length !== 15 || evening.A14 !== "Sirtqidan" || evening.A15 !== "Yozish kerak") out.push("kechki: " + JSON.stringify(evening));
-    if (extramural.A1 !== "Video bor · LMS modulida" || extramural.A9 !== "Yozildi · LMS modulida") out.push("sirtqi does not follow its module: " + JSON.stringify(extramural));
-    await evaluate(`(() => { const d = ${plan("kechki")}; d.open = true; const b = d.querySelector('[data-key="plan|KA1406|kechki|A2|yozildi"]'); b.focus(); b.click(); })()`);
+    const module = (group) => `[...document.querySelectorAll("#view section.lms-module")].find((x) => (x.getAttribute("aria-label") || "").includes("${group}"))`;
+    const rows = (el) => evaluate(`Object.fromEntries([...${el}.querySelectorAll("tbody tr")].map((r) => [r.cells[0].textContent, (r.querySelector("[aria-pressed=true]") || r.querySelector(".w-video")).textContent.trim()]))`);
+    const day = `document.querySelector('[data-key="plan|KA1406|kunduzgi"]')`, evening = module("K1-ATT-25"), extramural = module("S1-ATT-24");
+    const d = await rows(day), e = await rows(evening), x = await rows(extramural);
+    if (Object.keys(d).length !== 22 || d.A1 !== "Sirtqidan" || d.A2 !== "Yozish kerak" || d.A21 !== "Sirtqidan") out.push("kunduzgi, no module: " + JSON.stringify(d));
+    if (Object.keys(e).length !== 16 || e.A14 !== "Sirtqidan" || e.A15 !== "Yozish kerak") out.push("kechki: " + JSON.stringify(e));
+    if (Object.keys(x).length !== 6 || x[1] !== "bor" || x[3] !== "Yozildi") out.push("sirtqi: " + JSON.stringify(x));
+    const sums = await evaluate(`${evening}.querySelector(".lms-counts").innerText.replace(/\\s+/g, " ")`);
+    if (!/Tasdiqlangan 0\/15 mavzu/.test(sums)) out.push("approved count: " + sums);
+    const text = await evaluate(`document.getElementById("view").innerText`);
+    if (!/LMS modullarim/.test(text) || /Bulutli|tuzilmasi|Fan nomi|[Ss]illabus/.test(text)) out.push("the LMS page still shows the taught subjects, or has no heading");
+    const key = "video|102|A2|yozildi";
+    await evaluate(`(() => { const b = document.querySelector('[data-key="${key}"]'); b.focus(); b.click(); })()`);
     await sleep(500);
-    const after = await evaluate(`({ open: ${plan("kechki")}.open, focus: document.activeElement.dataset.key, sum: ${plan("kechki")}.querySelector("summary").textContent })`);
-    if (!after.open || after.focus !== "plan|KA1406|kechki|A2|yozildi" || !/10 yozish kerak · 1 yozildi · 4 sirtqidan/.test(after.sum)) out.push("after a choice: " + JSON.stringify(after));
+    const after = await evaluate(`({ focus: document.activeElement.dataset.key, pressed: document.querySelector('[data-key="${key}"]').getAttribute("aria-pressed"), sum: ${evening}.querySelector(".lms-videos").textContent })`);
+    if (after.focus !== key || after.pressed !== "true" || !/11 yozish kerak · 1 yozildi · 4 sirtqidan/.test(after.sum)) out.push("after a choice: " + JSON.stringify(after));
     await evaluate(`[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Reja qo'shish").click()`);
     await evaluate(`(() => { const f = document.querySelector("#sheet form"); f.subject.value = "Algoritmlash"; f.code.value = "al1"; f.form.value = "kechki"; f.topics.value = "A1 Kirish\\n2. Sikllar"; f.requestSubmit(); })()`);
     await sleep(500);
     const added = await evaluate(`({ open: document.getElementById("sheet").open, text: document.querySelector('[data-key="plan|AL1|kechki"]')?.innerText })`);
     if (added.open || !/Kechki · Algoritmlash · AL1 · 2 ta mavzu/.test(added.text || "")) out.push("plan not added: " + JSON.stringify(added));
+    return out;
+  },
+  // the taught subjects have their own page, without the heading row of the site's table
+  async "taught subjects are apart from the LMS"() {
+    await open("#/fanlar");
+    const r = await evaluate(`({ rows: [...document.querySelectorAll(".lms-subjects tbody tr .strong")].map((x) => x.textContent), text: document.getElementById("view").innerText, nav: document.querySelector('.side-nav a[data-nav="subjects"]').getAttribute("aria-current") })`);
+    const out = [];
+    if (r.rows.length !== 2 || !/^Bulutli/.test(r.rows[0]) || /Fan nomi/.test(r.text)) out.push("subjects: " + JSON.stringify(r.rows));
+    if (/Kiberxavfsizlik/.test(r.text)) out.push("an LMS module is on the subjects page");
+    if (r.nav !== "page") out.push("the menu does not mark the page");
+    await open("#/kutayotgan");
+    const tasks = await evaluate(`[...document.querySelectorAll('#view a[href="#/fanlar"]')].map((a) => a.textContent).join("|")`);
+    if (!/Sillabus yo'q: Bulutli/.test(tasks) || /Fan nomi/.test(tasks)) out.push("Kutayotgan: " + tasks);
     return out;
   },
   // UX-07: a rejected form shows its error inside the sheet, marks the field, and shows no toast

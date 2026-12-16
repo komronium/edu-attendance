@@ -26,15 +26,27 @@
     return plan && key ? plan.topics.find((x) => topicKey(x.title) === key) : undefined;
   }
 
-  // A planned topic's video. Once modules on the site have the topic, their state is the one shown (the least
-  // advanced of them): { state, linked }.
-  const VIDEO_ORDER = ["yozish", "yozildi", "sirtqi", "bor"];
-  function planState(plan, topic, lms, videos, plans) {
-    const key = topicKey(topic.title);
-    const states = liveModules(lms).filter((m) => planOf(m, plans) === plan)
-      .flatMap((m) => (m.topic_list || []).filter((t) => topicKey(t.title) === key).map((t) => videoState(m, t, videos, plans)));
-    return states.length ? { state: VIDEO_ORDER.find((s) => states.includes(s)), linked: true } : { state: topic.video, linked: false };
+  // The rows of a module: the topics it has on the site, then the planned ones it does not have yet
+  // ({ topic: null }), whose video is the plan's.
+  function moduleRows(m, videos, plans) {
+    const topics = m.topic_list || [], plan = planOf(m, plans), have = new Set(topics.map((t) => topicKey(t.title)));
+    return [
+      ...topics.map((t) => ({ n: t.n, title: t.title, video: videoState(m, t, videos, plans), topic: t, plan })),
+      ...(plan ? plan.topics.filter((t) => !have.has(topicKey(t.title))).map((t) => ({ n: t.n, title: t.title, video: t.video, topic: null, plan })) : []),
+    ];
   }
+
+  // how many topics a module is to have: the count set on the site, else the teacher's plan; never less than it has
+  function moduleTotal(m, plans) {
+    const plan = planOf(m, plans);
+    return Math.max(Number(m.plan) || (plan ? plan.topics.length : 0), (m.topic_list || []).length);
+  }
+
+  // plans whose module is not on the site yet
+  const plansWithout = (lms, plans) => {
+    const met = new Set(liveModules(lms).map((m) => planOf(m, plans)));
+    return (plans || []).filter((p) => !met.has(p));
+  };
 
   // the plan as it is typed, a topic on a line: "A3 Nomi", "3. Nomi" or just "Nomi" (numbered by its line)
   function parsePlan(text) {
@@ -95,14 +107,18 @@
     return out;
   }
 
+  // the subjects of «Pedagog fanlari». Data saved before 17 December 2026 can hold the table's headings as a row.
+  const realSubjects = (subjects) => (subjects || []).filter((x) => (x.name || "").trim() && x.name.trim() !== "Fan nomi");
+
   // the teacher's subjects whose programme or syllabus is not on the site yet
   function subjectTasks(subjects) {
     const none = (v) => !(Number(v) > 0);
-    const noProgramme = (subjects || []).filter((x) => none(x.programme)), noSyllabus = (subjects || []).filter((x) => none(x.syllabus));
-    const names = (list) => list.map((x) => x.name).join(", ");
+    const list = realSubjects(subjects);
+    const noProgramme = list.filter((x) => none(x.programme)), noSyllabus = list.filter((x) => none(x.syllabus));
+    const names = (of) => of.map((x) => x.name).join(", ");
     return [
-      noSyllabus.length ? ["#/lms", "clock", "Sillabus yo'q: " + names(noSyllabus)] : null,
-      noProgramme.length ? ["#/lms", "clock", "Fan dasturi yo'q: " + names(noProgramme)] : null,
+      noSyllabus.length ? ["#/fanlar", "clock", "Sillabus yo'q: " + names(noSyllabus)] : null,
+      noProgramme.length ? ["#/fanlar", "clock", "Fan dasturi yo'q: " + names(noProgramme)] : null,
     ].filter(Boolean);
   }
 
@@ -142,6 +158,6 @@
     return { state: step === done.length ? "approved" : step === done.length - 1 ? "waiting" : "open", step, done };
   }
 
-  const Lms = { topicKey, formOf, planState, parsePlan, videoState, liveModules, moduleSummary, lmsTasks, subjectTasks, currentTerm, termOf, LMS_STEPS, lmsBonus };
+  const Lms = { topicKey, formOf, moduleRows, moduleTotal, plansWithout, realSubjects, parsePlan, videoState, liveModules, moduleSummary, lmsTasks, subjectTasks, currentTerm, termOf, LMS_STEPS, lmsBonus };
   if (typeof module !== "undefined" && module.exports) module.exports = Lms; else root.Lms = Lms;
 })(typeof self !== "undefined" ? self : this);
