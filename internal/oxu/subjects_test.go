@@ -7,10 +7,11 @@ import (
 	"golang.org/x/net/html"
 )
 
-// subjectsHTML copies the site's table as of December 2026 ("Resusrs" is the site's spelling).
+// subjectsHTML copies the site's table as of December 2026, with the headings again as its last row ("Resusrs" is the site's spelling).
 const subjectsHTML = `<table class="table"><thead><tr><th>N</th><th>id</th><th>Fan nomi</th><th>Ruscha nomi</th><th>Inglizcha nomi</th><th>Kafedra nomi</th><th>Resusrs soni</th><th>Uquv reja soni</th><th>Fan dastur</th><th>Silabus</th><th>Fan mavzulari</th><th>Mavzu resurslari</th></tr></thead><tbody>
 <tr><td>1</td><td>121</td><td>Bulutli texnologiyalar va taqsimlangan tizimlar</td><td>Облачные технологии</td><td>Cloud Technologies</td><td>Aniq fanlar va raqamli texnologiyalar kafedrasi</td><td><a href="uqituvchi_fan_reseurs.asp?fan=121">8</a></td><td><a href="x">1</a></td><td>0</td><td>0</td><td><a href="y">16</a></td><td>0</td></tr>
 <tr><td>2</td><td>448</td><td>Ma'lumotlar tuzilmasi va algoritmlar</td><td>Структуры данных</td><td>Data structures</td><td>Aniq fanlar va raqamli texnologiyalar kafedrasi</td><td>8</td><td>1</td><td>1</td><td>1</td><td>24</td><td>3</td></tr>
+<tr><td>N</td><td>id</td><td>Fan nomi</td><td>Ruscha nomi</td><td>Inglizcha nomi</td><td>Kafedra nomi</td><td>Resusrs soni</td><td>Uquv reja soni</td><td>Fan dastur</td><td>Silabus</td><td>Fan mavzulari</td><td>Mavzu resurslari</td></tr>
 </tbody></table>`
 
 func TestParseSubjects(t *testing.T) {

@@ -16,7 +16,7 @@ Salary columns are never read (rule from PRODUCT.md).
 | `shaxsiy_ish_reja/reja` | Kutayotgan (reja yo'q bo'lsa ogohlantirish) |
 | `ochiq_dars_elon` | Kutayotgan (bayonnoma yozilmagan) |
 | `yuklama/mening` | Yuklama (qo'shimcha yuklama kartasi), LMS |
-| `uqituvchi_fanlari`, `uqituvchi_fan_mavzulari` | LMS → "Fanlar: dastur va sillabus", Kutayotgan |
+| `uqituvchi_fanlari`, `uqituvchi_fan_mavzulari` | O'tiladigan fanlar (`#/fanlar`), Kutayotgan |
 | `ilmiy/kpi_kabinet` (K, toifa, o'rin, Str.) | Ilmiy KPI → "Yashilga chiqish" |
 | `menga_daxldor_hujjatlar` | Hujjatlar, Kutayotgan (14 kun ichidagi yangilari) |
 

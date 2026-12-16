@@ -168,6 +168,8 @@ func Snapshot(start, today time.Time) *oxu.Data {
 		Subjects: []oxu.Subject{
 			{ID: "121", Name: "Bulutli texnologiyalar va taqsimlangan tizimlar", Resources: "8", Plans: "1", Programme: "0", Syllabus: "0", Topics: "16", TopicResources: "0"},
 			{ID: "448", Name: "Ma'lumotlar tuzilmasi va algoritmlar", Resources: "8", Plans: "1", Programme: "1", Syllabus: "0", Topics: "24", TopicResources: "0"},
+			// the site's heading row, as data saved by an older version has it: no page may show it
+			{ID: "id", Name: "Fan nomi", Dept: "Kafedra nomi", Programme: "Fan dastur", Syllabus: "Silabus", Topics: "Fan mavzulari"},
 		},
 		Topics: []oxu.SubjectTopics{{Subject: "Bulutli texnologiyalar va taqsimlangan tizimlar", Plan: "60610100 - Kompyuter ilmlari", Topics: []oxu.SiteTopic{
 			{N: "1", Title: "Infratuzilma xizmat sifatida - IaaS", Type: "Ma'ruza", Resource: true},
