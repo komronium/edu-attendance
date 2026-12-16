@@ -81,6 +81,9 @@ test("a module's topics take the video of the planned topic of that name and for
   const unknown = site("Kiberxavfsizlik asoslari", ["Kiberxavfsizlikning asosiy tushunchalari"]);
   assert.equal(st(unknown, 0), "yozish", "no form, no match");
   assert.equal(st({ ...kechki, subject: "Boshqa fan · Kafedra" }, 0), "yozish", "another subject");
+  for (const title of ["Kiberxavfsizlik asoslari (K1-ATT-25) (4-semestr)", "Kiberxavfsizlik asoslari K1-ATT-25 4-semestr", kechki.title])
+    assert.equal(st({ ...kechki, title, subject: "· Aniq fanlar kafedrasi" }, 0), "sirtqi", "the site names no subject: " + title);
+  assert.equal(st({ ...kechki, title: "Kiberxavfsizlik (K1-ATT-25)", subject: "· Kafedra" }, 0), "yozish", "another subject by its title");
   const sirtqi = site("Kiberxavfsizlik asoslari (S1-ATT-24)", ["1-mavzu. Kiberxavfsizlikning asosiy tushunchalari"]);
   assert.equal(st(sirtqi, 0), "yozildi", "made, but not on this module");
   assert.deepEqual(Lms.moduleSummary(kechki, [], plans).count, { bor: 0, yozish: 1, yozildi: 1, sirtqi: 1 });
